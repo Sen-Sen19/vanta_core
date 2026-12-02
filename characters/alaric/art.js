@@ -3,9 +3,11 @@
 //       thin silver circlet with a pale-blue gem, moonstone pendant. Silver + white + pale-blue royal armor, ASYMMETRIC: engraved silver pauldron on the near shoulder,
 //       light white mantle on the far shoulder, silver bracers (fingers bare), belt with a pale-blue gem over a flowing white sash, knee-high silver boots. No hood, no cape.
 // Weapon: ROYAL MOONLIGHT LONGBOW (silver-white limbs, gem at the grip, pale-blue energy along the limbs, the string glows when drawn) + diagonal back quiver with white-silver arrows.
+// ARMS: the BOW is held in his LEFT hand (the FAR arm, tg.aF / tg.eF). The DRAW hand (grabs the arrow + stretches the string) is his RIGHT hand (the NEAR arm, tg.aN / tg.eN).
 // Fighting: basic attack = 3 arrows (nock, draw to the cheek, release at p = C below = shot.p in skills.js, MUST match). Skill I (shockwave kind) = an aimed arrow, the bow follows the aim.
+//   Weight: arrows 1 + 2 are quick and light, arrow 3 is the HEAVY full draw (deeper crouch, harder recoil, bigger flash, bigger arrow). Effects: moonlight motes gather on the nock, a flash + ring at the release, sparkles in the trail, a burst where the arrow lands (shotHit).
 // Hooks used: body, colors, farFront, spring, pose (relaxed bow carry), attack (draw + release), torso (tunic, chest plate, strap), foot (boot + thigh armor), behind (quiver, hair, mantle, glow),
-//             front (sash, belt, bracers, pauldron, face, hair, circlet, pendant, bow, string, nocked arrow), shot (the arrow in flight).
+//             front (sash, belt, bracers, pauldron, face, hair, circlet, pendant, bow, string, nocked arrow, draw + release effects), shot (the arrow in flight), shotHit (the burst when it lands).
 // World tracking for arena.js: f.handW.N = the middle of the nocked arrow (where a basic arrow leaves the bow).
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -65,7 +67,9 @@
     if(dt > 0){
       const run = clamp((f.vx || 0) * f.face / 240, -1, 1), fall = clamp((f.vy || 0) / 900, -.3, 1);
       const dl = clamp((S.lean - c.l) / dt, -8, 8); c.l = S.lean;
-      const th = -run * .8 - S.lean * .3 - dl * .05 - fall * .15;
+      const A = f.A, shooting = f.atk > 0 && A && !A.skill, pp = shooting ? clamp(1 - f.atk / (A.time || .6), 0, 1) : 0, cc = C[(A && A.step) || 0] == null ? C[0] : C[(A && A.step) || 0];
+      const pulse = shooting ? K(pp, [[cc - .03, 0], [cc + .04, 1], [cc + .32, 0]]) * ((A.step === 2) ? 1.5 : 1) : 0;                  // the release throws his hair + cloth forward
+      const th = -run * .8 - S.lean * .3 - dl * .05 - fall * .15 + pulse * .55;
       c.h1 += (th - .05 + Math.sin(t * 1.9) * .03 - c.h1) * Math.min(1, dt * 7);
       c.h2 += (th * 1.15 - .12 + Math.sin(t * 1.5 + 1.3) * .035 - c.h2) * Math.min(1, dt * 5);
       c.h3 += (th * 1.3 - .02 + Math.sin(t * 2.3 + 2.1) * .04 - c.h3) * Math.min(1, dt * 4);
@@ -78,7 +82,8 @@
   }
 
   // ---------------- BOW STATE + POSES ----------------
-  // stateOf(p, A): what the archery looks like at swing progress p. phi = aim elevation (0 = level, + = up). mN / mF = how much the bow arm / draw arm follow the aim pose (0..1).
+  // stateOf(p, A): what the archery looks like at swing progress p. phi = aim elevation (0 = level, + = up). mN = how much the BOW arm follows the aim pose (0..1), mF = how much the DRAW arm does.
+  // (mN / mF are named after the old layout; mN = bow arm = far arm now, mF = draw arm = near arm now.)
   // L = how far behind the grip the draw hand is (px). nocked = arrow on the string. since = progress after the release.
   function stateOf(p, A){
     if(A.skill === 'shockwave'){                      // SKILL I: the arrow leaves at once; the bow holds the aim, the draw hand is flung back
@@ -86,21 +91,49 @@
               mN:K(p, [[0, 1], [.7, 1], [1, 0]]), mF:K(p, [[0, 1], [.3, 0], [1, 0]]), L:20, nocked:false};
     }
     if(A.skill) return null;                          // skills with no archer pose yet: the idle bow carry
-    const c = C[A.step || 0] == null ? C[0] : C[A.step || 0];
-    return {skill:false, phi:0, c, p, tsec:Math.max(0, p - c) * (A.time || .6), since:p - c,
-            mN:K(p, [[0, 0], [.16, 1], [.8, 1], [1, 0]]), mF:K(p, [[0, 0], [.14, 1], [c + .08, 1], [c + .3, 0], [1, 0]]),
-            L:K(p, [[0, 3], [.14, 3], [c - .04, 16], [c, 16], [c + .05, 20], [1, 20]]), nocked:p > .06 && p < c};
+    const step = A.step || 0, c = C[step] == null ? C[0] : C[step], hv = step === 2 ? 1 : 0;       // hv = the HEAVY arrow (third)
+    return {skill:false, phi:0, c, p, step, hv, tsec:Math.max(0, p - c) * (A.time || .6), since:p - c,
+            mN:K(p, [[0, 0], [.16, 1], [.8, 1], [1, 0]]), mF:K(p, [[0, 0], [.06, 1], [1, 1]]),      // the draw arm stays on the job for the WHOLE shot (no hand-off to the idle pose = no whip round)
+            L:K(p, [[0, 3], [.3, 3], [c - .04, 13 + hv * 1.5], [c, 13 + hv * 1.5], [c + .06, 14 + hv * 2], [1, 14 + hv * 2]]), nocked:p > .3 && p < c,
+            carry:(p > .06 && p < .3) || p > c + .12};                                              // carry = an arrow is held in the draw hand (not on the string yet / again)
   }
-  // joint angles: the bow arm points up the aim (raised so the arrow flies at head height), the draw arm is solved with a 2-bone IK so its hand lands on the nock.
+  // joint angles: the BOW arm (far shoulder, his left) points up the aim (raised so the arrow flies at head height),
+  // the DRAW arm (near shoulder, his right) is solved with a 2-bone IK so its hand lands on the nock.
+  // returns {aB, eB} = bow arm shoulder / elbow, {aD, eD} = draw arm shoulder / elbow.
   function aimJoints(phi, L){
-    const aN = PI / 2 + phi + .4, eN = .06;
-    const hx = SHN + Math.sin(aN) * LEN + Math.sin(aN + eN) * LEN, hy = Math.cos(aN) * LEN + Math.cos(aN + eN) * LEN;      // bow hand, relative to the near shoulder point
-    const tx = hx - Math.cos(phi) * L - SHF, ty = hy + Math.sin(phi) * L;                                                    // nock, relative to the FAR shoulder
+    const aB = PI / 2 + phi + .1, eB = .04;          // bow arm just above level: the arrow flies at chest height and the arms stay below his face
+    const hx = SHF + Math.sin(aB) * LEN + Math.sin(aB + eB) * LEN, hy = Math.cos(aB) * LEN + Math.cos(aB + eB) * LEN;      // bow hand, relative to the body centre line
+    const tx = hx - Math.cos(phi) * L - SHN, ty = hy + Math.sin(phi) * L;                                                    // nock, relative to the NEAR shoulder (draw arm)
     const d = Math.min(Math.hypot(tx, ty), 2 * LEN - .05), th = Math.atan2(tx, ty), be = Math.acos(clamp(d / (2 * LEN), 0, 1));
-    let aF = th + be; aF = ((aF + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI;       // elbow swings back / up (the natural way round)
-    return {aN, eN, aF, eF:-2 * be};
+    let aD = th + be; aD = ((aD + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI;       // elbow swings back / up (the natural way round)
+    return {aB, eB, aD, eD:-2 * be};
   }
-  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave');
+  // DRAW HAND PATH (basic arrows). The hand is moved as a POINT (relative to the near shoulder) and the arm is solved with an ELBOW-DOWN 2-bone IK,
+  // so the upper arm only ever swings a little under the shoulder (-1.4 .. +.8 rad) and can NEVER wrap round over his head.
+  //   draw -> release -> flick back -> REACH TO THE QUIVER -> grab an arrow -> bring it back to the string (ready for the next arrow)
+  const BOWH = (() => { const aB = PI / 2 + .1, eB = .04; return {x:SHF + Math.sin(aB) * LEN + Math.sin(aB + eB) * LEN, y:Math.cos(aB) * LEN + Math.cos(aB + eB) * LEN}; })();
+  const NOCK = L => ({x:BOWH.x - L - SHN, y:BOWH.y});
+  // QUIVER: mouth position relative to the shoulder (kept close enough that the draw arm, 18 px, can reach the arrow tops). QDIR = axis of the quiver, pointing up and back.
+  const QB = {x:-12.5, y:-5.4}, QDIR = (() => { const dx = QB.x - -2.4, dy = QB.y - 14.3, l = Math.hypot(dx, dy); return {x:dx / l, y:dy / l}; })();
+  const QANG = Math.atan2(-QDIR.y, -QDIR.x);            // angle of an arrow sitting in the quiver (head down into it, fletching at the top)
+  // the hand grabs the fletched TOP of the arrows (above the mouth), pulls it UP and out, then brings it over the shoulder down to the string
+  const QUIV = {x:QB.x + QDIR.x * 1.5 - SHN, y:QB.y + QDIR.y * 1.5}, PULL = {x:-9.5, y:-12.2}, ARC = {x:-2, y:-7.5};
+  function handAt(p, s){
+    const c = s.c, e0 = NOCK(13 + s.hv * 1.5), n0 = NOCK(3);
+    if(p < .3) return {x:K(p, [[0, QUIV.x], [.1, QUIV.x], [.18, PULL.x], [.24, ARC.x], [.3, n0.x]]), y:K(p, [[0, QUIV.y], [.1, QUIV.y], [.18, PULL.y], [.24, ARC.y], [.3, n0.y]])};   // the arrow comes OUT OF THE QUIVER: hand grabs the top of the arrows, pulls it UP and out, carries it over the shoulder to the string
+    if(p < c) return NOCK(s.L);                                                                                                                                  // nock + draw
+    return {x:K(p, [[c, e0.x], [c + .13, QUIV.x], [1, QUIV.x]]), y:K(p, [[c, e0.y], [c + .13, QUIV.y], [1, QUIV.y]])};                                           // release -> hand goes straight back to the quiver for the next arrow
+  }
+  function ikDown(tx, ty){
+    const d = clamp(Math.hypot(tx, ty), 1, 2 * LEN - .05), ux = (tx || 1e-3) / Math.max(Math.hypot(tx, ty), 1e-3), uy = ty / Math.max(Math.hypot(tx, ty), 1e-3), h = Math.sqrt(LEN * LEN - d * d / 4);
+    let nx = -uy, ny = ux; if(ny < 0){ nx = -nx; ny = -ny; }                      // elbow always BELOW the shoulder-hand line
+    const hx = ux * d, hy = uy * d, ex = hx / 2 + nx * h, ey = hy / 2 + ny * h;
+    const a = Math.atan2(ex, ey), fa = Math.atan2(hx - ex, hy - ey);
+    const fb = ((fa + 1.5 * PI) % (2 * PI) + 2 * PI) % (2 * PI) - 1.5 * PI;      // forearm angle kept in ONE fixed range: hanging (idle) -> quiver -> string -> cheek are all the SHORT way round, never a full turn
+    const e = fb - a;               // keep the elbow angle in one fixed range (no jump)
+    return {a, e};
+  }
+  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave');   // true while the draw arm (near) is over the bow / string
 
   // ---------------- bracer / armor pieces ----------------
   function bracer(cx, arm, far, white){
@@ -112,18 +145,27 @@
     cx.strokeStyle = far ? BLU_D : BLU; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(w.x + nx * 2.2, w.y + ny * 2.2); cx.lineTo(w.x - nx * 2.2, w.y - ny * 2.2); cx.stroke();       // pale-blue band at the wrist
     cx.beginPath(); cx.moveTo(e.x + nx * 2.4, e.y + ny * 2.4); cx.lineTo(e.x - nx * 2.4, e.y - ny * 2.4); cx.stroke();
   }
-  function pauldron(cx, S, white){                     // engraved silver plate over the NEAR shoulder, rides on the upper arm
-    const s = S.aN.s, el = S.aN.el;
-    cx.save(); cx.translate(s.x, s.y); cx.rotate((Math.atan2(el.y - s.y, el.x - s.x) - PI / 2) * .55); cx.lineJoin = 'round';
-    cx.beginPath(); cx.moveTo(-4.2, 3); cx.quadraticCurveTo(0, 6.6, 4.2, 3); cx.lineTo(3.6, 5.8); cx.quadraticCurveTo(0, 8.6, -3.6, 5.8); cx.closePath();   // lower lame under the dome
-    cx.fillStyle = white ? '#fff' : SIL_D; cx.fill(); cx.lineWidth = 1.1; cx.strokeStyle = OUT; cx.stroke();
-    cx.beginPath(); cx.moveTo(-5, 3.4); cx.bezierCurveTo(-5.4, -3.2, -2.6, -5.6, 0, -5.6); cx.bezierCurveTo(2.6, -5.6, 5.4, -3.2, 5, 3.4); cx.quadraticCurveTo(0, 5.4, -5, 3.4); cx.closePath();
-    if(white){ cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 1.3; cx.strokeStyle = OUT; cx.stroke(); cx.restore(); return; }
-    const g = cx.createLinearGradient(-5, -5, 4, 4); g.addColorStop(0, SIL_L); g.addColorStop(.55, SIL); g.addColorStop(1, SIL_D);
+  function pauldron(cx, S, white, arm, sc){            // shoulder cap: a small shell that wraps the TOP of the upper arm and turns exactly with it (always joined to the arm)
+    arm = arm || S.aN; sc = sc || 1;
+    const s = arm.s || S.sh, el = arm.el;
+    cx.save(); cx.translate(s.x, s.y);
+    cx.rotate(Math.atan2(el.y - s.y, el.x - s.x) - PI / 2);                  // local +y = along the upper arm (shoulder -> elbow), local -y = up over the shoulder
+    cx.scale(sc, sc); cx.lineJoin = 'round'; cx.lineCap = 'round';
+    // lower lame: a narrower plate that slides out from under the shell (gives it armor-plate layers)
+    cx.beginPath(); cx.moveTo(-2.9, 4); cx.lineTo(-2.6, 6.5); cx.quadraticCurveTo(0, 7.5, 2.6, 6.5); cx.lineTo(2.9, 4); cx.closePath();
+    cx.fillStyle = white ? '#fff' : SIL_D; cx.fill(); cx.lineWidth = 1; cx.strokeStyle = OUT; cx.stroke();
+    // main shell: dome over the joint, opens toward the elbow
+    cx.beginPath(); cx.moveTo(-3.5, 4.4); cx.bezierCurveTo(-4.4, -1.2, -2.6, -3.7, 0, -3.7); cx.bezierCurveTo(2.6, -3.7, 4.4, -1.2, 3.5, 4.4); cx.quadraticCurveTo(0, 5.8, -3.5, 4.4); cx.closePath();
+    if(white){ cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 1.2; cx.strokeStyle = OUT; cx.stroke(); cx.restore(); return; }
+    const g = cx.createLinearGradient(-3.6, -3.7, 3.4, 5);                                                   // darker steel than the chest plate, so the shell is easy to tell apart
+    g.addColorStop(0, SIL); g.addColorStop(.45, SIL_D); g.addColorStop(1, SIL_DD);
     cx.fillStyle = g; cx.fill(); cx.lineWidth = 1.3; cx.strokeStyle = OUT; cx.stroke();
-    cx.strokeStyle = BLU; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(-4.4, 2.6); cx.quadraticCurveTo(0, 5, 4.4, 2.6); cx.stroke();                              // pale-blue trim on the rim
-    cx.strokeStyle = SIL_DD; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(-1, 3); cx.quadraticCurveTo(-3.4, -.4, -.8, -4); cx.moveTo(1, 3); cx.quadraticCurveTo(3.4, -.4, .8, -4); cx.stroke();   // leaf engraving
-    crescent(cx, 0, -.6, 2.1, BLU_D);                                                                                                                                    // moon motif
+    cx.strokeStyle = SIL_L; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(-2.9, 1.6); cx.bezierCurveTo(-3.3, -1.3, -1.9, -2.9, .3, -3); cx.stroke();      // bright highlight on the dome
+    cx.strokeStyle = BLU; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3.2, 3.5); cx.quadraticCurveTo(0, 5.1, 3.2, 3.5); cx.stroke();                  // pale-blue trim on the lower rim
+    if(sc > .85){                                                                                                                                      // engraving only on the big (near) one
+      cx.strokeStyle = SIL_L; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(-.9, 2.6); cx.quadraticCurveTo(-2.4, .2, -.5, -2); cx.moveTo(.9, 2.6); cx.quadraticCurveTo(2.4, .2, .5, -2); cx.stroke();
+      crescent(cx, .2, .2, 1.4, BLU_L);
+    }
     cx.restore();
   }
 
@@ -164,26 +206,50 @@
     [-1, 1].forEach(sg => { poly(cx, [[x0 + 1, 0], [x0 + fl, sg * 2.2], [x0 + fl + 1.2, sg * 1.5], [x0 + fl - .6, 0]], white ? '#fff' : (sg < 0 ? BLU_L : WHT), .8); });                          // fletching
     poly(cx, [[x1 - 3.6, 0], [x1 - 1.4, -1.9], [x1 + 1.6, 0], [x1 - 1.4, 1.9]], white ? '#fff' : SIL, 1);                                                                               // head
   }
-  function quiver(cx, S, white){                         // diagonal back quiver: silver engraved frame, white-silver arrows with fletching poking out of the top
-    const a = {x:S.pel.x - 3.4, y:S.pel.y + 2.4}, b = {x:S.sh.x - 12.2, y:S.sh.y - 2.4}, ang = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y);
-    cx.save(); cx.translate(a.x, a.y); cx.rotate(ang); cx.lineCap = 'round';
+  function quiver(cx, S, white, c){                     // diagonal back quiver: DARK leather with silver trim (so it never reads as a limb), arrows + fletching poking out of the top-back
+    const a = {x:S.pel.x - 2.4, y:S.pel.y - 1.2}, b = {x:S.sh.x + QB.x, y:S.sh.y + QB.y}, ang = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y);
+    cx.save(); cx.translate(a.x, a.y); cx.rotate(ang + (c ? c.m * .12 : 0)); cx.lineCap = 'round';
     for(let i = 0; i < 4; i++){                          // arrows first, the tube covers their lower part
-      const off = (i - 1.5) * 1.9, sp = (i - 1.5) * .09, ln = 7 + (i % 2) * 2.2, sg = i % 2 ? 1 : -1;
+      const off = (i - 1.5) * 1.5, sp = (i - 1.5) * .1, ln = 8 + (i % 2) * 2.6, sg = i % 2 ? 1 : -1;
       cx.save(); cx.translate(len - 3, off); cx.rotate(sp);
       cx.strokeStyle = OUT; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(ln, 0); cx.stroke();
       cx.strokeStyle = white ? '#fff' : SIL_L; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(ln, 0); cx.stroke();
-      poly(cx, [[ln - 5, 0], [ln - .6, -2.1 * sg], [ln + .8, -1.4 * sg], [ln - 1.6, 0]], white ? '#fff' : (i % 2 ? BLU_L : WHT), .7);
+      poly(cx, [[ln - 5.4, 0], [ln - .6, -2.4 * sg], [ln + .9, -1.6 * sg], [ln - 1.8, 0]], white ? '#fff' : (i % 2 ? BLU_L : WHT), .7);
       cx.restore();
     }
-    taper(cx, {x:-.5, y:0}, {x:len, y:0}, 4.6, 6.2, white ? '#fff' : SIL, 1.3);
+    taper(cx, {x:-.5, y:0}, {x:len, y:0}, 3.8, 5.2, white ? '#fff' : '#33435f', 1.3);
     if(!white){
-      cx.strokeStyle = SIL_L; cx.lineWidth = .7; cx.beginPath(); cx.moveTo(1, -1.6); cx.lineTo(len - 1, -2.3); cx.stroke();                                                  // lit edge
-      cx.strokeStyle = BLU; cx.lineWidth = 1; [.3, .62].forEach(s => { cx.beginPath(); cx.moveTo(len * s, -3 - s * .3); cx.lineTo(len * s, 3 + s * .3); cx.stroke(); });       // pale-blue bands
-      cx.strokeStyle = SIL_DD; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(len * .38, 1.2); cx.quadraticCurveTo(len * .46, -1.6, len * .56, 1); cx.stroke();                   // leaf engraving
-      cx.fillStyle = '#1b2840'; cx.beginPath(); cx.ellipse(len - .2, 0, 1.2, 2.9, 0, 0, 7); cx.fill();                                                                       // dark mouth
-      cx.fillStyle = SIL_L; cx.beginPath(); cx.moveTo(-.5, -2); cx.lineTo(-3, 0); cx.lineTo(-.5, 2); cx.closePath(); cx.fill(); cx.lineWidth = .9; cx.strokeStyle = OUT; cx.stroke();  // pointed bottom cap
+      cx.strokeStyle = '#58709a'; cx.lineWidth = .7; cx.beginPath(); cx.moveTo(1, -1.4); cx.lineTo(len - 1, -2); cx.stroke();                                                  // lit edge
+      cx.strokeStyle = SIL; cx.lineWidth = 1.1; [.28, .6].forEach(s => { cx.beginPath(); cx.moveTo(len * s, -2.6 - s * .3); cx.lineTo(len * s, 2.6 + s * .3); cx.stroke(); });    // silver bands
+      cx.strokeStyle = BLU; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(len * .4, 1); cx.quadraticCurveTo(len * .46, -1.4, len * .54, .9); cx.stroke();                         // leaf engraving
+      cx.fillStyle = '#121b2c'; cx.beginPath(); cx.ellipse(len - .2, 0, 1.1, 2.5, 0, 0, 7); cx.fill();                                                                         // dark mouth
+      cx.fillStyle = SIL; cx.beginPath(); cx.moveTo(-.5, -1.8); cx.lineTo(-3.2, 0); cx.lineTo(-.5, 1.8); cx.closePath(); cx.fill(); cx.lineWidth = .9; cx.strokeStyle = OUT; cx.stroke();  // pointed bottom cap
     }
     cx.restore();
+  }
+
+  // ---------------- EFFECTS ----------------
+  // moonlight motes spiral into the arrow head while he draws (stronger for the heavy arrow)
+  function gather(cx, tip, k, hv, t){
+    if(k < .05) return;
+    for(let i = 0; i < 6 + hv * 4; i++){
+      const ph = (t * (1.7 + hv * .5) + i * .173) % 1, r = (1 - ph) * (13 + hv * 6), an = i * 1.9 + t * 7 + ph * 3;
+      cx.globalAlpha = Math.min(1, ph * 2.4) * (1 - ph * .3) * k * .9; cx.fillStyle = i % 2 ? BLU_L : '#fff';
+      cx.beginPath(); cx.arc(tip.x + Math.cos(an) * r, tip.y + Math.sin(an) * r * .8, .7 + hv * .3 + (1 - ph) * .5, 0, 7); cx.fill();
+    }
+    cx.globalAlpha = 1;
+  }
+  // flash + ring + speed streaks + a 4-point glint at the bow when the arrow leaves
+  function releaseFx(cx, o, D, ts, hv){
+    const dur = .2 + hv * .12; if(ts < 0 || ts > dur) return;
+    const k = ts / dur, a = 1 - k, ox = o.x + D.x * 22, oy = o.y + D.y * 22, big = .62 + hv * .38;
+    const g = cx.createRadialGradient(ox, oy, 0, ox, oy, 15 * big); g.addColorStop(0, 'rgba(255,255,255,' + .9 * a + ')'); g.addColorStop(.4, 'rgba(142,201,255,' + .5 * a + ')'); g.addColorStop(1, 'rgba(142,201,255,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(ox, oy, 15 * big, 0, 7); cx.fill();
+    cx.strokeStyle = 'rgba(217,239,255,' + .8 * a + ')'; cx.lineWidth = 1.4 * (1 - k * .6); cx.beginPath(); cx.ellipse(ox + D.x * k * 8, oy + D.y * k * 8, (2 + k * 9) * big, (4 + k * 10) * big, Math.atan2(D.y, D.x), 0, 7); cx.stroke();       // shock ring
+    cx.lineCap = 'round'; cx.strokeStyle = 'rgba(255,255,255,' + .7 * a + ')'; cx.lineWidth = .9;
+    for(let i = -2; i <= 2; i++){ const an = Math.atan2(D.y, D.x) + i * .22, r0 = 3 + k * 8, r1 = r0 + 6 * big * a; cx.beginPath(); cx.moveTo(ox + Math.cos(an) * r0, oy + Math.sin(an) * r0); cx.lineTo(ox + Math.cos(an) * r1, oy + Math.sin(an) * r1); cx.stroke(); }   // speed streaks
+    const gl = (5 + hv * 3) * a; cx.fillStyle = 'rgba(255,255,255,' + a + ')'; cx.beginPath();
+    cx.moveTo(ox - gl, oy); cx.lineTo(ox - 1, oy - 1); cx.lineTo(ox, oy - gl * .6); cx.lineTo(ox + 1, oy - 1); cx.lineTo(ox + gl, oy); cx.lineTo(ox + 1, oy + 1); cx.lineTo(ox, oy + gl * .6); cx.lineTo(ox - 1, oy + 1); cx.closePath(); cx.fill();
   }
 
   Characters.art('alaric', {
@@ -191,37 +257,43 @@
     body: {head:{r:R}, torso:{len:15.5, w:9}, uArm:{len:LEN, w:4.2}, fArm:{len:LEN, w:3.8}, hand:{r:2.6}, thigh:{len:10, w:5.2}, shin:{len:9.5, w:4.4}, foot:{len:8, w:3.6}, belt:3, shN:SHN, shF:SHF},
     colors: {shirt:WHT, limb:'#e8eef6', far:'#b7c3d3', head:SKIN, dark:'#33425c', hand:SKIN, legs:'#bcc7d6', legsFar:'#8996aa'},
 
-    // the far (draw) arm is drawn over the body while he shoots, so you can see it at his cheek
-    farFront: FF,
+    // the far arm (his LEFT, holds the bow) is ALWAYS drawn over the body, so the bow arm reads clearly in front of the torso
+    farFront: () => false,
 
     // stiff while the arm is held on the aim, very stiff at the release, soft in the follow-through
     spring(p, A){
       const s = stateOf(p, A); if(!s) return;
       if(s.skill) return {k:420, d:30};
+      if(p < .25) return {k:620, d:38};                                           // snappy at the start: the hand gets to the quiver fast
       if(p < s.c - .1) return {k:300, d:26};
       if(p < s.c + .1) return {k:520, d:34};
-      return {k:200, d:22};
+      return {k:340, d:27};
     },
 
-    // relaxed carry: the bow hangs in the near hand, forward and low, barely swinging; the other arm swings freely
+    // relaxed carry: the bow hangs in the FAR (left) hand, forward and low, barely swinging; the NEAR (right) arm swings freely
     pose(tg, f, t, run){
-      tg.aN = .5 + tg.aN * .22; tg.eN = .85 + (tg.eN - .55) * .35;
+      tg.aF = .5 + tg.aF * .22; tg.eF = .85 + (tg.eF - .55) * .35;
+      tg.aN = lerp(-.12 + (tg.aN - .15) * .3, tg.aN, run); tg.eN = lerp(.2, tg.eN, run);                  // near arm hangs relaxed beside the hip (clear of the bow, so the hand is not hidden behind it)
       tg.lean += .02; tg.head += -.02;
     },
 
     attack(tg, p, A){
       const s = stateOf(p, A); if(!s) return;
       const j = aimJoints(s.phi, s.L), kick = K(p, [[s.c, 0], [s.c + .05, 1], [s.c + .3, 0]]);
-      tg.aN = lerp(tg.aN, j.aN - kick * .12, s.mN); tg.eN = lerp(tg.eN, j.eN, s.mN);
-      tg.aF = lerp(tg.aF, j.aF, s.mF); tg.eF = lerp(tg.eF, j.eF, s.mF);
-      tg.lean = lerp(tg.lean, .03 - kick * .1, s.mN); tg.head = lerp(tg.head, -s.phi * .25 - .02, s.mN);
-      tg.tN = lerp(tg.tN, .36, s.mN); tg.kN = lerp(tg.kN, .2, s.mN); tg.tF = lerp(tg.tF, -.3, s.mN); tg.kF = lerp(tg.kF, .2, s.mN);     // planted archer stance
+      // BOW arm = far (left) arm, DRAW arm = near (right) arm
+      tg.aF = lerp(tg.aF, j.aB - kick * .12, s.mN); tg.eF = lerp(tg.eF, j.eB, s.mN);
+      if(s.skill){ tg.aN = lerp(tg.aN, j.aD, s.mF); tg.eN = lerp(tg.eN, j.eD, s.mF); }
+      else { const h = handAt(p, s), k = ikDown(h.x, h.y); tg.aN = lerp(tg.aN, k.a, s.mF); tg.eN = lerp(tg.eN, k.e, s.mF); }
+      const hv = s.hv || 0, sink = s.skill ? 0 : K(p, [[0, 0], [s.c - .08, 1], [s.c + .04, 1], [s.c + .32, 0]]),            // sink = he settles his weight into the draw (deeper for the heavy arrow)
+            trem = s.skill ? 0 : K(p, [[.2, 0], [s.c - .05, 1], [s.c, 0]]) * Math.sin(p * 150) * .014;                          // the draw arm trembles a little at full draw
+      tg.eN += trem; tg.aN += trem;
+      tg.lean = lerp(tg.lean, .03 + sink * .05 - kick * (.1 + hv * .09), s.mN); tg.head = lerp(tg.head, -s.phi * .25 - .02 + kick * .05, s.mN);
+      tg.tN = lerp(tg.tN, .36 + sink * .06, s.mN); tg.kN = lerp(tg.kN, .2 + sink * (.22 + hv * .16), s.mN); tg.tF = lerp(tg.tF, -.3 - kick * .12 * (1 + hv), s.mN); tg.kF = lerp(tg.kF, .2 + sink * (.2 + hv * .12), s.mN);     // planted archer stance, knees bend under the draw, the back leg braces on the release
     },
 
     // tunic, chest plate, quiver strap, neck + collar. Runs after the far arm / far leg, before the head.
     torso(cx, S, B, P, white){
-      const f = CUR;
-      if(f && !FF(f)) bracer(cx, S.aF, true, white);                      // far bracer sits on the far arm, under the torso
+      bracer(cx, S.aF, true, white);                                              // bow arm (his LEFT, far arm) is drawn first, behind the body: its bracer goes here
       cx.save(); cx.translate(S.pel.x, S.pel.y); cx.rotate(S.lean); cx.lineJoin = 'round';
       poly(cx, [[-1.8, -20.2], [1.8, -20.2], [2, -14.4], [-2, -14.4]], white ? '#fff' : SKIN, 1.2);                 // neck (bridges the torso and the head)
       poly(cx, [[-3.9, 0], [3.9, 0], [3.7, -4], [4.6, -10], [4.9, -14.2], [2.2, -15.8], [-2.2, -15.8], [-4.9, -14.2], [-4.6, -10], [-3.7, -4]], white ? '#fff' : WHT, 1.6);   // white tunic, narrow waist
@@ -273,7 +345,7 @@
         const g = cx.createRadialGradient(S.pel.x, S.pel.y - 8, 4, S.pel.x, S.pel.y - 8, 40);
         g.addColorStop(0, 'rgba(142,201,255,.28)'); g.addColorStop(1, 'rgba(142,201,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(S.pel.x, S.pel.y - 8, 40, 0, 7); cx.fill();
       }
-      quiver(cx, S, white);
+      quiver(cx, S, white, c);
       // hair: three silky strands from the back of the head, reaching mid-back
       const hd = S.head, ang = Math.atan2(hd.x - S.sh.x, -(hd.y - S.sh.y)), ca = Math.cos(ang), sa = Math.sin(ang), w = 1 + Math.abs(c.run) * 2;
       const root = (lx, ly) => ({x:hd.x + lx * ca - ly * sa, y:hd.y + lx * sa + ly * ca});
@@ -295,9 +367,10 @@
       const cs = Math.cos(S.lean), sn = Math.sin(S.lean), at = (lx, ly) => ({x:S.pel.x + lx * cs - ly * sn, y:S.pel.y + lx * sn + ly * cs});
 
       // bow frame first: handW tells arena.js where the arrow leaves (the middle of the nocked arrow)
-      const grip = S.aN.hand, idleTilt = .1 + c.run * .12 + Math.sin(t * 1.6) * .015;
+      // the bow is in the FAR arm's hand (his left)
+      const grip = S.aF.hand, idleTilt = .1 + c.run * .12 + Math.sin(t * 1.6) * .015;
       const th = st ? lerp(idleTilt, -st.phi, st.mN) : idleTilt, D = {x:Math.cos(th), y:Math.sin(th)};
-      f.handW = {N:{x:f.x + f.face * (grip.x - D.x * 4), y:f.y + grip.y - D.y * 4}};
+      f.handW = {N:{x:f.x + f.face * (grip.x + D.x * 6), y:f.y + grip.y + D.y * 6}};          // just in front of the grip = the middle of the arrow at full draw: a fired arrow starts here
 
       // ---- sash (white, flowing, layered under the belt) + belt with a pale-blue gem ----
       strip(cx, at(-3.2, -1.2), c.s2, 10.5, 4.6, 3, WHT_D, null, t, 1.2, 1.3, white, 1);
@@ -312,9 +385,9 @@
       gem(cx, 3.4, -1.9, 1.4, white);
       cx.restore();
 
-      // ---- near arm: bracer, then the engraved pauldron on the shoulder ----
-      bracer(cx, S.aN, false, white);
-      pauldron(cx, S, white);
+      // ---- arms: far bracer (bow arm, always over the body), near bracer (draw arm: here while idle, redrawn over the bow while shooting), then the pauldron on the near shoulder ----
+if(!FF(f)) bracer(cx, S.aN, false, white);
+pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main engraved pauldron
 
       // ---- head: face, ear, hair, braids, circlet (drawn in the head's own tilted space) ----
       const hd = S.head, ang = Math.atan2(hd.x - S.sh.x, -(hd.y - S.sh.y));
@@ -362,7 +435,7 @@
 
       // ---- bow, string, nocked arrow, hands ----
       const sk = st ? (st.skill ? clamp(1 - st.since * 1.6, 0, 1) : clamp((st.L - 3) / 13, 0, 1)) : 0;
-      const handF = S.aF.hand, dx = handF.x - grip.x, dy = handF.y - grip.y, ct = Math.cos(th), stt = Math.sin(th);
+      const handF = S.aN.hand, dx = handF.x - grip.x, dy = handF.y - grip.y, ct = Math.cos(th), stt = Math.sin(th);     // handF = the DRAW hand (near arm, his right)
       const lx = dx * ct + dy * stt, ly = -dx * stt + dy * ct;                      // draw hand in the bow's own frame
       const holding = !!(st && st.nocked && st.mF > .3), hk = st ? clamp((st.L - 3) / 6, 0, 1) : 0;
       const pull = holding ? clamp(-lx - 1.2, 0, 22) * hk : 0, nockY = holding ? ly * hk : 0;
@@ -370,19 +443,33 @@
       cx.save(); cx.translate(grip.x, grip.y); cx.rotate(th);
       drawBow(cx, pull, nockY, vib, .35 + .65 * sk, white, t);
       if(holding){                                                               // nocked arrow: from the nock to just past the grip
-        cx.save(); cx.translate(-1.2 - pull, nockY); cx.rotate(Math.atan2(-nockY, 1.2 + pull + 8)); arrowShape(cx, 0, 24, white, false); cx.restore();
+        cx.save(); cx.translate(-1.2 - pull, nockY); cx.rotate(Math.atan2(-nockY, 1.2 + pull + 8)); arrowShape(cx, 0, Math.max(10, pull + 4), white, false); cx.restore();
       }
       cx.beginPath(); if(cx.roundRect) cx.roundRect(-1.7, -4.6, 3.6, 9.2, 1.2); else cx.rect(-1.7, -4.6, 3.6, 9.2);        // riser: grip wrap + gem
       cx.fillStyle = white ? '#fff' : WHT; cx.fill(); cx.lineWidth = 1.1; cx.strokeStyle = OUT; cx.stroke();
       if(!white){ cx.fillStyle = BLU; cx.fillRect(-1.7, -1.6, 3.6, .8); cx.fillRect(-1.7, 1.8, 3.6, .8); gem(cx, .2, -3.3, 1.1, false); }
+      [-2.3, 0, 2.3].forEach(fy => {                                             // the bow hand (far arm, drawn behind the body) shows only its fingers, wrapped over the front of the grip
+        cx.beginPath(); cx.ellipse(1.6, fy, 1.9, 1.15, 0, 0, 7); cx.fillStyle = white ? '#fff' : SKIN; cx.fill(); cx.lineWidth = .9; cx.strokeStyle = OUT; cx.stroke();
+      });
       cx.restore();
-      cx.fillStyle = OUT; cx.beginPath(); cx.arc(grip.x - .5, grip.y, 3.5, 0, 7); cx.fill();                                // the hand closes over the grip
-      cx.fillStyle = white ? '#fff' : SKIN; cx.beginPath(); cx.arc(grip.x - .5, grip.y, 2.6, 0, 7); cx.fill();
-      if(!white){ cx.strokeStyle = SKIN_D; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(grip.x - .2, grip.y - 1.4); cx.lineTo(grip.x + 1.6, grip.y - 1.2); cx.moveTo(grip.x - .2, grip.y + .2); cx.lineTo(grip.x + 1.7, grip.y + .3); cx.stroke(); }
+      if(st && !st.skill){                                                       // draw + release effects (basic arrows)
+        const tip = {x:grip.x + D.x * 22, y:grip.y + D.y * 22};
+        if(holding && st.mF > .3){
+          if(st.hv){ const gg = cx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, 11); gg.addColorStop(0, 'rgba(217,239,255,' + .55 * hk + ')'); gg.addColorStop(1, 'rgba(142,201,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(tip.x, tip.y, 11, 0, 7); cx.fill(); }   // heavy arrow: the head glows
+          gather(cx, tip, hk, st.hv, t);
+        }
+        if(!white) releaseFx(cx, grip, D, st.since > 0 ? st.tsec : -1, st.hv);
+      }
 
-      // ---- draw arm: bracer on top while it is over the body, hand hooked on the string ----
+
+      // ---- DRAW arm (his right, near arm): bracer on top while it is over the body, hand hooked on the string ----
       if(FF(f)){
-        bracer(cx, S.aF, false, white);
+        bracer(cx, S.aN, false, white);
+        if(st && st.carry){                                                      // the arrow in the draw hand: held at the TOP (fletching end), hanging VERTICAL like in the quiver, then it turns until it points along the bow, ready to nock
+          const ang = st.p < .3 ? K(st.p, [[.1, QANG], [.18, QANG], [.29, th]]) : QANG;   // before the shot: down -> along the bow while he carries it to the string; after the release: just taken from the quiver = vertical
+          cx.save(); cx.translate(handF.x, handF.y); cx.rotate(ang);
+          arrowShape(cx, -6, 12, white, st.hv > 0); cx.restore();
+        }
         cx.fillStyle = OUT; cx.beginPath(); cx.arc(handF.x, handF.y, 3.5, 0, 7); cx.fill();
         cx.fillStyle = white ? '#fff' : SKIN; cx.beginPath(); cx.arc(handF.x, handF.y, 2.6, 0, 7); cx.fill();
       }
@@ -396,10 +483,25 @@
       g.addColorStop(0, 'rgba(217,239,255,' + (skill ? .8 : .6) + ')'); g.addColorStop(.4, 'rgba(142,201,255,.3)'); g.addColorStop(1, 'rgba(142,201,255,0)');
       cx.fillStyle = g; cx.beginPath(); cx.moveTo(-len * .4, -w); cx.lineTo(-tail, -w * .15); cx.lineTo(-tail, w * .15); cx.lineTo(-len * .4, w); cx.closePath(); cx.fill();
       if(skill){ cx.shadowColor = '#9fd6ff'; cx.shadowBlur = 12; }
+      if(!skill){ const gg = cx.createRadialGradient(len * .4, 0, 0, len * .4, 0, heavy ? 12 : 8); gg.addColorStop(0, 'rgba(217,239,255,' + (heavy ? .6 : .38) + ')'); gg.addColorStop(1, 'rgba(142,201,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(len * .4, 0, heavy ? 12 : 8, 0, 7); cx.fill(); }   // glow round the arrow head
       arrowShape(cx, -len / 2, len / 2, false, skill || heavy);
       cx.shadowBlur = 0;
+      for(let i = 0; i < (heavy ? 6 : 4); i++){                                      // sparkles shed into the trail
+        const ph = (s.age * 5 + i * .27) % 1, sx = -len * .4 - ph * tail * .8, sy = Math.sin(i * 2.7 + s.age * 9) * (2 + ph * 4);
+        cx.globalAlpha = (1 - ph) * .85; cx.fillStyle = i % 2 ? BLU_L : '#fff'; cx.beginPath(); cx.arc(sx, sy, (heavy ? 1.3 : .9) * (1 - ph * .5), 0, 7); cx.fill();
+      }
+      cx.globalAlpha = 1;
       if(skill || heavy){ cx.strokeStyle = 'rgba(217,239,255,' + (.5 + .3 * Math.sin(t * 40)) + ')'; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(-len / 2 + 2, 0); cx.lineTo(len / 2 - 4, 0); cx.stroke(); }
       cx.restore();
+    },
+
+    // the burst where an arrow lands (arena.js calls this once per hit; G = the arena state with .parts / .waves / .rings). s = the arrow, o = the enemy hit.
+    shotHit(s, o, G){
+      const hv = s.kind === 2 ? 1 : 0, x = s.x, y = s.y, d = Math.sign(s.vx) || 1, n = 9 + hv * 8;
+      for(let i = 0; i < n; i++){ const an = (i / n) * 6.28 + Math.random() * .4, sp = 140 + Math.random() * (260 + hv * 160);
+        G.parts.push({x, y, vx:Math.cos(an) * sp + d * 60, vy:Math.sin(an) * sp - 40, life:.3 + Math.random() * .25 + hv * .1, col:i % 3 ? '#d9efff' : (i % 2 ? '#8ec9ff' : '#ffffff')}); }   // pale-blue shards
+      G.waves.push({x, y, r:26 + hv * 22, life:.22 + hv * .08, max:.22 + hv * .08, col:'#d9efff', fill:'#8ec9ff'});                                                                  // moonlight ring
+      if(hv){ G.waves.push({x, y, r:54, life:.34, max:.34, col:'#ffffff', fill:'#4d86c4'}); G.shake = Math.max(G.shake || 0, .22); }
     }
   });
 })();

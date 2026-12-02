@@ -343,17 +343,31 @@
       const vxl = (f.vx || 0) * f.face, vy = f.vy || 0, air = !f.gr;
       cx.save(); cx.translate(hd.x, hd.y); cx.rotate(ang); cx.lineJoin = 'round'; cx.lineCap = 'round';
 
-      // ---- long straight locks behind the head (under the face). Direction is in WORLD terms: hangs back-down, streams back when he flies forward, lifts when he falls ----
+      // ---- long straight locks behind the head (under the face). FLOWING: every lock is a tapered ribbon with a slow wave running down it, the tips trail behind him when he moves / lift when he falls, the locks have different lengths so the tips stay separate (NOT one solid sheet). Direction is in WORLD terms ----
       {
         const spd = clamp((W ? W.hv : vxl) / 300, -.3, 1), fall = air ? clamp(vy / 700, -.5, 1) : 0;
-        const base = 152 + spd * 20 + (fall > 0 ? fall * 42 : fall * 20) - (ang / DEG) * .8;
-        //        base x, y (head space)   length  width  spread
-        [[-2.6, -5.6, 17, 2.2, -16], [-4, -4.2, 15.5, 2.3, -9], [-5, -2.4, 17.5, 2.3, -2], [-5.2, -.4, 14, 2.2, 5], [-4.6, 1.5, 15, 2.1, 12], [-3.4, 3, 10.5, 1.9, 19]].forEach(([bx, by, len, w, da], i) => {
-          const a = (base + da + Math.sin(t * 1.4 + i * 1.7) * 2.4) * DEG, c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c, bend = (air ? .1 + Math.abs(spd) * .08 : .04) * (i % 2 ? 1 : -1);
-          const mx = bx + c * len * .5 + nx * bend * len * .3, my = by + s * len * .5 + ny * bend * len * .3, tx = bx + c * len + nx * bend * len * .7, ty = by + s * len + ny * bend * len * .7;
-          cx.beginPath(); cx.moveTo(bx + nx * w / 2, by + ny * w / 2); cx.quadraticCurveTo(mx + nx * w * .5, my + ny * w * .5, tx, ty); cx.quadraticCurveTo(mx - nx * w * .5, my - ny * w * .5, bx - nx * w / 2, by - ny * w / 2); cx.closePath();
-          if(white) cx.fillStyle = '#fff'; else { const g = cx.createLinearGradient(bx, by, tx, ty); g.addColorStop(0, HAIR_D); g.addColorStop(.4, HAIR); g.addColorStop(1, HAIR_L); cx.fillStyle = g; }
-          cx.fill(); cx.lineWidth = .45; cx.strokeStyle = HAIR_O; cx.stroke();
+        const base = 148 + spd * 22 + (fall > 0 ? fall * 40 : fall * 22);              // world angle the locks hang at (0 = forward, 90 = down, 180 = straight back)
+        const live = 1 + Math.abs(spd) * 1.1 + (air ? .7 : 0);                            // the faster / airier, the more they ripple
+        const N = 9;
+        //        base x, y (head space)   length  width  spread (deg)  phase
+        [[-2.4, -5.8, 21, 3.1, -20, 0], [-3.8, -4.6, 17, 3, -14, 1.1], [-4.8, -3.2, 23, 3.2, -8, 2.3], [-5.3, -1.8, 19, 3, -3, 3.4], [-5.4, -.2, 24, 3.1, 3, 4.5],
+         [-5, 1.3, 18, 2.8, 9, 5.6], [-4.4, 2.6, 22, 2.8, 15, 6.7], [-3.4, 3.6, 15, 2.5, 21, 7.8], [-3, -6.2, 14, 2.6, -25, 8.9]].forEach(([bx, by, len, w, da, ph], i) => {
+          const pts = [];
+          let x = bx, y = by;
+          for(let k = 0; k <= N; k++){
+            const u = k / N, wave = Math.sin(t * 1.9 * (.8 + live * .25) + ph - u * 3.4) * (2 + u * 9) * live,       // ripple travels from the roots to the tips
+                  droop = (90 - (base + da)) * u * u * .16 * (1 - Math.max(0, spd) * .8),                              // a little gravity pull on the tips when standing
+                  aw = (base + da + wave + droop) * DEG - ang;                                                          // back to head space (the head is rotated by ang)
+            if(k){ x += Math.cos(aw) * len / N; y += Math.sin(aw) * len / N; }
+            pts.push({x, y, w:Math.max(.5, w * 1.3 * (1 - u * .84))});
+          }
+          const Lft = [], Rgt = [];
+          pts.forEach((q, k) => { const a0 = pts[Math.max(0, k - 1)], a1 = pts[Math.min(N, k + 1)], tx = a1.x - a0.x, ty = a1.y - a0.y, l = Math.hypot(tx, ty) || 1, nx = -ty / l, ny = tx / l;
+            Lft.push([q.x + nx * q.w / 2, q.y + ny * q.w / 2]); Rgt.push([q.x - nx * q.w / 2, q.y - ny * q.w / 2]); });
+          cx.beginPath(); cx.moveTo(Lft[0][0], Lft[0][1]); Lft.forEach(q => cx.lineTo(q[0], q[1])); for(let k = N; k >= 0; k--) cx.lineTo(Rgt[k][0], Rgt[k][1]); cx.closePath();
+          if(white) cx.fillStyle = '#fff'; else { const e = pts[N], g = cx.createLinearGradient(bx, by, e.x, e.y); g.addColorStop(0, HAIR_D); g.addColorStop(.35, i % 2 ? HAIR : HAIR_L); g.addColorStop(1, HAIR_L); cx.fillStyle = g; }
+          cx.fill(); cx.lineWidth = .5; cx.strokeStyle = HAIR_O; cx.stroke();
+          if(!white){ cx.strokeStyle = 'rgba(255,246,200,.75)'; cx.lineWidth = .35; cx.beginPath(); pts.forEach((q, k) => { if(k > 0 && k < N - 1){ k === 1 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } }); cx.stroke(); }   // thin shine down the middle of each lock
         });
       }
       cx.scale(.94, .94);                                                                      // the face is a touch smaller than the default head covers (it only has to hide it)

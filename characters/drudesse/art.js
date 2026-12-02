@@ -230,33 +230,47 @@
   function head(cx, t, S, f, W){                        // face + ear + hair cap + crown + circlet, in the head's own rotated frame (x = forward, y = down)
     const ha = Math.atan2(S.head.x - S.sh.x, -(S.head.y - S.sh.y)), r = HR;
     cx.save(); cx.translate(S.head.x, S.head.y); cx.rotate(ha);
-    // redraw the head: covers body.js's default visor
-    cx.fillStyle = OUT; cx.beginPath(); cx.arc(0, 0, r + OW, 0, 7); cx.fill();
-    cx.fillStyle = W ? '#fff' : SKIN; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-    // small nose, soft jaw shade
-    cx.fillStyle = W ? '#fff' : SKIN; cx.strokeStyle = OUT; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(r - .5, -.8); cx.quadraticCurveTo(r + 1.6, .6, r - .4, 1.6); cx.stroke(); cx.fill();
-    if(!W){
-      cx.fillStyle = 'rgba(190,120,80,.18)'; cx.beginPath(); cx.ellipse(-r * .1, r * .62, r * .7, r * .28, 0, 0, 7); cx.fill();
-      // eye (deep forest green with shine), soft lash, brow
-      const blink = (Math.sin(t * .9) > .985 || ((t * .43) % 1) > .975) ? .15 : 1;
-      cx.fillStyle = '#fff6e6'; cx.beginPath(); cx.ellipse(r * .42, r * .06, 1.9, 2.2 * blink, 0, 0, 7); cx.fill();
-      cx.fillStyle = '#12552f'; cx.beginPath(); cx.ellipse(r * .5, r * .08, 1.35, 1.9 * blink, 0, 0, 7); cx.fill();
-      cx.fillStyle = '#0a2a18'; cx.beginPath(); cx.ellipse(r * .52, r * .1, .6, 1 * blink, 0, 0, 7); cx.fill();
-      cx.fillStyle = 'rgba(255,255,255,.9)'; cx.fillRect(r * .43, r * .0, .8, .8);
-      cx.strokeStyle = '#3a2418'; cx.lineWidth = .9; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(r * .2, -r * .12); cx.quadraticCurveTo(r * .5, -r * .24, r * .72, -r * .02); cx.stroke();
-      cx.lineWidth = .7; cx.beginPath(); cx.moveTo(r * .22, -r * .34); cx.quadraticCurveTo(r * .5, -r * .46, r * .76, -r * .3); cx.stroke();
-      // warm peaceful smile + blush
-      cx.strokeStyle = '#b3604f'; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(r * .42, r * .52); cx.quadraticCurveTo(r * .62, r * .62, r * .78, r * .48); cx.stroke();
-      cx.fillStyle = BLUSH; cx.beginPath(); cx.ellipse(r * .25, r * .38, 1.7, 1.1, 0, 0, 7); cx.fill();
+    cx.scale(.93, .93);                                   // a slightly smaller head = a more slender, graceful body
+    // redraw the head: an elegant OVAL face in profile (high forehead, straight small nose, soft lips, tapered chin, defined jaw) - NOT a circle. It covers body.js's default head (that one is shrunk, see body: below).
+    const faceP = () => {
+      cx.beginPath(); cx.moveTo(1.4, -6.6); cx.bezierCurveTo(4.2, -6.3, 5.4, -4.6, 5.3, -3.2);          // forehead
+      cx.lineTo(5, -2); cx.quadraticCurveTo(5.3, -1.1, 6.8, .9);                                          // brow -> straight nose bridge -> tip
+      cx.quadraticCurveTo(6.6, 1.7, 5.5, 1.9);                                                            // under the nose
+      cx.lineTo(5.7, 2.6); cx.quadraticCurveTo(6, 3.1, 5.3, 3.4); cx.quadraticCurveTo(5.8, 3.9, 5.3, 4.5); // soft lips
+      cx.quadraticCurveTo(5, 4.9, 4.4, 5.2); cx.quadraticCurveTo(4.3, 5.95, 3, 6.05);                      // small, delicate chin
+      cx.quadraticCurveTo(1.6, 6.15, .2, 5.6); cx.quadraticCurveTo(-2.6, 4.8, -4.2, 3);                    // jaw line rises quickly toward the ear
+      cx.bezierCurveTo(-7.4, 1.2, -7.2, -4.8, -3.4, -6.2); cx.bezierCurveTo(-1.8, -7, 0, -6.8, 1.4, -6.6); cx.closePath();
+    };
+    faceP(); cx.fillStyle = OUT; cx.fill(); cx.lineWidth = 2.2; cx.lineJoin = 'round'; cx.strokeStyle = OUT; cx.stroke();
+    faceP();
+    if(W){ cx.fillStyle = '#fff'; cx.fill(); }
+    else{
+      const g = cx.createLinearGradient(0, -6.6, 0, 6); g.addColorStop(0, SKIN_L); g.addColorStop(.5, SKIN); g.addColorStop(1, SKIN); cx.fillStyle = g; cx.fill();
+      cx.save(); faceP(); cx.clip();
+      cx.fillStyle = BLUSH; cx.beginPath(); cx.ellipse(2.2, 2.7, 1.8, 1, -.1, 0, 7); cx.fill();                                      // blush
+      cx.restore();
+      // almond eye: deep forest green iris, long upper lash with a little flick, thin arched brow
+      const blink = (Math.sin(t * .9) > .985 || ((t * .43) % 1) > .975) ? .15 : 1, ey = -.4;
+      cx.save(); cx.beginPath(); cx.moveTo(1.5, ey + .25); cx.quadraticCurveTo(3.5, ey - 2.6 * blink, 5.3, ey - .25); cx.quadraticCurveTo(3.6, ey + 1.5 * blink, 1.5, ey + .25); cx.closePath(); cx.fillStyle = '#fff6e6'; cx.fill(); cx.clip();
+      cx.fillStyle = '#12552f'; cx.beginPath(); cx.ellipse(3.9, ey, 1.3, 1.9, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#0a2a18'; cx.beginPath(); cx.ellipse(4.05, ey + .05, .62, 1.1, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.95)'; cx.fillRect(3.3, ey - 1.1, .8, .8); cx.restore();
+      cx.strokeStyle = '#2a1a12'; cx.lineWidth = .95; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(.6, ey - .8); cx.quadraticCurveTo(1.2, ey + .1, 1.5, ey + .25); cx.quadraticCurveTo(3.5, ey - 2.6 * blink, 5.4, ey - .2); cx.stroke();   // upper lash line + flick
+      cx.lineWidth = .5; cx.beginPath(); cx.moveTo(3.7, ey - 2 * blink); cx.lineTo(4.1, ey - 2.9 * blink); cx.moveTo(4.6, ey - 1.5 * blink); cx.lineTo(5.3, ey - 2.2 * blink); cx.stroke();
+      cx.strokeStyle = '#6b4a32'; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(1.8, ey - 2.9); cx.quadraticCurveTo(3.6, ey - 3.7, 5, ey - 2.9); cx.stroke();                             // arched brow
+      // nose shadow + calm smile + rosy lower lip
+      cx.strokeStyle = 'rgba(150,100,70,.55)'; cx.lineWidth = .45; cx.beginPath(); cx.moveTo(5.2, .2); cx.quadraticCurveTo(6.1, 1.2, 5.6, 1.8); cx.stroke();
+      cx.fillStyle = 'rgba(214,110,110,.55)'; cx.beginPath(); cx.ellipse(5.3, 4, .75, .5, 0, 0, 7); cx.fill();
+      cx.strokeStyle = '#b3604f'; cx.lineWidth = .65; cx.beginPath(); cx.moveTo(5.35, 3.4); cx.quadraticCurveTo(4.5, 3.75, 3.9, 3.55); cx.stroke();
       // minimal vine marking on the cheek
-      cx.strokeStyle = 'rgba(47,138,82,.85)'; cx.lineWidth = .7; cx.beginPath(); cx.moveTo(r * .2, r * .3); cx.quadraticCurveTo(r * .3, r * .5, r * .42, r * .36); cx.stroke();
-      leaf(cx, r * .42, r * .36, r * .54, r * .28, .6, '#3fae6a', 0);
+      cx.strokeStyle = 'rgba(47,138,82,.6)'; cx.lineWidth = .45; cx.beginPath(); cx.moveTo(.9, 2.2); cx.quadraticCurveTo(1.7, 3, 2.6, 2.3); cx.stroke();
+      leaf(cx, 2.6, 2.3, 3.4, 1.7, .4, '#3fae6a', 0);
     }
     // (the ear is hidden under the side hair lock below)
     
     // hair cap: covers top + back of the head with a soft side-swept fringe
-    cx.beginPath(); cx.moveTo(r * .92, -r * .22); cx.arc(0, 0, r + .5, -.3, -Math.PI * 1.27, true);
-    cx.lineTo(-r * .42, r * .22); cx.quadraticCurveTo(-r * .05, -r * .5, r * .92, -r * .22); cx.closePath();
+    cx.beginPath(); cx.moveTo(5.6, -4.4); cx.bezierCurveTo(5.9, -7.2, 2.4, -9, -2, -8.4); cx.bezierCurveTo(-6.2, -7.9, -8.2, -3.8, -7.6, 1.6); cx.lineTo(-4.6, 2.4);
+    cx.bezierCurveTo(-5, -.4, -3.8, -2.2, -1.6, -2.6); cx.bezierCurveTo(1, -3, 3.6, -4.2, 5.6, -4.4); cx.closePath();      // side-swept fringe: hairline high on the forehead
     cx.fillStyle = W ? '#fff' : HAIR_A; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = OW * .8; cx.lineJoin = 'round'; cx.stroke();
     if(!W){ cx.strokeStyle = 'rgba(190,240,200,.45)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(0, 0, r * .74, -2.4, -.9); cx.stroke();
       cx.strokeStyle = 'rgba(30,100,60,.7)'; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(r * .55, -r * .36); cx.quadraticCurveTo(r * .1, -r * .55, -r * .35, -r * .1); cx.stroke(); }
@@ -283,7 +297,7 @@
         else flower(cx, px, py, 1.5, IVORY, GOLD_L); }
       leaf(cx, Math.cos(-.5) * (r + 1), Math.sin(-.5) * (r + 1), r + 3.2, -r * .1, 1.1, '#3fae6a', .7);
     }
-    gem(cx, r * .8, -r * .42, 1.05, W);
+    gem(cx, Math.cos(-.72) * r * .98, Math.sin(-.72) * r * .98, 1.05, W);
     cx.restore();
   }
 
@@ -300,8 +314,8 @@
   // ---------- THE ART ----------
   Characters.art('drudesse', {
     // medium height, slender. FLOATING: the ragdoll legs / feet / arms / hands + the outline are invisible here (same trick as nethros) - every visible part is drawn in this file with its own outline.
-    body: {head:{r:HR}, torso:{len:11, w:8.2}, uArm:{len:8.5, w:.01}, fArm:{len:8.5, w:.01}, hand:{r:.01},
-           thigh:{len:TH, w:.01}, shin:{len:SHN, w:.01}, foot:{len:1, w:.01}, headSink:0, shN:.5, shF:-1.5, outline:'rgba(0,0,0,0)', outlineW:0, noRings:true, belt:.1},
+    body: {head:{r:4.6}, headSink:-(HR - 4.6), torso:{len:11, w:8.2}, uArm:{len:8.5, w:.01}, fArm:{len:8.5, w:.01}, hand:{r:.01},
+           thigh:{len:TH, w:.01}, shin:{len:SHN, w:.01}, foot:{len:1, w:.01}, shN:.5, shF:-1.5, outline:'rgba(0,0,0,0)', outlineW:0, noRings:true, belt:.1},
     colors: {shirt:GREEN, limb:'rgba(0,0,0,0)', far:'rgba(0,0,0,0)', head:SKIN, dark:GREEN_D, hand:'rgba(0,0,0,0)', legs:'rgba(0,0,0,0)', legsFar:'rgba(0,0,0,0)'},
 
     foot(){},

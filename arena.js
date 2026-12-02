@@ -2028,6 +2028,7 @@ function updateShots(dt){
       }
       if(!o) continue;
       s.life = 0;
+      { const sx = Characters.artOf(s.id).shotHit; if(sx) sx(s, o, G); }   // art.js shotHit(s, o, G) = the character's own burst where the arrow / bullet lands
       if(s.A.crit) G.pops.push({x:o.x, y:o.y - o.h - 24, txt:'CRITICAL!', life:.9});
       if(s.A.snipe) G.pops.push({x:o.x, y:o.y - o.h - 24, txt:s.A.popTxt || 'DEADEYE!', life:.9});
       hurt(o, {c:s.c, A:s.A, face:Math.abs(s.vx) > 30 ? Math.sign(s.vx) : (Math.sign(o.x - s.x) || 1), src:G.f[s.idx]});

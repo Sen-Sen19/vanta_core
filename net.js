@@ -280,10 +280,15 @@ const Net = (() => {
     const d = m.d, now = performance.now();
     if(d.f) d.f.forEach((fd, i) => {
       const f = G.f[i]; if(!f) return;
+      let moved = false;
       for(const k in fd){
         const v = fd[k] && fd[k].$m !== undefined ? merge(f[k], fd[k]) : dec(fd[k]);
-        if(k === 'x'){ f._px = f.x; f._tx = v; f._pt = now; }
-        else if(k === 'y'){ f._py = f.y; f._ty = v; f._pt = now; }
+        if(k === 'x' || k === 'y'){
+          // x and y share ONE timer (_pt), so when either arrives BOTH axes must restart from where they are drawn right now.
+          // (Before: a snapshot with only x reset the timer but left _py stale -> y snapped back toward an old value = bounce.)
+          if(!moved){ f._px = f.x; f._py = f.y; f._pt = now; moved = true; }
+          f['_t' + k] = v;
+        }
         else f[k] = v;
       }
     });

@@ -4326,6 +4326,6 @@ function closeInfo(silent){
   if(G && G.infoPaused){ G.infoPaused = false; G.paused = false; G.last = performance.now(); Ctl.reset(); Ctl.on = true; }
 }
 function toggleInfo(){ $('#infoWrap').classList.contains('hide') ? openInfo() : closeInfo(); }
-$('#infoBtn').onclick = toggleInfo;
+$('#infoBtn').onclick = toggleInfo; 
 $('#infoClose').onclick = () => closeInfo();
 $('#infoWrap').addEventListener('pointerdown', e => { if(e.target.id === 'infoWrap') closeInfo(); });   // tap outside the panel = close

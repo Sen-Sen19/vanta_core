@@ -1,0 +1,1 @@
+Characters.add({id:'toby', name:'TOBY', role:'Mid-range', color:'#7b8fc4', tag:'The Missing Semicolon', hp:200, arm:0, spd:4.5, ult:'SYNTAX ERROR'});

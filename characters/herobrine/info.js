@@ -1,0 +1,1 @@
+Characters.add({id:'herobrine', name:'HEROBRINE', role:'Melee', color:'#ffffff', tag:'Error 404', hp:200, arm:5, spd:3.8, ult:'GLITCH_WORLD'});

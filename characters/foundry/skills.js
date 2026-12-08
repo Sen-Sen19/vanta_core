@@ -1,4 +1,10 @@
-// FOUNDRY skills. APPEARANCE + one tuned basic attack. No skill slots, passive, ultimate or hold attack yet.
+// FOUNDRY skills - brute-force magma tank: slow, heavy, fire + lava + metal. He soaks damage, heats up and burns everything near him.
+//   BASIC   HEAVY SMASH (slow hammer, below)
+//   HELD    TURBO SLAM (hold ATK: the hammer turbo spools up, let go = a fire shockwave around him; a full charge also leaves 2 lava pools)
+//   PASSIVE FORGED IN FIRE (HEAT: every hit he takes or deals heats him; past the MOLTEN notch he gets armor and burns nearby enemies; it cools slowly)
+//   SKILL I MAGMA SLAM (a wave of lava rolls along the floor and leaves burning pools)      SKILL II FORGE ARMOR (a few seconds of damage reduction + no knockback + stronger hits)
+//   ULTIMATE MOLTEN ERUPTION (geysers of lava erupt around the enemy while he is armored)
+// (engines: arena.js stepFoundry / stepLava + basic.burst for the held key; only numbers and texts live here)
 // BASIC = the HEAVY SMASH. The swing is SLOW on purpose: time = 1.4 s. art.js attack() animates it by progress p (0..1 of `time`):
 //   0 - .42 lift the hammer behind his back   .42 - .6 hold (the TURBO on the hammer back spools up)   .6 - .7 slam (turbo blasts)   .7 - .82 hammer in the floor   .82 - 1 drag it back up
 // hitFrom / hitTo = seconds LEFT on the swing while it can hit:  1.4 x (1 - .62) = .53  ->  1.4 x (1 - .8) = .28  (the slam + the impact only)
@@ -6,5 +12,31 @@
 // noShake:true = NO screen shake (the earthquake is removed). To get shake back: delete noShake and add shake:2.5.
 // TUNE HERE: time (speed), dmg (the main balance knob), reach.  If you change `time`, the animation scales with it, and hitFrom / hitTo must stay at the same % of it.
 Characters.skills('foundry', {
-  basic: {time:1.4, cd:.9, reach:78, root:true, hitFrom:.53, hitTo:.28, dmg:2, kbx:.8, kby:.35, noShake:true, hitstop:.12, noSlash:true}
+  basic: {time:1.4, cd:.9, reach:78, root:true, hitFrom:.53, hitTo:.28, dmg:2, kbx:.8, kby:.35, noShake:true, hitstop:.12, noSlash:true,
+    // HELD KEY - TURBO SLAM: hold ATK (shorter than chargeMin = the normal smash). The swing freezes at chargeP (hammer raised, turbo spooling); let go = a shockwave of fire around him (norm = released early, full = fully charged).
+    //   r = blast radius, dmg / kbx / kby / stunx = damage + push. lava = seconds the two lava pools of a FULL charge burn (lavaDmg = their damage multiplier per tick).
+    chargeP:.5, chargeMin:.3, chargeMax:1.1,
+    burst: {name:'TURBO SLAM', col:'#ff9a2a', fill:'#ff5a10', lava:3.5, lavaDmg:.12,
+      norm: {r:100, dmg:.9, kbx:1.2, kby:.5, stunx:1.2, shake:2, hitstop:.06},
+      full: {r:165, dmg:2.1, kbx:2.0, kby:.85, stunx:1.8, shake:4, hitstop:.12},
+      desc:'Hold the attack: the turbo on his hammer spools up. Let go and the hammer slams down in a shockwave of fire that burns and shoves away everything around him. Holding it to the end makes the blast bigger and much stronger, and leaves two pools of lava that keep burning for 3.5 seconds.'}
+  },
+  // PASSIVE - FORGED IN FIRE (kind heat): every hit he TAKES = +hit heat, every hit he LANDS = +deal heat (max 100), cooling decay per second. At heat >= molten he is MOLTEN: +arm armor and every `tick` s each enemy within `radius` px burns for `burn` x damage (no flinch).
+  passive: {name:'FORGED IN FIRE', kind:'heat', max:100, hit:10, deal:28, decay:6, molten:55, arm:6, radius:90, tick:.5, burn:.14,
+    desc:'Every hit he takes or lands heats his armor. Past the notch on the heat bar he turns molten: he gains armor and enemies close to him burn without being able to run it off. The heat cools slowly while nothing is happening. Forge Armor and his ultimate keep him at full heat.'},
+  skills: [
+    // I - MAGMA SLAM (kind lavawave): no aim, straight ahead. time = cast, delay = seconds until the hammer lands (the wave starts then), range / speed = how far / fast the wave rolls (px, px/s). hit = the wave's hit (knocks UP).
+    //   pool = the burning lava it leaves every ~46 px (dmg x per tick, every tick s), poolLife = seconds a pool burns.
+    {name:'MAGMA SLAM', kind:'lavawave', cd:9, time:1, delay:.62, range:380, speed:430, poolLife:3, root:true, dmg:.9,
+      hit:{dmg:.9, kbx:.5, kby:1.1, stunx:1.3, shake:3, hitstop:.1}, pool:{dmg:.12, tick:.45},
+      type:'Lava wave', desc:'He smashes the hammer down and a wave of lava rolls along the floor in front of him, throwing the first thing it hits up into the air. It leaves burning pools behind that hurt anything that stands in them for 3 seconds. The wave stops at a platform edge or a pillar.'},
+    // II - FORGE ARMOR (kind forgearmor): no aim. For dur s: damage taken x(1 - dr), no knockback / flinch / interrupt, his hits x(1 + atk), and his heat is full and does not cool.
+    {name:'FORGE ARMOR', kind:'forgearmor', cd:14, cast:.7, dur:3.5, dr:.45, atk:.2, root:true,
+      type:'Self buff', desc:'He heats his armor to white. For 3.5 seconds he takes 45% less damage, cannot be knocked back or interrupted, and his hits hit 20% harder. His heat bar fills up and stays full.'}
+  ],
+  // ULTIMATE - MOLTEN ERUPTION (kind eruption): no aim. cast = the hammer slam, then for dur s a geyser erupts every gap s on / around the nearest enemy (spread px around him, bias = how often it is right on him); a glowing crack shows warn s before it erupts and the column lasts life s.
+  //   hit = the geyser's hit (knocks UP). dr = damage reduction he has during the whole ultimate (Forge Armor: no knockback either).
+  ultimate: {name:'MOLTEN ERUPTION', kind:'eruption', aim:false, cd:55, cast:1.2, dur:6, gap:.32, spread:150, bias:.5, warn:.6, life:.5, dr:.35, root:true, dmg:.55,
+    hit:{dmg:.55, kbx:.35, kby:1.2, stunx:1.3, shake:2, hitstop:.06},
+    type:'Lava geysers', desc:'He slams the hammer into the ground and the floor splits. For 6 seconds geysers of lava erupt around the enemy, each one preceded by a glowing crack on the floor. A geyser throws up everything it hits. He is armored the whole time (35% less damage, no knockback).'}
 });

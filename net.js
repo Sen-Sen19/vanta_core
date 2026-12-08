@@ -66,6 +66,8 @@ const Net = (() => {
       };
       ui.grid.appendChild(b);
     });
+    ui.mapwrap.classList.toggle('hide', role !== 'host');   // only the host picks the map (it is sent with the start message)
+    if(role === 'host') MapPicker.create($q('#olMaps'), {value:state.map, onChange: id => { state.map = id; }});
   }
 
   // ------------------------------------------------------------------ connection
@@ -158,7 +160,7 @@ const Net = (() => {
       case 'start':   // (guest) the host starts the match
         if(role !== 'guest') return;
         inMatch = true;
-        startMatch({mode:'pvp', size:1, net:'guest', me:1, P:m.P, player:charById(m.h), enemy:charById(m.g), allies:[], foes:[]});
+        startMatch({mode:'pvp', size:1, net:'guest', me:1, map:m.map, flip:!!m.flip, scene:m.scene, player:charById(m.h), enemy:charById(m.g), allies:[], foes:[]});   // the host's map id + world side: both load the SAME map from MAPS
         break;
       case 'lobby': if(role === 'guest'){ inMatch = false; myReady = false; show('online'); step('room'); status('back in the lobby'); refresh(); } break;
       case 'in': if(role === 'host') onInput(m); break;
@@ -219,7 +221,7 @@ const Net = (() => {
   function resetRemote(){ remoteIn = {l:0, r:0, held:false, aim:null, skAim:null, ay:0, jq:false, dq:false, aq:false, skq:null}; }
   function hostStart(g){
     inMatch = true; sentCache = {}; sentObj = {}; sentParts = new WeakSet(); snapAcc = 0; snapN = 0; resetRemote(); buildStatic();
-    send({t:'start', h:g.cfg.player.id, g:g.cfg.enemy.id, P:g.P});
+    send({t:'start', h:g.cfg.player.id, g:g.cfg.enemy.id, map:g.mapId, flip:g.flip, scene:g.scene});   // map id (not the platform list): the guest builds the same hand-made map
   }
   function onInput(m){
     if(!remoteIn) return;
@@ -303,13 +305,14 @@ const Net = (() => {
   function guestFrame(dt){
     const now = performance.now();
     // 1) inputs out
+    const I = worldIn();   // MIRRORED VIEW: left / right and horizontal aim are turned back into WORLD directions here, so the host just gets plain inputs
     if(Ctl.jump){ pend.jq = true; Ctl.jump = false; }
     if(Ctl.drop){ pend.dq = true; Ctl.drop = false; }
     if(Ctl.atk){ pend.aq = true; Ctl.atk = false; }
-    [0, 1, 2].forEach(i => { if(Ctl.sk[i]){ pend.sk.push({i, ax:Ctl.sk[i].ax, ay:Ctl.sk[i].ay, drag:Ctl.sk[i].drag, m:Ctl.sk[i].m}); Ctl.sk[i] = null; } });
-    const aim = Ctl.atkV || (Math.hypot(Ctl.sx, Ctl.sy) > .4 ? {x:Ctl.sx, y:Ctl.sy} : null);
-    const skAim = Ctl.aim && Ctl.aim.drag && !Ctl.aim.cancel ? Ctl.aim : null;
-    const st = {l:Ctl.l, r:Ctl.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
+    [0, 1, 2].forEach(i => { if(I.sk[i]){ pend.sk.push({i, ax:I.sk[i].ax, ay:I.sk[i].ay, drag:I.sk[i].drag, m:I.sk[i].m}); Ctl.sk[i] = null; } });
+    const aim = I.atkV || (Math.hypot(I.sx, I.sy) > .4 ? {x:I.sx, y:I.sy} : null);
+    const skAim = I.aim && I.aim.drag && !I.aim.cancel ? I.aim : null;
+    const st = {l:I.l, r:I.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
     const ss = JSON.stringify(st), flags = pend.jq || pend.dq || pend.aq || pend.sk.length;
     if(flags || (now - lastIn >= INPUT_MS && (ss !== lastInStr || now - lastIn >= 150))){
       send({t:'in', ...st, jq:pend.jq, dq:pend.dq, aq:pend.aq, sk:pend.sk});
@@ -318,6 +321,8 @@ const Net = (() => {
     if(now - lastPing > 2000){ lastPing = now; send({t:'ping', n:now}); }
     // 2) local clock + cosmetics + smoothing between snapshots
     if(!(G.hs > 0)) G.t += dt;
+    if(G.cd > 0) G.cd = Math.max(0, G.cd - dt);   // 3-2-1 runs locally between the host's snapshots
+    if(G.cine) G.cine.t += dt;                      // ultimate cutscene clock between snapshots
     G.parts = G._ps; stepFx(dt); G._ps = G.parts; G.parts = G._ps.concat(G.partsL);   // short particles are simulated here, long-lived ones come from the host
     G.shake = Math.max(0, (G.shake || 0) - dt);
     (G.sh || []).forEach(s => { s.x += (s.vx || 0) * dt; s.y += (s.vy || 0) * dt; if(s.g) s.vy += s.g * dt; });   // projectiles keep flying until the next snapshot corrects them
@@ -335,7 +340,7 @@ const Net = (() => {
     inMatch = false; myReady = false; oppReady = false; show('online'); step('room'); status(role === 'host' ? 'pick fighters, then START' : 'pick a fighter, then READY'); refresh();
   }
   function init(){
-    ['status', 'start', 'room', 'me', 'opp', 'grid', 'go', 'code'].forEach(k => ui[k] = $q('#ol' + k[0].toUpperCase() + k.slice(1)));
+    ['status', 'start', 'room', 'me', 'opp', 'grid', 'go', 'code', 'mapWrap'].forEach(k => ui[k.replace('mapWrap', 'mapwrap')] = $q('#ol' + k[0].toUpperCase() + k.slice(1)));
     ui.join = $q('#olJoinCode');
     $q('#btnMulti').classList.remove('locked'); $q('#btnMulti').disabled = false; $q('#btnMulti').removeAttribute('aria-disabled');
     $q('#btnMulti').innerHTML = '&#127760; ONLINE 1 v 1';
@@ -349,7 +354,7 @@ const Net = (() => {
     ui.go.onclick = () => {
       if(role === 'host'){
         if(!(joined && myPick && oppPick && oppReady)) return;
-        startMatch({mode:'pvp', size:1, net:'host', me:0, player:charById(myPick), enemy:charById(oppPick), allies:[], foes:[]});
+        startMatch({mode:'pvp', size:1, net:'host', me:0, map:state.map || 'random', flip:Math.random() < .5, player:charById(myPick), enemy:charById(oppPick), allies:[], foes:[]});   // the host picks the map; a coin flip decides who spawns on which world side
       }else{ myReady = !myReady; send({t:'ready', r:myReady}); refresh(); }
     };
   }

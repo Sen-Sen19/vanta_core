@@ -10,7 +10,7 @@ const AI = [
 ];
 
 // ---- STATE ----
-const state = {player:null, enemy:null, ai:'Normal', slot:'player', size:1};   // size = team size: 1 (1v1), 2 (2v2), 3 (3v3)
+const state = {player:null, enemy:null, ai:'Normal', slot:'player', size:1, map:'random'};   // map = 'classic' | 'towers' | 'bridge' | 'arena' | 'random'   // size = team size: 1 (1v1), 2 (2v2), 3 (3v3)
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
@@ -50,11 +50,12 @@ function paint(n, id, animate){
 
 function render(animate){
   const foe = duo() ? null : state.enemy;   // 2v2 / 3v3: no opponent pick, they are drawn at random on CONFIRM
-  $('#t3').textContent = duo() ? `${state.size}v${state.size}: your allies and ALL opponents are picked at random` : 'select a hero, then press CONFIRM (or ENTER)';
+  $('#t3').textContent = duo() ? `${state.size}v${state.size}: your allies and ALL opponents are picked at random` : 'tap a fighter - tap the YOU or OPPONENT card any time to change that pick';
   $('#t2').textContent = state.slot === 'player' ? 'PICK YOUR FIGHTER - THEN CONFIRM' : 'PICK YOUR OPPONENT - THEN CONFIRM';
   $('#pv1').classList.toggle('on', state.slot === 'player');
   $('#pv2').classList.toggle('on', state.slot === 'enemy');
-  $('#pv2 .lab').textContent = duo() ? 'OPPONENTS (RANDOM)' : 'OPPONENT (P2)';
+  $('#lab2').textContent = duo() ? 'OPPONENTS (RANDOM)' : 'OPPONENT (P2)';
+  $('#pv1').classList.toggle('filled', !!state.player); $('#pv2').classList.toggle('filled', !!foe && !duo());   // filled + not active = shows the TAP TO CHANGE chip
   paint(1, state.player, animate === 'player');
   paint(2, foe, animate === 'enemy');
   if(duo()) $('#h2').textContent = 'random fighters - revealed in battle'; else $('#h2').textContent = 'choose your opponent';
@@ -64,12 +65,13 @@ function render(animate){
   });
   $$('#mrow button').forEach(b => b.classList.toggle('sel', b.dataset.key === state.ai));
   $('#confirm').disabled = !(state.player && (duo() || state.enemy));
+  $('#confirm').textContent = state.player && (duo() || state.enemy) ? 'FIGHT!' : 'CONFIRM';
 }
 
 let shuffling = false;
 function pick(slot, id, animate){
   state[slot] = id;
-  if(slot === 'player' && !duo()) state.slot = 'enemy';   // jump to opponent pick (1v1 only)
+  if(slot === 'player' && !duo() && !state.enemy) state.slot = 'enemy';   // first pick: jump on to the opponent (1v1). Changing an old pick stays on that card
   render(animate);
 }
 function randomPick(){
@@ -106,7 +108,7 @@ function buildGrid(){
     b.onclick = () => {
       const slot = state.slot;
       state[slot] = c.id;
-      if(slot === 'player' && !duo()) state.slot = 'enemy';   // jump to opponent pick (1v1 only)
+      if(slot === 'player' && !duo() && !state.enemy) state.slot = 'enemy';   // first pick: jump on to the opponent (1v1). Changing an old pick stays on that card
       render(slot);
     };
     g.appendChild(b);
@@ -143,6 +145,7 @@ function confirm(){
     mode: sparring ? 'sparring' : 'ai',
     difficulty: sparring ? null : state.ai,
     size: n,                                           // team size: you + (n-1) bot allies vs n bots
+    map: state.map,                                    // hand-made map id, or 'random' (= one of the hand-made maps)
     player: charById(state.player),
     enemy: lead,
     allies: randomFighters(n - 1, taken),              // your bot teammates
@@ -232,7 +235,7 @@ $('#fsBtn').onclick = () => { askNotifPermission(); toggleFullscreen(); };
 document.addEventListener('pointerdown', e => { if(!e.target.closest('#fsBtn')){ askNotifPermission(); enterFullscreen(); } }, {once:true});
 
 // ---- VERSION LABEL (bump this each time you push, so you can tell the new code loaded) ----
-const APP_VERSION = 'v1.5 online';   // online play refuses to connect two different versions
+const APP_VERSION = 'v1.6 maps';   // online play refuses to connect two different versions
 (function(){
   const host = document.querySelector('#menu .menu');
   if(!host) return;
@@ -278,3 +281,4 @@ document.addEventListener('keydown', e => {
 buildGrid();
 buildModes();
 render();
+window.addEventListener('DOMContentLoaded', () => { MapPicker.create($('#mapHost'), {value:state.map, onChange: id => { state.map = id; }}); });   // after every script ran: the MAPS table (arena.js) exists now

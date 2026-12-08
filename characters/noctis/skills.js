@@ -24,18 +24,22 @@ Characters.skills('noctis', {
   //   passes THROUGH them (`through` px past their centre), turns and kicks (`kick` s, the hit lands at 45% of it): dmg + knockback back the way he came. Then he backflips (`flip` px/s sideways, `flipUp` px/s up)
   //   and lands away from them. A miss reels the hook back and nothing else happens. The enemy can be hit-cancelled only by something that stuns HIM (his skill is cut). cd = cooldown.
   skills: [
-    {name:'SHADOW HOOK', kind:'shadowhook', aim:true, cd:8, range:360, speed:1800, r:10, pull:1500, through:40, kick:.34, flip:340, flipUp:520, dmg:1.5, kbx:1.2, kby:.35, stunx:1, shake:1.5, hitstop:.08,
-     desc:'Drag to aim, release to throw. If the hook connects he pulls himself in, passes through the enemy, kicks them back with a hard aerial kick, then backflips away and lands at a safe distance. A miss just reels the hook back.'},
+    {name:'SHADOW HOOK', kind:'shadowhook', aim:true, cd:8, range:360, speed:1800, r:10, pull:1500, through:40, kick:.34, flip:340, flipUp:520, dmg:1.6, kbx:1.3, kby:.35, stunx:1, shake:2.2, hitstop:.11,
+     desc:'Drag to aim, release to throw. The hook leaves a glowing trail and bites in with a small freeze. If it connects he flies in, slices through the enemy, kicks them back with a hard aerial kick, then backflips away and lands at a safe distance. A miss just reels the hook back.'},
     // SKILL II - SHADOW REPLICATION: press = `count` shadows appear at random spots on the platforms. They stand still and cannot be hurt. While shadows are left the SAME button teleports him:
     //   drag toward a shadow (the one closest to the aim is picked, a tap = the one ahead), release = instant teleport. That shadow is used up, the rest stay (up to `life` s each).
     //   cd = cooldown, it starts when the last shadow is gone. cast = summon pose (s).
     {name:'SHADOW REPLICATION', kind:'replicate', aim:true, toggle:true, cd:14, count:3, life:30, cast:.4,
-     desc:'Press to scatter 3 shadows across the arena. They stand still and cannot be hurt. Then drag toward a shadow and release to teleport to it instantly. Each shadow vanishes after use, unused ones stay. The cooldown starts when the last one is gone.'}
+     desc:'Press to scatter 3 shadows across the arena (a dark ring spreads where each one rises). They stand still and cannot be hurt. Then drag toward a shadow and release to teleport to it instantly with a shock ring. Each shadow vanishes after use, unused ones stay. The cooldown starts when the last one is gone.'}
   ],
-  // ULTIMATE - PHANTOM ONSLAUGHT: no aim, needs an enemy within `range` px (else nothing happens and the cooldown is kept). Sequence: he appears BEHIND them (`appear` s, the enemy is locked from here:
-  //   no move, attack or skills) -> `copies` shadows jump onto his back in a spread (`gather` s) -> they leap around the target and CHAIN it up (`chain` s) -> he slashes nonstop for `frenzy` s,
-  //   one slash every `tick` s (`tickDmg` each, no knockback) while the shadows hold the chains -> `windup` s -> finishing slash (`finishDmg`, chains shatter, knocks them away) -> `recover` s.
-  //   radius = how far the shadows stand from the target (px).
-  ultimate: {name:'PHANTOM ONSLAUGHT', kind:'onslaught', aim:false, cd:60, range:300, radius:60, copies:5, appear:.25, gather:.45, chain:.3, frenzy:1.5, tick:.09, windup:.3, recover:.35, tickDmg:.15, finishDmg:1.7, kbx:1.3, kby:.9, stunx:1.5, shake:3, hitstop:.14,
-    desc:'Only works when the enemy is in range. He appears behind them, his shadows jump onto his back, then leap out and chain the enemy down. The enemy cannot move, attack or use skills while he slashes nonstop, until the finishing slash breaks the chains.'}
+  // ULTIMATE - DEATH SENTENCE (the engine kind is still `onslaught`). No aim, needs an enemy within `range` px (else nothing happens and the cooldown is kept). It plays like an execution:
+  //   SENTENCED: he appears BEHIND them (`appear` s), the enemy is locked (no move / attack / skills) and the screen goes dark around them -> shadows jump on his back (`gather` s) and CHAIN them (`chain` s)
+  //   -> JUDGEMENT: he slashes nonstop for `frenzy` s, one slash every `tick` s (`tickDmg` each, no knockback)
+  //   -> GUILTY: for `windup` s everything stops: he raises both blades and a guillotine rises over the enemy (a freeze + shake when the verdict is read)
+  //   -> the blade drops: the finishing slash (`finishDmg`), white flash + a red slash across the screen, chains shatter, knockback. -> `recover` s.
+  //   executeBelow = if the enemy has this share of max HP or less (.25 = 25%) when the blade falls, the blow is LETHAL (set 0 to turn the execute off).
+  //   radius = how far the shadows stand from the target (px). cloneA = how see-through the shadows are (1 = solid). sayStart / sayVerdict / sayEnd / sayExecute = the words that pop up.
+  ultimate: {name:'DEATH SENTENCE', kind:'onslaught', aim:false, cd:60, range:300, radius:90, copies:5, cloneA:.55, appear:.25, gather:.45, chain:.3, frenzy:1.5, tick:.09, windup:.9, recover:.45, tickDmg:.15, finishDmg:2.4, kbx:1.4, kby:1, stunx:1.6, shake:4, hitstop:.2, executeBelow:.25,
+    sayStart:'SENTENCED', sayVerdict:'GUILTY', sayEnd:'VERDICT', sayExecute:'EXECUTED',
+    desc:'Only works when the enemy is in range. He appears behind them and the screen goes dark. His shadows chain the enemy down and he slashes nonstop. Then everything stops: the verdict is read and a guillotine rises over the enemy. The blade drops with a huge finishing slash. If the enemy is under 25% HP when it falls, it is an instant execution.'}
 });

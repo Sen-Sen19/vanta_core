@@ -225,7 +225,10 @@
   function hamAngle(f, t){
     const dt = clamp(t - (f._ft === undefined ? t : f._ft), 0, .05); f._ft = t;
     let target = REST + Math.sin(t * 1.5) * .02, rate = 8, p = -1;
-    if(f.atk > 0 && !(f.stun > 0)){
+    if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'forgearmor'){   // FORGE ARMOR: he holds the hammer high overhead while his armor heats up
+      p = clamp(1 - f.atk / f.A.time, 0, 1);
+      target = K(p, [[0, REST], [.3, 3.05], [.8, 3.05], [1, REST]]); target += Math.sin(t * 40) * .02 * Math.min(1, p * 3); rate = 9;
+    }else if(f.atk > 0 && !(f.stun > 0)){
       p = clamp(1 - f.atk / (f.A ? f.A.time : 1.4), 0, 1);
       target = K(p, [[0, REST], [.14, 3.95], [.3, 4.7], [.42, 5.05], [.6, 5.05], [.7, 1.06], [.78, 1.02], [.84, 1.06], [1, REST]]);   // up and BACK behind him, hold, then over the top and down
       if(p > .42 && p < .6) target += Math.sin(t * 38) * .012 * (p > .5 ? 1.7 : 1);                                                      // the weight trembles at the top
@@ -283,6 +286,14 @@
     //   .6 - .7  SLAM: over the top and down, fast
     //   .7 - .82 the hammer sits in the floor (shock + dust)      .82 - 1  slow drag back up onto the shoulder
     attack(tg, p, A, k){
+      if(A && A.skill === 'forgearmor'){                                     // FORGE ARMOR: braced wide, chest out, the hammer overhead (the far hand grips the handle)
+        tg.aN = k(p, [[0,.95], [.3,2.7], [.8,2.7], [1,.95]]); tg.eN = k(p, [[0,.6], [.3,.35], [.8,.35], [1,.6]]);
+        tg.lean = k(p, [[0,.06], [.3,-.2], [.8,-.2], [1,.06]]); tg.head = -tg.lean * .3;
+        tg.aF = k(p, [[0,.1], [.3,.9], [.8,.9], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.8], [1,.5]]);
+        tg.tN = k(p, [[0,.12], [.3,.5], [.8,.5], [1,.12]]); tg.kN = k(p, [[0,.25], [.3,.95], [.8,.95], [1,.25]]);
+        tg.tF = k(p, [[0,-.12], [.3,-.42], [.8,-.42], [1,-.12]]); tg.kF = k(p, [[0,.2], [.3,.2], [.8,.2], [1,.2]]);
+        return;
+      }
       tg.aN = k(p, [[0,.95], [.12,1.6], [.42,2.95], [.6,2.95], [.68,1.9], [.74,1.15], [.82,1.15], [1,.95]]);
       tg.eN = k(p, [[0,.6], [.42,.9], [.6,.9], [.7,.4], [.82,.35], [1,.6]]);
       tg.lean = k(p, [[0,.06], [.42,-.34], [.6,-.38], [.7,.52], [.82,.5], [1,.06]]); tg.head = -tg.lean * .3;
@@ -294,6 +305,7 @@
     },
     // joint springs: soft + slow while lifting (heavy), very stiff for the slam (snap), soft again for the recovery
     spring(p, A){
+      if(A && A.skill === 'forgearmor') return {k:90, d:14};
       if(p < .58) return {k:55, d:13};
       if(p < .8) return {k:560, d:38};
       return {k:80, d:15};
@@ -330,10 +342,12 @@
 
     // everything behind him: heat glow, jagged rock, back plates, exhaust pipes, TWO functional chimneys with smoke + sparks
     behind(cx, f, t, S, P){
-      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0); NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
+      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0) + clamp((f.heat || 0) / 100, 0, 1) * .35 + (f.fa ? .3 : 0);   // heat (skills.js passive FORGED IN FIRE) turns every crack hotter NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
       const HA = hamAngle(f, t); NOWT.th = HA.th; NOWT.p = HA.p;
       const W = f.flash > 0, T = tframe(S), at = T.at;
-      if(!W){ cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, at(.55, 0).x, at(.55, 0).y, 46, '255,110,20', .1 * NOWT.h); cx.restore(); }
+      if(!W){ cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, at(.55, 0).x, at(.55, 0).y, 46, '255,110,20', .1 * NOWT.h);
+        if(f.mol || f.fa || f.eru){ const pu = .5 + .5 * Math.sin(t * 9), c0 = at(.55, 0); glow(cx, c0.x, c0.y, 74 + 12 * pu, f.fa ? '255,225,160' : '255,100,20', (f.fa ? .36 : .2) + .08 * pu); }   // MOLTEN / FORGE ARMOR: white-hot aura
+        cx.restore(); }
       // back armor plates (peek out behind the torso) + jagged volcanic formations around the shoulders / upper back
       poly(cx, [at(-.02, -12), at(1.02, -22), at(1.08, -15), at(.0, -8)], W ? '#fff' : IRON_D, OUT, 2);
       poly(cx, [at(.3, -13.5), at(.98, -20), at(.99, -17), at(.32, -10)], W ? '#fff' : IRON, OUT, 1.5);

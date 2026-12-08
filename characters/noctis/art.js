@@ -447,8 +447,9 @@
           tg['a' + h] = lerp(-1.3, 2.5, e); tg['e' + h] = .3; tg['a' + g] = lerp(2.0, -1.0, e); tg['e' + g] = .6;
           tg.lean = lerp(.15, .75, e); tg.head = -tg.lean * .4;
           tg.tN = .8; tg.kN = 1.3; tg.tF = -.5; tg.kF = 1;
-        }else if(ph === 1){            // both blades up
-          tg.aN = lerp(1.4, 3.0, e); tg.aF = lerp(1.2, 2.8, e); tg.eN = tg.eF = .3; tg.lean = -.25 * e; tg.head = .1;
+        }else if(ph === 1){            // VERDICT: both blades raised high (fast rise, then held while the guillotine builds)
+          const e1 = Math.min(1, pp / .3); const r1 = e1 * e1 * (3 - 2 * e1);
+          tg.aN = lerp(1.4, 3.0, r1); tg.aF = lerp(1.2, 2.8, r1); tg.eN = tg.eF = .3; tg.lean = -.25 * r1; tg.head = .1;
           tg.tN = .7; tg.kN = 1.2; tg.tF = -.4; tg.kF = .9;
         }else if(ph === 2){            // finishing slash: both blades chop down into an X
           tg.aN = 1.6; tg.aF = 1.3; tg.eN = .2; tg.eF = .25; tg.lean = .8; tg.head = -.3;
@@ -502,6 +503,7 @@
         cx.save(); cx.translate(h.ox + ux * (i + 3), h.oy + uy * (i + 3)); cx.rotate(ang + ((i / 6) % 2 ? Math.PI / 2 : 0));
         cx.fillStyle = '#14172b'; cx.strokeStyle = '#8f95ff'; cx.lineWidth = .8; cx.beginPath(); cx.ellipse(0, 0, 3.4, 1.8, 0, 0, 7); cx.fill(); cx.stroke(); cx.restore();
       }
+      cx.fillStyle = 'rgba(120,110,255,.28)'; cx.beginPath(); cx.arc(h.x, h.y, 10 + Math.sin(t * 30) * 1.5, 0, 7); cx.fill();   // glow around the hook head
       cx.translate(h.x, h.y); cx.rotate(ang);                                        // hook head: crescent pointing forward
       cx.fillStyle = '#9b1c27'; cx.strokeStyle = '#0b0f1c'; cx.lineWidth = 1;
       cx.beginPath(); cx.moveTo(-4, -3); cx.quadraticCurveTo(9, -9, 10, 2); cx.quadraticCurveTo(5, -3, -4, 3); cx.closePath(); cx.fill(); cx.stroke();

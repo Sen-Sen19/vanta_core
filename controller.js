@@ -4,27 +4,67 @@
 // Ctl.skAim[i] = this slot is an AIMED skill (the arena sets it per match). Ctl.aim = the aim being dragged right now (arena draws the preview line).
 const Ctl = {
   l:0, r:0, up:0, dn:0, sx:0, sy:0, atkV:null, jump:false, drop:false, atk:false, held:false, on:false, sk:[null, null, null], skAim:[false, false, false], aim:null,
-  reset(){ this.l = this.r = this.up = this.dn = this.sx = this.sy = 0; this.atkV = null; this.jump = this.drop = this.atk = this.held = false; this.sk = [null, null, null]; this.aim = null; endStick(); cancelOff(); }
+  reset(){ this.l = this.r = this.up = this.dn = this.sx = this.sy = 0; this.atkV = null; this.jump = this.drop = this.atk = this.held = false; this.sk = [null, null, null]; this.aim = null; mAim = null; endStick(); cancelOff(); }
 };
 
+const keyOf = e => /^(Digit|Numpad)[123]$/.test(e.code || '') ? e.code.slice(-1) : e.key.toLowerCase();   // 1 / 2 / 3 work on any keyboard layout and on the numpad
 addEventListener('keydown', e => {
   if(!Ctl.on || e.repeat) return;
-  const k = e.key.toLowerCase();
+  const k = keyOf(e);
+  if(k === 'arrowup' || k === 'w' || k === 'arrowdown' || k === 's') mouse.use = false;   // you pressed an aim key: the keys steer a held-attack aim again until the mouse moves
   if(k === 'arrowleft' || k === 'a') Ctl.l = 1;
   else if(k === 'arrowright' || k === 'd') Ctl.r = 1;
   else if(k === 'arrowup' || k === 'w' || k === ' '){ Ctl.jump = true; if(k !== ' ') Ctl.up = 1; e.preventDefault(); }
   else if(k === 'arrowdown' || k === 's'){ Ctl.drop = true; Ctl.dn = 1; e.preventDefault(); }
   else if(k === 'j' || k === 'f' || k === 'k' || k === 'z'){ Ctl.atk = true; Ctl.held = true; }
-  else if(k === '1' || k === '2' || k === '3') Ctl.sk[+k - 1] = {ax:0, ay:0, drag:false};   // keyboard: cast straight ahead (no aiming)
+  else if(k === '1' || k === '2' || k === '3'){
+    const i = +k - 1;
+    if(Ctl.skAim[i] && mouse.seen){ mAim = {i}; mouseAimTick(); }   // PC: an AIMED skill - hold the key and move the mouse to aim (release or click = cast, right-click = cancel)
+    else Ctl.sk[i] = {ax:0, ay:0, drag:false};                      // no mouse yet / not an aimed skill: cast straight ahead
+  }
 });
 addEventListener('keyup', e => {
-  const k = e.key.toLowerCase();
+  const k = keyOf(e);
   if(k === 'arrowleft' || k === 'a') Ctl.l = 0;
   else if(k === 'arrowright' || k === 'd') Ctl.r = 0;
   else if(k === 'arrowup' || k === 'w') Ctl.up = 0;
   else if(k === 'arrowdown' || k === 's') Ctl.dn = 0;
   else if(k === 'j' || k === 'f' || k === 'k' || k === 'z') Ctl.held = false;   // ATK released (ends a charge)
+  else if((k === '1' || k === '2' || k === '3') && mAim && mAim.i === +k - 1) mouseCast(true);   // key released = cast where the mouse points
 });
+
+// ---- MOUSE AIM (PC) ----
+// Hold 1 / 2 / 3 on an AIMED skill: the aim line follows the mouse (arena.js aimFromMouse() turns the pointer into a direction + distance around your fighter).
+// Release the key or LEFT-CLICK = cast there. RIGHT-CLICK = cancel (nothing is cast, no cooldown). Touch controls are unchanged.
+const mouse = {x:0, y:0, seen:false, use:false};   // use = the mouse is steering a held-attack aim (moved it last; W / S hands it back to the keys)
+let mAim = null;
+addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; mouse.use = true; if(mAim) mouseAimTick(); });
+let mOwnsV = false;
+function mouseHeldAim(){   // PC: while a held attack is being aimed (Caliber's Deadeye Sniper) the mouse steers it, exactly like dragging the ATK button on a phone
+  const f = typeof G !== 'undefined' && G && G.f ? G.f[G.me] : null;
+  if(f && f.snipe && mouse.seen && mouse.use && atkPid === null && typeof aimFromMouse === 'function'){
+    const a = aimFromMouse(0, mouse.x, mouse.y);
+    Ctl.atkV = a && a.drag ? {x:a.ax, y:a.ay} : null; mOwnsV = true;
+  }else if(mOwnsV){ mOwnsV = false; if(atkPid === null) Ctl.atkV = null; }
+}
+function mouseAimTick(){   // also called every frame by the arena (your fighter moves while you aim)
+  mouseHeldAim();
+  if(!mAim) return;
+  const a = typeof aimFromMouse === 'function' ? aimFromMouse(mAim.i, mouse.x, mouse.y) : null;
+  if(!a){ mAim = null; Ctl.aim = null; return; }
+  Ctl.aim = {i:mAim.i, ...a};
+}
+function mouseCast(ok){
+  if(!mAim) return;
+  const i = mAim.i, a = Ctl.aim; mAim = null; Ctl.aim = null;
+  if(ok && Ctl.on && a) Ctl.sk[i] = {ax:a.ax, ay:a.ay, m:a.m, drag:a.drag};
+}
+addEventListener('mousedown', e => {
+  if(!mAim || !Ctl.on) return;
+  if(e.button === 0){ mouseCast(true); e.preventDefault(); }
+  else if(e.button === 2){ mouseCast(false); e.preventDefault(); }
+});
+addEventListener('contextmenu', e => { if(mAim || (Ctl.on && document.getElementById('game').classList.contains('active'))) e.preventDefault(); });
 addEventListener('blur', () => { Ctl.l = Ctl.r = Ctl.up = Ctl.dn = 0; Ctl.atkV = null; Ctl.held = false; Ctl.aim = null; cancelOff(); });
 
 // joystick: left/right = move, flick DOWN = drop through. JUMP and ATK are separate buttons (tap JUMP again = double jump).

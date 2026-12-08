@@ -122,7 +122,8 @@ const Body = (() => {
     else if(air){ tg = mixPose(RISE, FALL, clamp((f.vy + 300) / 600, 0, 1)); sp = SPRING.air; }
     else tg = mixPose(idlePose(t), runPose(r.phase), run);
     const po = Characters.artOf(f.c.id).pose;
-    if(po && !hurt && !air) po(tg, f, t, run, keys);     // a character can reshape its idle / walk stance: art.js pose(tg, f, t, run, keys)
+    if(po && !hurt && !air) po(tg, f, t, run, keys);
+    const ap = Characters.artOf(f.c.id).airPose; if(ap && !hurt && air) ap(tg, f, t, keys);   // a character can reshape its AIR pose (Vaelion's glide): art.js airPose(tg, f, t, keys)     // a character can reshape its idle / walk stance: art.js pose(tg, f, t, run, keys)
     if(atk && !hurt){
       const p = clamp(1 - f.atk / (f.A ? f.A.time : .28), 0, 1), ao = Characters.artOf(f.c.id).attack;
       if(ao) ao(tg, p, f.A || {}, keys); else attackOverlay(tg, p);   // a character can bring its own punch poses: art.js attack(tg, p, A, keys)

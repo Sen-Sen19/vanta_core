@@ -28,7 +28,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
   const rnd = i => { const x = Math.sin(i * 127.1 + 7.3) * 43758.5; return x - Math.floor(x); };
-  const NOWT = {t:0, h:.8, trail:0};         // behind() always runs first, so torso() / foot() (no time argument) read time + heat from here
+  const NOWT = {t:0, h:.8, trail:0, fn:0};         // behind() always runs first, so torso() / foot() (no time argument) read time + heat from here
   const K = (p, k) => Body.keys(p, k);
 
   // ---------- SMALL DRAWING HELPERS ----------
@@ -225,7 +225,9 @@
   function hamAngle(f, t){
     const dt = clamp(t - (f._ft === undefined ? t : f._ft), 0, .05); f._ft = t;
     let target = REST + Math.sin(t * 1.5) * .02, rate = 8, p = -1;
-    if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'forgearmor'){   // FORGE ARMOR: he holds the hammer high overhead while his armor heats up
+    if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'furnace'){   // FURNACE BLAST: the hammer hangs low, both arms are busy opening the furnace
+      target = REST - .25 + Math.sin(t * 22) * .03; rate = 8;
+    }else if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'forgearmor'){   // FORGE ARMOR: he holds the hammer high overhead while his armor heats up
       p = clamp(1 - f.atk / f.A.time, 0, 1);
       target = K(p, [[0, REST], [.3, 3.05], [.8, 3.05], [1, REST]]); target += Math.sin(t * 40) * .02 * Math.min(1, p * 3); rate = 9;
     }else if(f.atk > 0 && !(f.stun > 0)){
@@ -286,6 +288,14 @@
     //   .6 - .7  SLAM: over the top and down, fast
     //   .7 - .82 the hammer sits in the floor (shock + dust)      .82 - 1  slow drag back up onto the shoulder
     attack(tg, p, A, k){
+      if(A && A.skill === 'furnace'){                                         // FURNACE BLAST: he rears back and throws his chest out (arms wide), shudders while it blasts, then sags
+        tg.aN = k(p, [[0,.95], [.12,.1], [.8,.1], [1,.95]]); tg.eN = k(p, [[0,.6], [.12,.3], [.8,.3], [1,.6]]);
+        tg.lean = k(p, [[0,.06], [.15,-.5], [.27,-.55], [.31,-.1], [.8,-.2], [1,.06]]) + Math.sin(p * 90) * .02 * (p > .27 && p < .8 ? 1 : 0); tg.head = -tg.lean * .5;
+        tg.aF = k(p, [[0,.1], [.12,-.35], [.8,-.35], [1,.1]]); tg.eF = k(p, [[0,.5], [.12,.4], [.8,.4], [1,.5]]);
+        tg.tN = k(p, [[0,.12], [.12,.55], [.8,.55], [1,.12]]); tg.kN = k(p, [[0,.25], [.12,1.05], [.8,1.05], [1,.25]]);
+        tg.tF = k(p, [[0,-.12], [.12,-.45], [.8,-.45], [1,-.12]]); tg.kF = k(p, [[0,.2], [.12,.2], [.8,.2], [1,.2]]);
+        return;
+      }
       if(A && A.skill === 'forgearmor'){                                     // FORGE ARMOR: braced wide, chest out, the hammer overhead (the far hand grips the handle)
         tg.aN = k(p, [[0,.95], [.3,2.7], [.8,2.7], [1,.95]]); tg.eN = k(p, [[0,.6], [.3,.35], [.8,.35], [1,.6]]);
         tg.lean = k(p, [[0,.06], [.3,-.2], [.8,-.2], [1,.06]]); tg.head = -tg.lean * .3;
@@ -306,6 +316,7 @@
     // joint springs: soft + slow while lifting (heavy), very stiff for the slam (snap), soft again for the recovery
     spring(p, A){
       if(A && A.skill === 'forgearmor') return {k:90, d:14};
+      if(A && A.skill === 'furnace') return {k:80, d:14};
       if(p < .58) return {k:45, d:12};          // slow, the weight drags
       if(p < .84) return {k:700, d:42};         // SNAP: the slam and the hit are almost instant
       return {k:60, d:15};                       // heavy, slow recovery
@@ -342,11 +353,12 @@
 
     // everything behind him: heat glow, jagged rock, back plates, exhaust pipes, TWO functional chimneys with smoke + sparks
     behind(cx, f, t, S, P){
-      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0) + clamp((f.heat || 0) / 100, 0, 1) * .35 + (f.fa ? .3 : 0);   // heat (skills.js passive FORGED IN FIRE) turns every crack hotter NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
+      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0) + clamp((f.heat || 0) / 100, 0, 1) * .35 + (f.fa ? .3 : 0) + (f.fn ? .5 : 0);   // heat (skills.js passive FORGED IN FIRE) turns every crack hotter
+      NOWT.fn = f.fn ? (f.fn.t < f.fn.open ? f.fn.t / f.fn.open : (f.fn.t < f.fn.open + f.fn.dur ? 1.15 : Math.max(0, 1 - (f.fn.t - f.fn.open - f.fn.dur) / .35))) : 0;   // the furnace door: 0..1 opening, 1.15 blasting NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
       const HA = hamAngle(f, t); NOWT.th = HA.th; NOWT.p = HA.p;
       const W = f.flash > 0, T = tframe(S), at = T.at;
       if(!W){ cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, at(.55, 0).x, at(.55, 0).y, 46, '255,110,20', .1 * NOWT.h);
-        if(f.mol || f.fa || f.eru){ const pu = .5 + .5 * Math.sin(t * 9), c0 = at(.55, 0); glow(cx, c0.x, c0.y, 74 + 12 * pu, f.fa ? '255,225,160' : '255,100,20', (f.fa ? .36 : .2) + .08 * pu); }   // MOLTEN / FORGE ARMOR: white-hot aura
+        if(f.mol && !f.fa){ const pu = .5 + .5 * Math.sin(t * 9), c0 = at(.55, 0); glow(cx, c0.x, c0.y, 46 + 6 * pu, '255,100,20', .12 + .05 * pu); }   // MOLTEN: a faint heat glow (the flames themselves are drawn by foundryHud in arena.js)
         cx.restore(); }
       // back armor plates (peek out behind the torso) + jagged volcanic formations around the shoulders / upper back
       poly(cx, [at(-.02, -12), at(1.02, -22), at(1.08, -15), at(.0, -8)], W ? '#fff' : IRON_D, OUT, 2);
@@ -406,6 +418,13 @@
       cx.save(); cx.translate(at(.095, -5).x, at(.095, -5).y); cx.rotate(T.ang); cx.fillStyle = 'rgba(190,198,210,.45)'; cx.font = '3.4px monospace'; cx.textAlign = 'center'; cx.fillText('FRG-07', 0, 1.2); cx.restore();      // ID number
       cx.strokeStyle = 'rgba(255,150,60,.4)'; cx.lineWidth = .8; const g0 = at(.13, 5.5); cx.beginPath(); cx.moveTo(g0.x - 3, g0.y); cx.lineTo(g0.x + 3, g0.y); cx.moveTo(g0.x - 1.5, g0.y); cx.lineTo(g0.x - 1.5, g0.y + 2.4); cx.moveTo(g0.x + 1.5, g0.y); cx.lineTo(g0.x + 1.5, g0.y + 2.4); cx.stroke();   // ancient forge symbol
       cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, hc.x, hc.y, 30, '255,110,20', .2 * hh); cx.restore();   // orange light reflecting on the nearby armor
+      if(NOWT.fn > .02){                                                                                       // FURNACE BLAST: the chest door glows white and, once it blasts, flames pour out of it
+        const fq = NOWT.fn, q = at(.5, 11.5); cx.save(); cx.globalCompositeOperation = 'lighter';
+        glow(cx, hc.x, hc.y, 22 + 16 * Math.min(1, fq), '255,240,200', Math.min(.85, .55 * fq)); glow(cx, q.x, q.y, 20 + 14 * Math.min(1, fq), '255,130,30', .5 * Math.min(1, fq));
+        if(fq > .6) for(let i = 0; i < 4; i++){ const a = T.ang + Math.PI / 2 - .25 + (i - 1.5) * .3, L = (11 + 9 * Math.sin(t * 36 + i * 2.1)) * Math.min(1, fq), tx = q.x + Math.cos(a) * L, ty = q.y + Math.sin(a) * L;
+          const nx = -Math.sin(a), ny = Math.cos(a); cx.fillStyle = 'rgba(255,' + (150 + 50 * (i % 2)) + ',50,.8)'; cx.beginPath(); cx.moveTo(q.x + nx * 3, q.y + ny * 3); cx.lineTo(tx, ty); cx.lineTo(q.x - nx * 3, q.y - ny * 3); cx.closePath(); cx.fill(); }
+        cx.restore();
+      }
       smoke(cx, at(.8, 5.5).x, at(.8, 5.5).y - 1, t, 51, 3, 12, 3, 1.8);
     },
 

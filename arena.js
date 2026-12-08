@@ -353,7 +353,7 @@ const CD_SEC = 3;   // online: 3-2-1 before the fight (the host freezes the simu
 function startMatch(cfg){
   setWorld(cfg.size || 1);
   const mapId = pickMap(cfg.map);   // the hand-made map for this match (RANDOM picks one of them; online the HOST picked it and sent the id)
-  G = {cfg, mode:cfg.mode, mapId, scene:pickScene(cfg.scene), flip:!!cfg.flip, cd:cfg.net ? CD_SEC : 0, P:buildMap(mapId), t:0, me:cfg.me || 0, net:cfg.net || null, paused:false, last:performance.now(), over:null, parts:[], pops:[], rings:[], waves:[], slaughterFx:[], puddles:[], iceZ:[], errZ:[], lava:[], lw:[], gey:[], sov:null, cuts:[], shake:0,
+  G = {cfg, mode:cfg.mode, mapId, scene:pickScene(cfg.scene), flip:!!cfg.flip, cd:cfg.net ? CD_SEC : 0, P:buildMap(mapId), t:0, me:cfg.me || 0, net:cfg.net || null, paused:false, last:performance.now(), over:null, parts:[], pops:[], rings:[], waves:[], slaughterFx:[], puddles:[], iceZ:[], errZ:[], lava:[], lw:[], gey:[], lg:[], sov:null, cuts:[], shake:0,
        stars:Array.from({length:50}, () => ({x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.6+.4}))};
   const n = cfg.size || 1, mates = cfg.allies || [], foes = cfg.foes || [];
   G.f = [mkF(cfg.player, 0, 0)];
@@ -518,7 +518,7 @@ function ko(f){
       }
     }
   }
-  f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
+  f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
   if(f.dead){ f.x = -5000; f.y = -5000; f.hp = 0; f.inv = 999; f.stun = 0; }   // eliminated: parked off-screen, skipped by everything
 }
 
@@ -741,7 +741,7 @@ const SKILLS = {
   forgearmor(f, o, d){
     startSkillA(f, skillA(d, {time:d.cast, root:true}));
     f.fa = {t:0, cast:d.cast, dur:d.dur, dr:d.dr, atk:d.atk}; foundryHeat(f, 9999);
-    G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25}); lavaFx(f.x, f.y - f.h / 2, 14, 260); G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'FORGE ARMOR', life:.8});
+    G.shake = Math.max(G.shake, .12); lavaFx(f.x, f.y - 4, 12, 300); G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'FORGE ARMOR', life:.8});
   },
   // MOLTEN ERUPTION (Foundry ultimate): no aim. The hammer slam (d.cast s, rooted), then geysers around the nearest enemy for d.dur s (see eruStep / stepLava). Armored (d.dr, no knockback) the whole time.
   eruption(f, o, d){
@@ -1483,11 +1483,10 @@ function thunderBurst(f, o, A, L){
   const mx = f.x, my = f.y - f.h / 2;
   const BC = A.burst.col || '#7df3ff', BF = A.burst.fill || '#00e5ff';   // burst.col / fill = the blast colours (Herobrine: Creeper green)
   G.waves.push({x:mx, y:my, r:S.r, life:.34, max:.34, col:BC, fill:BF});
-  G.waves.push({x:mx, y:my, r:S.r * .6, life:.24, max:.24, col:'#ffffff', fill:A.burst.lava ? '#ffb347' : '#7df3ff'});
+  G.waves.push({x:mx, y:my, r:S.r * .6, life:.24, max:.24, col:'#ffffff', fill:'#7df3ff'});
   G.rings.push({x:mx, y:my, life:.25}); G.shake = Math.max(G.shake, full ? .35 : .18); G.hs = Math.max(G.hs || 0, full ? .08 : .04);
   for(let i = 0; i < (full ? 26 : 14); i++){ const a = Math.random() * 7, v = 200 + Math.random() * S.r * 2.2; G.parts.push({x:mx, y:my, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 60, life:.45, col:i % 2 ? BF : '#ffffff'}); }
-  if(full){ G.pops.push({x:mx, y:f.y - f.h - 34, txt:A.burst.name || 'THUNDER BURST', life:.8}); if(!A.burst.lava) for(let i = 0; i < 3; i++) mkBolt(mx + (i - 1) * S.r * .55, f.y - 2, f.y - 150 - Math.random() * 90); }
-  if(A.burst.lava){ lavaFx(mx, f.y, full ? 30 : 14, 180 + S.r * 2.4); if(full) foundryBurstPools(f, A.burst); }   // Foundry TURBO SLAM: sparks of lava, and a full charge leaves two lava pools
+  if(full){ G.pops.push({x:mx, y:f.y - f.h - 34, txt:A.burst.name || 'THUNDER BURST', life:.8}); for(let i = 0; i < 3; i++) mkBolt(mx + (i - 1) * S.r * .55, f.y - 2, f.y - 150 - Math.random() * 90); }
   if(!o || o.hp <= 0 || o.inv > 0 || o.capturedBy != null || o.slam) return;
   const dx = o.x - mx, dy = (o.y - o.h / 2) - my;
   if(Math.hypot(dx, dy) > S.r + o.w / 2) return;
@@ -2053,10 +2052,12 @@ function retributionHit(src, o, A, P){   // runs inside the hit that connects (h
   }
 }
 // ===================== FOUNDRY - THE MOLTEN CORE (stepFoundry / stepLava) =====================
-// skills.js: passive kind 'heat' (FORGED IN FIRE), skills 'lavawave' (MAGMA SLAM) + 'forgearmor' (FORGE ARMOR), ultimate 'eruption' (MOLTEN ERUPTION) and basic.burst.lava (the pools of a full TURBO SLAM).
-// Only numbers and texts live in skills.js; this is the engine. The held TURBO SLAM itself is thunderBurst (basic.burst), it only gets lava pools + fire colours here.
-//   f.heat 0..max (f.mol = molten now) | f.fa = FORGE ARMOR {t, cast, dur, dr, atk} | f.eru = MOLTEN ERUPTION {t, cast, dur, dr, next, sl}
-//   G.lw = lava waves rolling along a floor | G.lava = burning pools | G.gey = geysers (warn crack, then the column).  The HOST simulates them, the online guest only draws what the snapshots carry.
+// skills.js: passive kind 'heat' (FORGED IN FIRE), skills 'lavawave' (MAGMA SLAM) + 'forgearmor' (FORGE ARMOR), ultimate 'eruption' (MOLTEN ERUPTION) and the held key hold.kind 'furnace' (FURNACE BLAST: only with a FULL heat bar).
+// Only numbers and texts live in skills.js; this is the engine.
+//   f.heat 0..max (f.mol = molten now) | f.fa = FORGE ARMOR {t, cast, dur, dr, atk} | f.eru = MOLTEN ERUPTION {t, cast, dur, dr, next, sl} | f.fn = FURNACE BLAST {t, open, dur, b}
+//   G.lw = lava waves rolling along a floor | G.lava = burning pools (+ floor cracks / splats = pure decoration, dmg 0) | G.gey = geysers (warn crack, then the column) | G.lg = flung globs / droplets of lava (they splash where they land)
+//   The HOST simulates them, the online guest only draws what the snapshots carry.
+const fh = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };   // tiny stable hash 0..1 (organic shapes that do not jitter between frames)
 const isMolten = f => { const P = f.K && f.K.passive; return !!P && P.kind === 'heat' && (f.heat || 0) >= P.molten; };
 function foundryHeat(f, n){ const P = f.K && f.K.passive; if(P && P.kind === 'heat') f.heat = Math.min(P.max, (f.heat || 0) + n); }
 // burn damage: armor counts, NO knockback / flinch / hit-stop (so it never interrupts anything) and it ignores the short hit invulnerability. Forge Armor's +atk counts too.
@@ -2070,19 +2071,35 @@ function lavaDmg(src, e, mult){
   if(e.hp <= 0) ko(e);
 }
 function lavaFx(x, y, n, spd){ for(let i = 0; i < n; i++){ const a = -Math.PI * (.1 + .8 * Math.random()), v = (spd || 300) * (.35 + Math.random() * .65); G.parts.push({x:x + (Math.random() - .5) * 20, y:y - 2, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.4 + Math.random() * .4, col:i % 3 === 0 ? '#ffe08a' : i % 3 === 1 ? '#ff8a1e' : '#e8350a'}); } }
-function addPool(src, x, y, w, life, dmg, tick){
-  const L = G.lava || (G.lava = []); L.push({src, x, y, w, t:0, life, dmg, tick, sd:Math.random() * 9});
-  if(L.length > 40) L.shift();
+function dustFx(x, y, n, spd){ for(let i = 0; i < n; i++){ const s = i % 2 ? 1 : -1; G.parts.push({x:x + s * 8, y:y - 2, vx:s * (spd || 260) * (.3 + Math.random() * .7), vy:-Math.random() * 60, life:.35 + Math.random() * .3, col:i % 3 ? '#8a7466' : '#5e4f48'}); } }   // dust blown out along the floor
+// pools: kind 'pool' burns (dmg per tick), 'crack' = a glowing fissure in the floor and 'splat' = a droplet that landed (both only decoration, dmg 0)
+function addPool(src, x, y, w, life, dmg, tick, kind, dir){
+  const L = G.lava || (G.lava = []); L.push({src, x, y, w, t:0, life, dmg, tick, sd:Math.random() * 90, kind:kind || 'pool', dir:dir || 1});
+  if(L.length > 90) L.shift();
+}
+function addCrack(src, x, y, len, dir){ addPool(src, x, y, len, 1.2 + Math.random() * .5, 0, 1, 'crack', dir); }
+// a glob / droplet of lava flung through the air: gravity, it splashes (and, if it has a `pool`, leaves a burning pool) where it lands, and `dmg` x burns whoever it touches on the way
+function lavaGlob(src, x, y, vx, vy, o){
+  o = o || {}; const L = G.lg || (G.lg = []);
+  L.push({src, x, y, vx, vy, t:0, r:o.r || 3, pool:o.pool || null, dmg:o.dmg || 0, hit:false});
+  if(L.length > 160) L.shift();
 }
 // PASSIVE: heat cools (never while Forge Armor / the ultimate run), and past the MOLTEN notch every `tick` s each enemy within `radius` px burns for `burn` x damage.
 function foundryStep(f, o, dt){
   const P = f.K.passive;
-  if(f.fa || f.eru) f.heat = P.max; else f.heat = Math.max(0, (f.heat || 0) - P.decay * dt);
+  const hd = f.K.hold && f.K.hold.kind === 'furnace' ? f.K.hold : null;
+  if(!hd || f.heat < P.max - .01 || f.rdyT == null) f.rdyT = hd ? hd.ready || 0 : 0;            // a FULL bar does not cool for hold.ready s: the time to use the held key
+  if(f.fa || f.eru) f.heat = P.max;
+  else if(hd && f.heat >= P.max - .01 && f.rdyT > 0) f.rdyT -= dt;
+  else f.heat = Math.max(0, (f.heat || 0) - P.decay * dt);
   const mol = f.heat >= P.molten;
   if(mol !== !!f.mol){
     f.mol = mol;
-    if(mol){ G.pops.push({x:f.x, y:f.y - f.h - 40, txt:'MOLTEN', life:.8}); G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25}); lavaFx(f.x, f.y - f.h / 2, 12, 260); }
+    if(mol){ if(!f.fa && !f.eru) G.pops.push({x:f.x, y:f.y - f.h - 40, txt:'MOLTEN', life:.8}); lavaFx(f.x, f.y - f.h / 2, 14, 280); }
   }
+  const full = f.heat >= P.max - .01;                                                           // a full bar = the held key is ready
+  if(full && !f.rdy && f.K.hold && f.K.hold.kind === 'furnace' && !f.fa && !f.eru){ G.pops.push({x:f.x, y:f.y - f.h - 74, txt:f.K.hold.name + ' READY', life:1}); lavaFx(f.x, f.y - f.h * .6, 10, 220); }
+  f.rdy = full;
   if(mol){
     if(Math.random() < dt * 22) G.parts.push({x:f.x + (Math.random() - .5) * 26, y:f.y - Math.random() * f.h, vx:(Math.random() - .5) * 40, vy:-50 - Math.random() * 90, life:.5, col:Math.random() < .5 ? '#ff8a1e' : '#ffd36b'});
     f.bT = (f.bT || 0) - dt;
@@ -2090,29 +2107,35 @@ function foundryStep(f, o, dt){
   }else f.bT = 0;
 }
 // SKILL II FORGE ARMOR: protected from the first frame of the cast; the buff then lasts `dur` s after the cast. Damage x(1 - dr) / no knockback / his hits x(1 + atk) are applied in hurt().
+// The cast is the armor heating UP from the feet to the head (flame jets out of the floor); the moment it is done he stomps and a flare shoots out of him (drawn in foundryHud from f.fa.t).
 function faStep(f, dt){
-  const F = f.fa; F.t += dt;
+  const F = f.fa, pre = F.t < F.cast; F.t += dt;
   if(Math.random() < dt * 40) G.parts.push({x:f.x + (Math.random() - .5) * 28, y:f.y - Math.random() * f.h, vx:(Math.random() - .5) * 70, vy:-70 - Math.random() * 120, life:.5, col:Math.random() < .5 ? '#fff3c4' : '#ff9a2a'});
-  if(F.t >= F.cast + F.dur){ f.fa = null; G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25}); lavaFx(f.x, f.y - f.h / 2, 10, 220); }
+  if(pre && F.t < F.cast && Math.random() < dt * 30) G.parts.push({x:f.x + (Math.random() - .5) * 60, y:f.y - 2, vx:(Math.random() - .5) * 50, vy:-160 - Math.random() * 180, life:.45, col:Math.random() < .5 ? '#ff6a14' : '#ffd36b'});   // sparks leap off the floor while the armor heats
+  if(pre && F.t >= F.cast){ G.shake = Math.max(G.shake, .32); G.hs = Math.max(G.hs || 0, .05); dustFx(f.x, f.y, 12, 330); lavaFx(f.x, f.y - f.h * .5, 22, 420); }   // the stomp: the armor is done
+  if(F.t >= F.cast + F.dur){ f.fa = null; lavaFx(f.x, f.y - f.h / 2, 12, 240); }
 }
 // SKILL I MAGMA SLAM: the hammer lands at d.delay s of the cast (stepF calls this), the wave rolls from there.
 function lavaWaveSpawn(f){
   const d = f.K.skills.find(k => k && k.kind === 'lavawave'), P = platUnder(f); if(!d) return;
   const dir = f.face || 1, x0 = f.x + dir * (f.w / 2 + 34), y0 = P ? P.y : f.y;
-  G.shake = Math.max(G.shake, .3); G.hs = Math.max(G.hs || 0, .06); G.rings.push({x:x0, y:y0 - 4, life:.25}); lavaFx(x0, y0, 16, 380);
+  G.shake = Math.max(G.shake, .5); G.hs = Math.max(G.hs || 0, .09); lavaFx(x0, y0, 20, 420); dustFx(x0, y0, 10, 300);
+  for(let i = 0; i < 12; i++) lavaGlob(f, x0 + (Math.random() - .5) * 20, y0 - 8, dir * (60 + Math.random() * 260) + (Math.random() - .5) * 120, -300 - Math.random() * 380, {r:2 + Math.random() * 3});   // the floor bursts: lava thrown up and forward
   if(!P) return;                                                   // slammed in the air: no floor to roll on
   const lo = P.x + 6, hi = P.x + P.w - 6; if(x0 < lo || x0 > hi) return;   // right at the platform edge: nothing to roll on
-  (G.lw = G.lw || []).push({src:f, dir, x:x0, y:y0, lo, hi, left:d.range, t:0, hit:false, acc:46, hid:++HID});
+  addCrack(f, x0, y0, 70 + Math.random() * 30, dir); addCrack(f, x0, y0, 40 + Math.random() * 20, -dir); addCrack(f, x0 + dir * 60, y0, 90 + Math.random() * 40, dir);   // the floor splits where the hammer lands
+  (G.lw = G.lw || []).push({src:f, dir, x:x0, y:y0, lo, hi, left:d.range, t:0, hit:false, acc:46, fl:0, hid:++HID});
 }
 // ULTIMATE MOLTEN ERUPTION: cast (the hammer slam), then for `dur` s a geyser every `gap` s on / around the nearest enemy.
 function eruStep(f, o, dt){
   const E = f.eru, d = f.K.ultimate;
   E.t += dt;
   if(!d || f.capturedBy != null || f.frz > 0 || f.onsl || f.slaughter){ f.eru = null; return; }
-  if(!E.sl && E.t >= E.cast * .66){                                // the hammer hits the floor: it splits
-    E.sl = true; const sx = f.x + (f.face || 1) * 40;
-    G.shake = Math.max(G.shake, .5); G.hs = Math.max(G.hs || 0, .1); G.rings.push({x:sx, y:f.y - 4, life:.3});
-    G.waves.push({x:sx, y:f.y - 4, r:200, life:.4, max:.4, col:'#ff9a2a', fill:'#ff5a10'}); lavaFx(sx, f.y, 26, 480);
+  if(!E.sl && E.t >= E.cast * .66){                                // the hammer hits the floor: it splits, lava is thrown out of the crack
+    E.sl = true; const sx = f.x + (f.face || 1) * 40, sd = f.face || 1;
+    G.shake = Math.max(G.shake, .7); G.hs = Math.max(G.hs || 0, .12); dustFx(sx, f.y, 18, 420); lavaFx(sx, f.y, 30, 520);
+    for(let i = 0; i < 7; i++) addCrack(f, sx + (i % 2 ? 1 : -1) * (10 + i * 12), f.y, 70 + Math.random() * 110, i % 2 ? 1 : -1);
+    for(let i = 0; i < 26; i++) lavaGlob(f, sx + (Math.random() - .5) * 24, f.y - 6, (Math.random() - .5) * 760, -380 - Math.random() * 520, {r:2 + Math.random() * 3.5});
   }
   if(E.t >= E.cast){
     while(E.next <= E.t && E.next < E.cast + E.dur){
@@ -2125,9 +2148,57 @@ function eruStep(f, o, dt){
       (G.gey = G.gey || []).push({src:f, x, y:gy, t:0, warn:d.warn, life:d.life, w:48, h:190, hit:{}, hid:E.hid});
     }
   }
-  if(E.t >= E.cast + E.dur){ f.eru = null; G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25}); lavaFx(f.x, f.y - f.h / 2, 12, 240); }
+  if(E.t >= E.cast + E.dur){ f.eru = null; lavaFx(f.x, f.y - f.h / 2, 12, 240); }
 }
-// waves, pools and geysers (host only). A lava pool hurts an enemy standing in it (feet near the floor, a jump gets out) once per tick, however many pools overlap.
+// HELD KEY FURNACE BLAST (hold.kind 'furnace'): hold ATK with a FULL heat bar. The chest furnace opens (hold.open s, rooted), then it BLASTS: a shockwave hurts + shoves everyone close (hold.r), then for hold.dur s lava is spat out of the chest in arcs: every glob leaves a burning pool where it lands (the lava trail),
+// and enemies near him burn while it lasts. The heat bar is emptied when it starts. Hit / frozen / grabbed = cancelled.
+function furnaceStep(f, dt){
+  const d = f.K.hold, P = f.K.passive, S = f.fn;
+  f.heldT = f.in.held ? (f.heldT || 0) + dt : 0;
+  if(f.fnCd > 0) f.fnCd -= dt;
+  if(!f.in.held) f.fnLock = false;                                  // a new hold is needed to start it again
+  if(S){
+    if(f.stun > 0 || f.frz > 0 || f.capturedBy != null || f.onsl || f.slaughter || !f.A || f.A.skill !== 'furnace' || f.atk <= 0){ f.fn = null; return; }
+    S.t += dt; f.vx = 0;
+    const cxp = f.x + f.face * 12, cyp = f.y - f.h * .62;           // the furnace door on his chest
+    if(S.t < d.open){                                               // opening: the glow builds, steam and sparks leak out of the chest
+      if(Math.random() < dt * 40) G.parts.push({x:cxp + f.face * 6, y:cyp + (Math.random() - .5) * 14, vx:f.face * (30 + Math.random() * 90), vy:-30 - Math.random() * 90, life:.4, col:Math.random() < .5 ? '#ffd36b' : '#ff7a1a'});
+      if(Math.random() < dt * 12) G.shake = Math.max(G.shake, .05);
+    }
+    if(S.t >= d.open && !S.b){                                      // BLAST
+      S.b = true; S.acc = 0; S.bT = 0;
+      G.shake = Math.max(G.shake, .7); G.hs = Math.max(G.hs || 0, .12); G.pops.push({x:f.x, y:f.y - f.h - 34, txt:d.name, life:.8});
+      lavaFx(cxp, cyp, 28, 560); dustFx(f.x, f.y, 14, 420);
+      const A = {time:.3, cd:0, reach:0, hitFrom:0, hitTo:0, dmg:d.dmg, kbx:d.kbx, kby:d.kby, stunx:d.stunx, hitstop:d.hitstop || .1, shake:d.shake || 3, noSlash:true, step:0};
+      foesOf(f).forEach(e => {                                      // everybody close to him is blown away (never his own team)
+        if(e.dead || e.inv > 0 || e.capturedBy != null) return;
+        const dx = e.x - f.x, dy = (e.y - e.h / 2) - (f.y - f.h / 2);
+        if(Math.hypot(dx, dy * 1.2) <= d.r + e.w / 2) hurt(e, {c:f.c, A:{...A, skill:'furnace', hid:++HID}, face:Math.sign(dx) || f.face, src:f});
+      });
+      const pl = platUnder(f); if(pl){ addCrack(f, f.x + 20 * f.face, pl.y, 90, f.face); addCrack(f, f.x - 20 * f.face, pl.y, 60, -f.face); }
+      for(let i = 0; i < 10; i++){ const a = -.2 - Math.random() * 1.1, v = 360 + Math.random() * 300; lavaGlob(f, cxp, cyp, Math.cos(a) * v * f.face, Math.sin(a) * v, {r:3 + Math.random() * 3, dmg:d.globDmg, pool:{w:46 + Math.random() * 22, life:d.poolLife, dmg:d.poolDmg, tick:d.poolTick}}); }
+    }
+    if(S.b && S.t < d.open + d.dur){                                // spraying: lava arcs out of the chest and lands as a trail of burning pools
+      S.acc += dt * d.globs / d.dur;
+      while(S.acc >= 1){
+        S.acc -= 1; const back = Math.random() < .22, a = -(.15 + Math.random() * 1.15), v = (back ? 200 : 260) + Math.random() * (back ? 160 : 300), sd = back ? -f.face : f.face;
+        lavaGlob(f, cxp, cyp, Math.cos(a) * v * sd, Math.sin(a) * v, {r:2.6 + Math.random() * 3, dmg:d.globDmg, pool:{w:44 + Math.random() * 24, life:d.poolLife, dmg:d.poolDmg, tick:d.poolTick}});
+      }
+      S.bT -= dt; if(S.bT <= 0){ S.bT = .25; foesOf(f).forEach(e => { if(Math.hypot(e.x - f.x, (e.y - e.h / 2) - (f.y - f.h / 2)) <= d.r * .8 + e.w / 2) lavaDmg(f, e, d.burn); }); }   // the heat of the blast burns everything near him
+      if(Math.random() < dt * 50) G.parts.push({x:cxp, y:cyp, vx:f.face * (200 + Math.random() * 300), vy:-100 - Math.random() * 200, life:.4, col:Math.random() < .5 ? '#fff3c4' : '#ff8a1e'});
+    }
+    if(S.t >= d.open + d.dur + (d.recover || .3)) f.fn = null;
+    return;
+  }
+  if(f.in.held && !f.fnLock && !(f.fnCd > 0) && f.heldT >= d.after && (f.heat || 0) >= P.max - .01 && f.gr && f.stun <= 0 && !(f.frz > 0) && !f.slaughter && !f.hk && !f.rush && !f.sc && f.capturedBy == null && (f.atk <= 0 || (!f.A.skill && !f.hitDone))){
+    const T = d.open + d.dur + (d.recover || .3);
+    startSkillA(f, skillA(d, {time:T, cd:T, root:true, noSlash:true, step:-1}));
+    f.fn = {t:0, open:d.open, dur:d.dur, b:false}; f.fnLock = true; f.fnCd = d.cd || 0; f.comboT = 0; f.aqB = 0; f.charging = false; f.chg = 0;
+    f.heat = 0; f.mol = false; f.rdy = false;                       // the heat is spent
+    lavaFx(f.x, f.y - f.h * .6, 8, 200);
+  }
+}
+// waves, pools, globs and geysers (host only). A lava pool hurts an enemy standing in it (feet near the floor, a jump gets out) once per tick, however many pools overlap.
 function stepLava(dt){
   G.f.forEach(q => { if(q.lavaT > 0) q.lavaT -= dt; });
   const wallAt = (x, y) => G.P.some(p => x + 8 > p.x && x - 8 < p.x + p.w && y > p.y + 2 && y - 30 < p.y + p.h);   // a pillar / platform side in the way
@@ -2135,30 +2206,49 @@ function stepLava(dt){
     const d = w.src.K.skills.find(k => k && k.kind === 'lavawave'); if(!d){ w.done = true; continue; }
     w.t += dt;
     const st = Math.min(w.left, d.speed * dt), nx = w.x + w.dir * st;
-    if(nx < w.lo || nx > w.hi || wallAt(nx, w.y)){ w.done = true; lavaFx(w.x, w.y, 8, 260); continue; }   // stops at a platform edge or a pillar
-    w.x = nx; w.left -= st; w.acc += st;
-    while(w.acc >= 46){ w.acc -= 46; addPool(w.src, w.x - w.dir * w.acc, w.y, 56, d.poolLife, d.pool.dmg, d.pool.tick); }
-    if(Math.random() < dt * 40) lavaFx(w.x, w.y - 20, 1, 220);
+    if(nx < w.lo || nx > w.hi || wallAt(nx, w.y)){ w.done = true; lavaFx(w.x, w.y, 10, 300); for(let i = 0; i < 6; i++) lavaGlob(w.src, w.x, w.y - 20, -w.dir * Math.random() * 140 + (Math.random() - .5) * 120, -260 - Math.random() * 200, {r:2.5}); continue; }   // stops at a platform edge or a pillar: it splashes against it
+    w.x = nx; w.left -= st; w.acc += st; w.fl += dt;
+    while(w.acc >= 46){ w.acc -= 46; addPool(w.src, w.x - w.dir * w.acc, w.y, 50 + Math.random() * 18, d.poolLife, d.pool.dmg, d.pool.tick); }
+    while(w.fl >= .05){ w.fl -= .05; lavaGlob(w.src, w.x + w.dir * 14, w.y - 26, w.dir * (60 + Math.random() * 200) + (Math.random() - .5) * 80, -220 - Math.random() * 260, {r:1.8 + Math.random() * 2.4}); }   // the crest throws droplets ahead of it
     if(!w.hit) for(const e of foesOf(w.src)){                      // the first thing it hits is thrown up (one hit per wave)
       if(e.inv > .2 || e.capturedBy != null || e.slam) continue;
       if(Math.abs(e.x - w.x) < e.w / 2 + 24 && e.y > w.y - 50 && e.y < w.y + 10){
-        w.hit = true; lavaFx(e.x, e.y - 10, 14, 340);
+        w.hit = true; lavaFx(e.x, e.y - 10, 18, 380); G.shake = Math.max(G.shake, .3);
+        for(let i = 0; i < 12; i++) lavaGlob(w.src, e.x, e.y - 12, (Math.random() - .5) * 420, -380 - Math.random() * 380, {r:2 + Math.random() * 3});
         hurt(e, {c:w.src.c, A:skillA({kind:'lavawave', ...d.hit}, {hid:w.hid}), face:w.dir, src:w.src}); break;
       }
     }
     if(w.left <= 0) w.done = true;
   }
   if(G.lw) G.lw = G.lw.filter(w => !w.done);
+  for(const g of (G.lg || [])){                                      // lava globs / droplets
+    g.t += dt; g.vy += 1100 * dt; const py = g.y; g.x += g.vx * dt; g.y += g.vy * dt;
+    if(g.dmg > 0 && !g.hit) for(const e of foesOf(g.src)){ if(Math.abs(e.x - g.x) < e.w / 2 + 8 && g.y > e.y - e.h - 4 && g.y < e.y + 4){ g.hit = true; lavaFx(g.x, g.y, 6, 200); lavaDmg(g.src, e, g.dmg); break; } }
+    if(g.vy > 0) for(const p of G.P){
+      if(g.x >= p.x && g.x <= p.x + p.w && py <= p.y && g.y >= p.y){                                  // it lands: a splash, and a pool / splat on the floor
+        g.done = true; lavaFx(g.x, p.y, 3 + Math.round(g.r), 90 + g.r * 22);
+        if(g.pool) addPool(g.src, g.x, p.y, g.pool.w, g.pool.life, g.pool.dmg, g.pool.tick); else addPool(g.src, g.x, p.y, 9 + g.r * 4, .7 + Math.random() * .4, 0, 1, 'splat');
+        break;
+      }
+    }
+    if(g.y > H + 120 || g.t > 4) g.done = true;
+  }
+  if(G.lg) G.lg = G.lg.filter(g => !g.done);
   for(const p of (G.lava || [])){
     p.t += dt;
+    if(p.kind !== 'pool') continue;
     if(Math.random() < dt * 3) G.parts.push({x:p.x + (Math.random() - .5) * p.w, y:p.y - 2, vx:(Math.random() - .5) * 30, vy:-50 - Math.random() * 70, life:.55, col:Math.random() < .5 ? '#ff8a1e' : '#ffd36b'});
     foesOf(p.src).forEach(e => { if(e.lavaT > 0) return; if(Math.abs(e.x - p.x) < p.w / 2 + e.w / 2 - 6 && e.y > p.y - 20 && e.y < p.y + 8){ e.lavaT = p.tick; lavaDmg(p.src, e, p.dmg); } });
   }
   if(G.lava) G.lava = G.lava.filter(p => p.t < p.life);
   for(const g of (G.gey || [])){
     const prev = g.t; g.t += dt;
-    if(prev < g.warn && g.t >= g.warn){ G.shake = Math.max(G.shake, .14); G.rings.push({x:g.x, y:g.y - 4, life:.25}); lavaFx(g.x, g.y, 14, 420); }
+    if(prev < g.warn && g.t >= g.warn){                              // the column bursts out: a crown of splashes around its base + lava thrown high
+      G.shake = Math.max(G.shake, .2); G.hs = Math.max(G.hs || 0, .03); lavaFx(g.x, g.y, 18, 460);
+      for(let i = 0; i < 16; i++){ const crown = i < 8, s = i % 2 ? 1 : -1; lavaGlob(g.src, g.x + s * 10, g.y - (crown ? 4 : 120), crown ? s * (80 + Math.random() * 200) : (Math.random() - .5) * 320, crown ? -200 - Math.random() * 220 : -120 - Math.random() * 260, {r:1.8 + Math.random() * 3.2}); }
+    }
     if(g.t >= g.warn && g.t < g.warn + g.life){
+      if(Math.random() < dt * 45) lavaGlob(g.src, g.x + (Math.random() - .5) * 24, g.y - g.h * (.3 + Math.random() * .6), (Math.random() - .5) * 360, -80 - Math.random() * 200, {r:1.6 + Math.random() * 2.6});   // spitting lava while it lasts
       const d = g.src.K.ultimate; if(!d) continue;
       foesOf(g.src).forEach(e => {
         if(g.hit[e.idx] || e.inv > .2 || e.capturedBy != null || e.slam) return;
@@ -2171,50 +2261,77 @@ function stepLava(dt){
   }
   if(G.gey) G.gey = G.gey.filter(g => g.t < g.warn + g.life);
 }
-// the full TURBO SLAM (basic.burst.lava = seconds): two lava pools on the floor on both sides of him
-function foundryBurstPools(f, B){
-  const P = platUnder(f); if(!P) return;
-  [-1, 1].forEach(s => { const x = clampN(f.x + s * 72, P.x + 12, P.x + P.w - 12); addPool(f, x, P.y, 64, B.lava, B.lavaDmg, .45); lavaFx(x, P.y, 10, 300); });
+// ---- drawing ----
+function flameTongue(x, y, h, w, T, ph){      // a flickering flame standing on (x, y); draw it with 'lighter'
+  const sw = Math.sin(T * 13 + ph) * w * .55, sh = h * (.72 + .28 * Math.sin(T * 17 + ph * 2.3));
+  const g = cx.createLinearGradient(0, y, 0, y - sh); g.addColorStop(0, 'rgba(255,70,10,.8)'); g.addColorStop(.45, 'rgba(255,150,40,.75)'); g.addColorStop(1, 'rgba(255,235,160,0)');
+  cx.fillStyle = g; cx.beginPath(); cx.moveTo(x - w / 2, y); cx.quadraticCurveTo(x - w / 2 + sw * .3, y - sh * .55, x + sw, y - sh); cx.quadraticCurveTo(x + w / 2 + sw * .3, y - sh * .5, x + w / 2, y); cx.closePath(); cx.fill();
 }
-// ---- drawing: pools lie on the floor (under the fighters), waves + geysers are drawn on top ----
+function sparkleStar(x, y, s, a){ cx.strokeStyle = 'rgba(255,243,196,' + a + ')'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x - s, y); cx.lineTo(x + s, y); cx.moveTo(x, y - s); cx.lineTo(x, y + s); cx.stroke(); cx.fillStyle = 'rgba(255,255,255,' + a + ')'; cx.fillRect(x - .8, y - .8, 1.6, 1.6); }
+// an irregular puddle / mound of lava sitting on the floor (NOT an ellipse): a lumpy skyline, glowing lip, cooling crust, bubbles, flames
+function lavaMound(x, y, w, h, T, sd, fade, cool){
+  const n = 10, pts = [];
+  for(let i = 0; i <= n; i++){ const u = i / n, e = Math.pow(Math.sin(u * Math.PI), .7), bump = (.5 + .5 * fh(sd * 7 + i * 3.7)) * (1 + .1 * Math.sin(T * 3 + i * 1.9)); pts.push({x:x - w / 2 + w * u + (fh(sd + i) - .5) * 5, y:y - h * e * bump}); }
+  const path = () => { cx.beginPath(); cx.moveTo(x - w / 2 - 3, y + 2); cx.lineTo(pts[0].x, pts[0].y); for(let i = 1; i < pts.length; i++){ const m = {x:(pts[i - 1].x + pts[i].x) / 2, y:(pts[i - 1].y + pts[i].y) / 2}; cx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, m.x, m.y); } cx.lineTo(pts[n].x, pts[n].y); cx.lineTo(x + w / 2 + 3, y + 2); cx.closePath(); };
+  cx.save(); cx.globalAlpha = fade; cx.globalCompositeOperation = 'lighter';
+  const hg = cx.createRadialGradient(x, y - h * .3, 2, x, y - h * .3, w * .9); hg.addColorStop(0, 'rgba(255,100,20,.3)'); hg.addColorStop(1, 'rgba(255,100,20,0)'); cx.fillStyle = hg; cx.fillRect(x - w, y - w * .8, w * 2, w * .9);   // heat glow
+  cx.globalCompositeOperation = 'source-over'; path();
+  const g = cx.createLinearGradient(0, y - h * 1.2, 0, y + 2); g.addColorStop(0, '#fff0b0'); g.addColorStop(.25, '#ffb23a'); g.addColorStop(.65, '#ff6a14'); g.addColorStop(1, '#8e2206'); cx.fillStyle = g; cx.fill();
+  if(cool > 0){ path(); cx.fillStyle = 'rgba(38,12,6,' + (cool * .7) + ')'; cx.fill(); }                       // it cools: a dark crust takes over
+  cx.strokeStyle = 'rgba(255,245,200,.85)'; cx.lineWidth = 1.3; cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); pts.forEach(p => cx.lineTo(p.x, p.y)); cx.stroke();   // the glowing lip
+  cx.fillStyle = 'rgba(55,16,6,' + (.3 + cool * .4) + ')'; for(let i = 0; i < 3; i++){ const bx = x + (fh(sd * 3 + i) - .5) * w * .7; cx.beginPath(); cx.moveTo(bx - 4, y); cx.lineTo(bx - 1, y - h * .5); cx.lineTo(bx + 4, y); cx.fill(); }   // crust plates
+  cx.restore();
+  cx.save(); cx.globalAlpha = fade; cx.fillStyle = 'rgba(255,230,150,.9)';
+  for(let i = 0; i < 3; i++){ const u = (T * .9 + i * .33 + sd) % 1, bx = x + (fh(sd * 5 + i) - .5) * w * .6; cx.globalAlpha = fade * (1 - u); cx.beginPath(); cx.arc(bx, y - h * .4 - u * 8, 1.2 + u * 1.6, 0, 7); cx.fill(); }   // bubbles
+  if(cool < .5){ cx.globalAlpha = fade * (1 - cool * 2); cx.globalCompositeOperation = 'lighter'; for(let i = 0; i < 2; i++) flameTongue(x + (fh(sd + i * 9) - .5) * w * .6, y - h * .55, 9 + 5 * fh(sd + i), 5, T, sd + i * 2); }   // small flames lick off the lava
+  cx.restore();
+}
+// ---- pools lie on the floor (under the fighters), waves + geysers + globs are drawn on top ----
 function drawLavaFloor(){
   (G.lava || []).forEach(p => {
-    const k = Math.min(1, p.t / .25), fade = Math.min(1, (p.life - p.t) / .7), rx = p.w / 2 * k, ry = 6 * k, x = p.x, y = p.y + 1, T = G.t + p.sd, pu = .6 + .4 * Math.sin(T * 6);
-    cx.save(); cx.globalAlpha = fade;
-    cx.fillStyle = 'rgba(255,70,10,' + (.22 + .1 * pu) + ')'; cx.beginPath(); cx.ellipse(x, y, rx + 12, ry + 6, 0, 0, 7); cx.fill();   // heat halo
-    const g = cx.createLinearGradient(0, y - ry, 0, y + ry); g.addColorStop(0, '#ffd36b'); g.addColorStop(.5, '#ff6a14'); g.addColorStop(1, '#a3280a');
-    cx.fillStyle = g; cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, 7); cx.fill();
-    cx.strokeStyle = 'rgba(40,10,4,.7)'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, 7); cx.stroke();        // cooled crust rim
-    cx.fillStyle = 'rgba(60,18,6,' + (.25 + .5 * Math.max(0, 1 - (p.life - p.t) / 1.2)) + ')';                                      // crust spreads as it cools
-    for(let i = 0; i < 4; i++){ const bx = x + Math.sin(p.sd * 3 + i * 1.9) * rx * .7; cx.beginPath(); cx.ellipse(bx, y + Math.cos(i * 2.3) * ry * .3, rx * .18, ry * .35, 0, 0, 7); cx.fill(); }
-    cx.fillStyle = 'rgba(255,230,150,.9)';                                                                                            // bubbles
-    for(let i = 0; i < 3; i++){ const u = (T * .9 + i * .33) % 1, bx = x + Math.sin(p.sd + i * 2.4) * rx * .6; cx.globalAlpha = fade * (1 - u); cx.beginPath(); cx.arc(bx, y - u * 9, 1.4 + u * 1.6, 0, 7); cx.fill(); }
-    cx.restore();
+    const T = G.t + p.sd, k = Math.min(1, p.t / .22), left = p.life - p.t;
+    if(p.kind === 'crack'){                                           // a glowing fissure in the floor
+      const fade = Math.min(1, left / .5) * Math.min(1, p.t / .06), len = p.w * Math.min(1, p.t / .12), pts = [{x:p.x, y:p.y + 1}];
+      for(let i = 1; i <= 7; i++) pts.push({x:p.x + p.dir * len * i / 7, y:p.y + 1 + (fh(p.sd + i) - .3) * 5});
+      cx.save(); cx.globalAlpha = fade; cx.lineJoin = 'round'; cx.lineCap = 'round';
+      [[6, 'rgba(255,70,10,.28)'], [3, 'rgba(255,150,40,.8)'], [1.2, 'rgba(255,248,210,.95)']].forEach(([lw, c]) => { cx.strokeStyle = c; cx.lineWidth = lw; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.stroke(); });
+      cx.strokeStyle = 'rgba(255,150,40,.7)'; cx.lineWidth = 1.4; for(let i = 2; i < 7; i += 2){ cx.beginPath(); cx.moveTo(pts[i].x, pts[i].y); cx.lineTo(pts[i].x + p.dir * 3, pts[i].y + 5 + fh(p.sd + i * 4) * 6); cx.stroke(); }   // branches into the ground
+      cx.restore(); return;
+    }
+    if(p.kind === 'splat'){ lavaMound(p.x, p.y + 1, p.w, 3 + p.w * .12, T, p.sd, Math.min(1, left / .4), clampN(1 - left / .7, 0, 1) * .6); return; }
+    lavaMound(p.x, p.y + 1, p.w, (8 + 6 * fh(p.sd)) * k, T, p.sd, Math.min(1, left / .7), clampN(1 - left / 1.3, 0, 1));
   });
   (G.gey || []).forEach(g => {                                    // the glowing crack that warns where it erupts
     if(g.t >= g.warn) return;
-    const k = g.t / g.warn, pu = .55 + .45 * Math.sin(G.t * 28), x = g.x, y = g.y;
-    cx.save(); cx.globalCompositeOperation = 'lighter';
-    cx.fillStyle = 'rgba(255,90,20,' + (.12 + .3 * k) + ')'; cx.beginPath(); cx.ellipse(x, y, g.w * (.5 + .4 * k), 6 + 3 * k, 0, 0, 7); cx.fill();
+    const k = g.t / g.warn, pu = .55 + .45 * Math.sin(G.t * 28), x = g.x, y = g.y, pts = [];
+    for(let i = 0; i <= 8; i++) pts.push({x:x - g.w / 2 - 8 + (g.w + 16) * i / 8, y:y - 1 + Math.sin(i * 2.7 + g.x) * 2.6});
+    cx.save(); cx.globalCompositeOperation = 'lighter'; const hg = cx.createRadialGradient(x, y - 3, 2, x, y - 3, 40 + 24 * k); hg.addColorStop(0, 'rgba(255,100,20,' + (.18 + .3 * k) + ')'); hg.addColorStop(1, 'rgba(255,100,20,0)'); cx.fillStyle = hg; cx.fillRect(x - 70, y - 40, 140, 50);
     cx.globalCompositeOperation = 'source-over'; cx.lineJoin = 'round'; cx.lineCap = 'round';
-    [[7, 'rgba(255,90,20,' + (.22 * pu * k + .1) + ')'], [3, 'rgba(255,170,60,' + (.5 + .4 * k) + ')'], [1.2, 'rgba(255,245,200,' + (.6 + .4 * pu) + ')']].forEach(([w, c]) => {
-      cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.moveTo(x - g.w / 2 - 6, y - 1);
-      for(let i = 1; i <= 6; i++) cx.lineTo(x - g.w / 2 - 6 + (g.w + 12) * i / 6, y - 1 + Math.sin(i * 2.7 + g.x) * 2.4); cx.stroke(); });
+    [[7, 'rgba(255,90,20,' + (.22 * pu * k + .1) + ')'], [3, 'rgba(255,170,60,' + (.5 + .4 * k) + ')'], [1.2, 'rgba(255,245,200,' + (.6 + .4 * pu) + ')']].forEach(([w, c]) => { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.stroke(); });
+    cx.strokeStyle = 'rgba(255,170,60,' + (.4 + .5 * k) + ')'; cx.lineWidth = 1.5; for(let i = 1; i < 8; i += 2){ cx.beginPath(); cx.moveTo(pts[i].x, pts[i].y); cx.lineTo(pts[i].x + 2, pts[i].y + 6 + 7 * fh(g.x + i)); cx.stroke(); }
     cx.restore();
   });
 }
 function drawLavaFront(){
-  (G.lw || []).forEach(w => {                                     // MAGMA SLAM: a crest of lava rolling along the floor
+  (G.lw || []).forEach(w => {                                     // MAGMA SLAM: a curling crest of lava rolling along the floor
     const d = w.dir, x = w.x, y = w.y, T = G.t * 12 + w.x * .05;
-    cx.save(); cx.globalCompositeOperation = 'lighter'; const gl = cx.createRadialGradient(x, y - 18, 4, x, y - 18, 60); gl.addColorStop(0, 'rgba(255,120,30,.5)'); gl.addColorStop(1, 'rgba(255,120,30,0)'); cx.fillStyle = gl; cx.fillRect(x - 60, y - 78, 120, 90); cx.restore();
-    cx.save(); cx.beginPath(); cx.moveTo(x - d * 78, y);
-    cx.quadraticCurveTo(x - d * 40, y - 20, x - d * 12, y - 42 - Math.sin(T) * 3);
-    cx.quadraticCurveTo(x + d * 14, y - 46, x + d * 26, y - 20); cx.lineTo(x + d * 30, y); cx.closePath();
-    const g = cx.createLinearGradient(0, y - 46, 0, y); g.addColorStop(0, '#ffe08a'); g.addColorStop(.35, '#ff8a1e'); g.addColorStop(1, '#9a2606'); cx.fillStyle = g; cx.fill();
-    cx.strokeStyle = 'rgba(255,240,190,.8)'; cx.lineWidth = 1.4; cx.stroke(); cx.clip();
-    cx.fillStyle = 'rgba(70,18,4,.35)'; for(let i = 0; i < 5; i++){ cx.beginPath(); cx.ellipse(x - d * (10 + i * 14), y - 10 - (i % 2) * 8, 6, 3, 0, 0, 7); cx.fill(); }
+    cx.save(); cx.globalCompositeOperation = 'lighter'; const gl = cx.createRadialGradient(x, y - 18, 4, x, y - 18, 64); gl.addColorStop(0, 'rgba(255,120,30,.5)'); gl.addColorStop(1, 'rgba(255,120,30,0)'); cx.fillStyle = gl; cx.fillRect(x - 64, y - 82, 128, 94); cx.restore();
+    cx.save(); cx.beginPath(); cx.moveTo(x - d * 86, y);
+    cx.quadraticCurveTo(x - d * 46, y - 18, x - d * 16, y - 40 - Math.sin(T) * 3);
+    cx.quadraticCurveTo(x + d * 8, y - 56, x + d * 28, y - 46 - Math.sin(T * 1.3) * 2);          // the lip curls over the front
+    cx.quadraticCurveTo(x + d * 40, y - 36, x + d * 30, y - 24); cx.quadraticCurveTo(x + d * 38, y - 10, x + d * 34, y); cx.closePath();
+    const g = cx.createLinearGradient(0, y - 56, 0, y); g.addColorStop(0, '#fff0b0'); g.addColorStop(.3, '#ff9a2a'); g.addColorStop(1, '#8e2206'); cx.fillStyle = g; cx.fill();
+    cx.strokeStyle = 'rgba(255,245,200,.85)'; cx.lineWidth = 1.5; cx.stroke(); cx.clip();
+    cx.fillStyle = 'rgba(70,18,4,.35)'; for(let i = 0; i < 6; i++){ cx.beginPath(); cx.moveTo(x - d * (6 + i * 13), y); cx.lineTo(x - d * (2 + i * 13), y - 14 - (i % 3) * 7); cx.lineTo(x - d * (12 + i * 13), y); cx.fill(); }
     cx.restore();
-    cx.fillStyle = '#ffd36b'; for(let i = 0; i < 5; i++){ const fx = x - d * (i * 9 - 8), fy = y - 38 - Math.abs(Math.sin(T + i * 1.7)) * 12; cx.beginPath(); cx.moveTo(fx - 4, fy + 12); cx.lineTo(fx + Math.sin(T + i) * 3, fy - 8); cx.lineTo(fx + 4, fy + 12); cx.fill(); }   // flame tongues on the crest
+    cx.save(); cx.globalCompositeOperation = 'lighter'; for(let i = 0; i < 6; i++) flameTongue(x - d * (i * 11 - 14), y - 34 - (i % 3) * 4, 14 + (i % 2) * 8, 8, T / 12 * 1.4, i * 1.7); cx.restore();   // flame tongues on the crest
+  });
+  (G.lg || []).forEach(g => {                                     // lava globs / droplets: a bright streak along the way it flies
+    const sp = Math.hypot(g.vx, g.vy) || 1, tl = Math.min(14, sp * .028), ux = g.vx / sp, uy = g.vy / sp;
+    cx.save(); cx.lineCap = 'round';
+    cx.strokeStyle = 'rgba(255,90,20,.55)'; cx.lineWidth = g.r * 2.4; cx.beginPath(); cx.moveTo(g.x - ux * tl, g.y - uy * tl); cx.lineTo(g.x, g.y); cx.stroke();
+    cx.strokeStyle = '#ffb23a'; cx.lineWidth = g.r * 1.5; cx.beginPath(); cx.moveTo(g.x - ux * tl * .6, g.y - uy * tl * .6); cx.lineTo(g.x, g.y); cx.stroke();
+    cx.fillStyle = '#fff3c4'; cx.beginPath(); cx.arc(g.x, g.y, g.r * .55, 0, 7); cx.fill(); cx.restore();
   });
   (G.gey || []).forEach(g => {                                    // MOLTEN ERUPTION: the column of lava
     if(g.t < g.warn) return;
@@ -2228,7 +2345,57 @@ function drawLavaFront(){
     const gr = cx.createLinearGradient(0, y - hh, 0, y); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.3, '#ffb23a'); gr.addColorStop(.7, '#ff6a14'); gr.addColorStop(1, '#b02c08'); cx.fillStyle = gr; cx.fill();
     cx.strokeStyle = 'rgba(255,245,200,.7)'; cx.lineWidth = 1.4; cx.stroke(); cx.restore();
     cx.fillStyle = 'rgba(255,225,140,.9)'; for(let i = 0; i < 7; i++){ const u = (k * 2.2 + i * .15) % 1, bx = x + Math.sin(i * 3.1 + T * .1) * ww * .9, by = y - hh * (.3 + .7 * u); cx.fillRect(bx, by - u * 14, 2.4, 2.4); }   // spray
+    cx.save(); cx.globalCompositeOperation = 'lighter'; for(let i = 0; i < 9; i++){ const a = Math.max(0, Math.sin(G.t * 9 + i * 2.1 + g.x)); if(a > .25) sparkleStar(x + (fh(i + g.x) - .5) * (ww + 26), y - hh * fh(i * 3 + g.x), 2 + 3 * a, a * fall); } cx.restore();   // glitter in the column
   });
+  G.f.forEach(f => {                                              // ULTIMATE: lava sparkles glitter all over the arena while it lasts
+    if(!f.eru || f.eru.t < f.eru.cast * .66) return;
+    const E = f.eru, fade = clampN((E.cast + E.dur - E.t) / .6, 0, 1) * clampN((E.t - E.cast * .66) / .3, 0, 1);
+    cx.save(); cx.globalCompositeOperation = 'lighter';
+    for(let i = 0; i < 52; i++){ const a = Math.max(0, Math.sin(G.t * (3 + fh(i) * 6) + fh(i * 3) * 6.28)); if(a < .3) continue; const sx = fh(i * 1.7 + 3) * W, sy = f.y - 8 - ((fh(i * 2.9 + 1) * 230 + G.t * (14 + fh(i) * 20)) % 230); sparkleStar(sx, sy, 2 + 3.5 * a, a * fade); }
+    cx.restore();
+  });
+}
+// ---- over the fighter (called from the HUD pass with his screen position): the heat bar, flames, Forge Armor heating + flare, the Furnace Blast jet ----
+function foundryHud(f, x, y){
+  const P = f.K.passive, k = clampN((f.heat || 0) / P.max, 0, 1), nk = P.molten / P.max, bw = 46, bx = x - bw / 2, by = y - f.h - 34, mol = k >= nk, full = k >= .99, pu = .5 + .5 * Math.sin(G.t * 10), T = G.t, hold = f.K.hold && f.K.hold.kind === 'furnace', fa = f.fa, fn = f.fn;
+  cx.fillStyle = 'rgba(20,8,4,.8)'; cx.fillRect(bx - 1.5, by - 1.5, bw + 3, 8);
+  const g = cx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#b02c08'); g.addColorStop(.6, '#ff7a1a'); g.addColorStop(1, '#fff3c4');
+  cx.fillStyle = g; cx.fillRect(bx, by, bw * k, 5);
+  if(mol){ cx.strokeStyle = 'rgba(255,200,90,' + (.55 + .4 * pu) + ')'; cx.lineWidth = 1.6; cx.strokeRect(bx - 1.5, by - 1.5, bw + 3, 8); }
+  cx.fillStyle = mol ? '#fff3c4' : 'rgba(255,255,255,.7)'; cx.fillRect(bx + bw * nk - .5, by - 3, 1.6, 11);   // the MOLTEN notch
+  if(full && hold && !fn){                                          // FULL BAR = the held key is ready: the bar burns white and says so
+    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,230,160,' + (.25 + .35 * pu) + ')'; cx.fillRect(bx - 3, by - 3, bw + 6, 11); cx.restore();
+    cx.fillStyle = 'rgba(255,243,196,' + (.6 + .4 * pu) + ')'; cx.font = 'bold 7px sans-serif'; cx.textAlign = 'center'; cx.fillText('HOLD ATK', x, by - 5); cx.textAlign = 'left';
+  }
+  const body = f.h;
+  cx.save(); cx.globalCompositeOperation = 'lighter';
+  if(fa){                                                           // FORGE ARMOR
+    const F = fa, tf = F.t - F.cast;
+    if(F.t < F.cast){                                               // heating up: the glow climbs from the boots to the head, flames come out of the floor around him
+      const s = F.t / F.cast, top = y - body * 1.2 * s, hg = cx.createLinearGradient(0, y, 0, top); hg.addColorStop(0, 'rgba(255,150,40,.5)'); hg.addColorStop(1, 'rgba(255,235,170,.1)');
+      cx.fillStyle = hg; cx.fillRect(x - 21, top, 42, y - top); cx.fillStyle = 'rgba(255,245,210,' + (.5 + .4 * pu) + ')'; cx.fillRect(x - 24, top - 1, 48, 2.2);
+      for(let i = 0; i < 6; i++) flameTongue(x + (i - 2.5) * 13, y + 1, (16 + 34 * s) * (.6 + .4 * fh(i)), 7, T, i * 1.9);
+    }else{                                                          // armored: flames lick off the shoulders / back vents / head, plain jets from the floor
+      const a = Math.min(1, tf / .25) * Math.min(1, (F.cast + F.dur - F.t) / .5), fc = f.face || 1;
+      cx.globalAlpha = a;
+      [[-17, .8, 22], [17, .8, 22], [-11, 1.02, 26], [11, 1.02, 26], [-fc * 15, .72, 34], [-fc * 19, .55, 28]].forEach((q, i) => flameTongue(x + q[0], y - body * q[1], q[2] * 1.4, 10, T, i * 2.3));
+      for(let i = 0; i < 5; i++) flameTongue(x + (i - 2) * 14, y + 1, 18 + 8 * fh(i + 5), 8, T, i * 3.1);
+      cx.globalAlpha = 1;
+    }
+    if(tf >= 0 && tf < .4){                                         // the flare when the armor is done: a spike straight up + a streak along the floor
+      const u = tf / .4, e = 1 - u, sp = cx.createLinearGradient(0, y, 0, y - 160 * Math.pow(e, .6)); sp.addColorStop(0, 'rgba(255,245,210,.9)'); sp.addColorStop(1, 'rgba(255,120,30,0)');
+      cx.fillStyle = sp; cx.beginPath(); cx.moveTo(x - 12 * e, y); cx.lineTo(x, y - 160 * Math.pow(e, .6)); cx.lineTo(x + 12 * e, y); cx.closePath(); cx.fill();
+      const st = cx.createLinearGradient(x - 130, 0, x + 130, 0); st.addColorStop(0, 'rgba(255,150,40,0)'); st.addColorStop(.5, 'rgba(255,245,210,.9)'); st.addColorStop(1, 'rgba(255,150,40,0)'); cx.fillStyle = st; cx.fillRect(x - 130, y - 3 * e - .5, 260, 6 * e + 1);
+    }
+  }else if(mol){                                                    // MOLTEN: a few flames lick off the shoulders and the head
+    [[-16, .78, 14], [16, .78, 14], [-8, 1.02, 12], [8, 1.02, 12]].forEach((q, i) => flameTongue(x + q[0], y - body * q[1], q[2], 6, T, i * 2.7));
+  }
+  if(fn){                                                           // FURNACE BLAST: the chest glows white while it opens, then a jet of lava fire shoots out of it
+    const fc = f.face || 1, cxp = x + fc * 12, cyp = y - body * .62, op = clampN(fn.t / fn.open, 0, 1), blast = fn.b && fn.t < fn.open + fn.dur ? 1 : fn.b ? clampN(1 - (fn.t - fn.open - fn.dur) / .3, 0, 1) : 0;
+    const hg = cx.createRadialGradient(cxp, cyp, 2, cxp, cyp, 34 + 26 * op); hg.addColorStop(0, 'rgba(255,245,210,' + (.35 + .5 * op) + ')'); hg.addColorStop(1, 'rgba(255,110,20,0)'); cx.fillStyle = hg; cx.fillRect(cxp - 70, cyp - 70, 140, 140);
+    if(blast > 0){ cx.save(); cx.translate(cxp, cyp); cx.rotate(fc * (Math.PI / 2 - .3)); cx.globalAlpha = blast; for(let i = 0; i < 7; i++) flameTongue((i - 3) * 6, 0, 70 + 50 * fh(i + T * 7 | 0), 12, T, i * 1.3); cx.restore(); }
+  }
+  cx.restore();
 }
 // ---- NETHROS SKILL I: GRAVEBOUND HANDS ----
 // skills.js: {kind:'gravebound', time, at, clusters, perCluster, spread, dist, speed, linger, sink, width, hh, dmg, kbx, kby, stunx, cd}
@@ -4186,7 +4353,7 @@ function stepF(f, o, dt){
   if(f.stench) stenchStep(f, o, dt);
   if(f.gooE) gooTick(f, dt);                                                                               // Bear: Goo Punch (green slow / purple damage) on this fighter
   if(f.goo) gooDrip(f, f.goo.kind, dt);                                                                    // ... and the goo still on Bear's own body
-  if(f.K.hold) ({aegis:aegisStep, vomit:vomitStep, sniper:sniperStep, roller:rollerStep, ritual:ritualStep, stomp:stompStep, bigflap:bigflapStep}[f.K.hold.kind || 'vomit'] || (() => {}))(f, dt);   // no kind = vomit (Aftertaste); an unknown kind does nothing instead of running the vomit code
+  if(f.K.hold) ({aegis:aegisStep, vomit:vomitStep, sniper:sniperStep, roller:rollerStep, ritual:ritualStep, stomp:stompStep, bigflap:bigflapStep, furnace:furnaceStep}[f.K.hold.kind || 'vomit'] || (() => {}))(f, dt);   // no kind = vomit (Aftertaste); an unknown kind does nothing instead of running the vomit code
   if(f.sing) singStep(f, o, dt);
   if(f.sky) skyStep(f, o, dt);                                                                            // Fulminar: Skyfall
   if(f.storm) stormStep(f, o, dt);                                                                        // Fulminar: Storm of Ruin
@@ -4960,6 +5127,10 @@ function think(f, o, dt){
     if(f.rit) i.held = false;                                                                      // already active: no need to hold
     else i.held = f.gr && f.atk <= 0 && !(f.ritCd > 0) && !f.ritLock && ax < hd.radius * .85 && ay < 130 && Math.random() < (G.cfg.difficulty === 'Hard' ? .4 : .25);
   }
+  if(f.K.hold && f.K.hold.kind === 'furnace'){   // Furnace Blast (Foundry): the bot holds ATK once the heat bar is full and the enemy is close; it does not have to keep holding
+    const hd = f.K.hold;
+    i.held = !!f.fn || (f.gr && f.atk <= 0 && (f.heat || 0) >= f.K.passive.max - .01 && !(f.fnCd > 0) && !f.fnLock && ax < hd.r * 1.1 && ay < 130);
+  }
   if(f.K.hold && f.K.hold.kind === 'bigflap'){   // Big Flap (Vaelion): the bot gathers its wings when the enemy is close (blow them away) or above it (get the height), and lets go after a random charge
     const hd = f.K.hold;
     if(f.bf) i.held = f.bf.t < f.bf.aiT;
@@ -5656,15 +5827,7 @@ function drawF(f){
       if(on){ cx.strokeStyle = rdy ? 'rgba(255,255,255,' + (.5 + .5 * pu) + ')' : 'rgba(210,190,255,.7)'; cx.lineWidth = 1; cx.stroke(); }
     }
   }
-  if(f.K.passive && f.K.passive.kind === 'heat'){   // FORGED IN FIRE: a heat bar over his head with the MOLTEN notch; molten = glowing white-hot + pulsing outline
-    const P = f.K.passive, k = clampN((f.heat || 0) / P.max, 0, 1), nk = P.molten / P.max, bw = 46, bx = x - bw / 2, by = y - f.h - 34, mol = k >= nk, pu = .5 + .5 * Math.sin(G.t * 10);
-    cx.fillStyle = 'rgba(20,8,4,.8)'; cx.fillRect(bx - 1.5, by - 1.5, bw + 3, 8);
-    const g = cx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#b02c08'); g.addColorStop(.6, '#ff7a1a'); g.addColorStop(1, '#fff3c4');
-    cx.fillStyle = g; cx.fillRect(bx, by, bw * k, 5);
-    if(mol){ cx.strokeStyle = 'rgba(255,200,90,' + (.55 + .4 * pu) + ')'; cx.lineWidth = 1.6; cx.strokeRect(bx - 1.5, by - 1.5, bw + 3, 8); }
-    cx.fillStyle = mol ? '#fff3c4' : 'rgba(255,255,255,.7)'; cx.fillRect(bx + bw * nk - .5, by - 3, 1.6, 11);   // the MOLTEN notch
-    if(mol){ cx.strokeStyle = 'rgba(255,120,30,' + (.35 + .35 * pu) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y - f.h / 2, 24 + pu * 3, f.h / 2 + 8 + pu * 3, 0, 0, 7); cx.stroke(); }
-  }
+  if(f.K.passive && f.K.passive.kind === 'heat') foundryHud(f, x, y);   // FORGED IN FIRE: heat bar + MOLTEN notch, flames, Forge Armor heating, Furnace Blast jet
   if(f.K.passive && f.K.passive.kind === 'static'){   // STATIC CHARGE: cyan pips over his head; READY (full) = all lit + a pulsing electric ring
     const mx = f.K.passive.max || 6, n = f.stc || 0, rdy = n >= mx, pu = .5 + .5 * Math.sin(G.t * 12);
     if(rdy){ cx.strokeStyle = 'rgba(120,240,255,' + (.45 + .45 * pu) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y - f.h / 2, 22 + pu * 3, f.h / 2 + 8 + pu * 3, 0, 0, 7); cx.stroke(); }
@@ -6117,7 +6280,7 @@ addEventListener('keydown', e => {
 
 // ---- SKILL INFO: the (i) button above the ultimate opens a side panel (overlay, not a modal). The match is frozen while it is open and continues when you close it.
 //      Each row: name, type, cooldown, damage (shown for THIS opponent: same formula as a hit, ~ = rounded) and the text. Text = `desc` in the character's skills.js (optional), `type` overrides the type label.
-const KIND_TYPE = {dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Projectile - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Aimed hook', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - ground trap', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
+const KIND_TYPE = {dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Projectile - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Aimed hook', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - ground trap', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
 const dmgNum = (f, o, m) => Math.round((10 + f.c.hp / 40) * 2.2 * (1 - armOf(o) / 50) * m);
 function infoRows(){
   const f = G.f[G.me], o = foeOf(f), K = f.K, rows = [], B = K.basic;
@@ -6128,7 +6291,7 @@ function infoRows(){
   if(B.unleash) rows.push({tag:'HOLD', name:B.unleash.name, type:'Held key - charge', cd:'-', dmg:'~' + dmgNum(f, o, B.unleash.base * 1.25) + ' - ~' + dmgNum(f, o, B.unleash.base * 2), desc:B.unleash.desc});
   if(B.portal) rows.push({tag:'HOLD', name:B.portal.name, type:'Held key - portals', cd:B.portal.cd, dmg:'-', desc:B.portal.desc});
   if(B.burst) rows.push({tag:'HOLD', name:B.burst.name, type:'Held key - 2 charge stages', cd:'-', dmg:'~' + dmgNum(f, o, B.burst.norm.dmg) + ' - ~' + dmgNum(f, o, B.burst.full.dmg), desc:B.burst.desc});
-  if(K.hold) rows.push({tag:'HOLD', name:K.hold.name, type:K.hold.type || KIND_TYPE[K.hold.kind] || 'Held key', cd:K.hold.cd != null ? K.hold.cd + 's' : '-', dmg:K.hold.kind === 'stomp' ? '~' + dmgNum(f, o, K.hold.dmg + K.hold.dmgPx * 300) + ' (300 px fall)' : K.hold.kind === 'bigflap' ? '~' + dmgNum(f, o, K.hold.dmg) : K.hold.shot ? '~' + dmgNum(f, o, K.hold.shot.dmg) : K.hold.dps ? '~' + Math.round(o.max * K.hold.dps) + '/s each' : '-', desc:K.hold.desc});
+  if(K.hold) rows.push({tag:'HOLD', name:K.hold.name, type:K.hold.type || KIND_TYPE[K.hold.kind] || 'Held key', cd:K.hold.cd != null ? K.hold.cd + 's' : '-', dmg:K.hold.kind === 'stomp' ? '~' + dmgNum(f, o, K.hold.dmg + K.hold.dmgPx * 300) + ' (300 px fall)' : K.hold.kind === 'bigflap' ? '~' + dmgNum(f, o, K.hold.dmg) : K.hold.kind === 'furnace' ? '~' + dmgNum(f, o, K.hold.dmg) + ' blast + lava trail' : K.hold.shot ? '~' + dmgNum(f, o, K.hold.shot.dmg) : K.hold.dps ? '~' + Math.round(o.max * K.hold.dps) + '/s each' : '-', desc:K.hold.desc});
   K.skills.forEach((d, i) => d && d.name && rows.push({tag:i ? 'II' : 'I', name:d.name, type:d.type || KIND_TYPE[d.kind] || (d.aim ? 'Aimed skill' : 'Skill'), cd:cdTxt(d), dmg:dmgTxt(d), desc:d.desc}));
   const u = K.ultimate; if(u && u.name) rows.push({tag:'ULT', name:u.name, type:u.type || KIND_TYPE[u.kind] || 'Ultimate', cd:cdTxt(u), dmg:dmgTxt(u), desc:u.desc});
   return rows;

@@ -230,9 +230,9 @@
       target = K(p, [[0, REST], [.3, 3.05], [.8, 3.05], [1, REST]]); target += Math.sin(t * 40) * .02 * Math.min(1, p * 3); rate = 9;
     }else if(f.atk > 0 && !(f.stun > 0)){
       p = clamp(1 - f.atk / (f.A ? f.A.time : 1.4), 0, 1);
-      target = K(p, [[0, REST], [.14, 3.95], [.3, 4.7], [.42, 5.05], [.6, 5.05], [.7, 1.06], [.78, 1.02], [.84, 1.06], [1, REST]]);   // up and BACK behind him, hold, then over the top and down
+      target = K(p, [[0, REST], [.08, 3.5], [.22, 4.4], [.42, 5.05], [.52, 5.08], [.58, 5.5], [.6, 5.5], [.69, 1.04], [.73, .96], [.78, 1.06], [.86, 1.06], [1, REST]]);   // up and BACK behind him, hold, then over the top and down
       if(p > .42 && p < .6) target += Math.sin(t * 38) * .012 * (p > .5 ? 1.7 : 1);                                                      // the weight trembles at the top
-      rate = p < .6 ? 6.5 : (p < .8 ? 40 : 5);
+      rate = p < .58 ? 5.5 : (p < .8 ? 60 : 4);
     }
     f._th = f._th === undefined ? target : f._th + (target - f._th) * (1 - Math.exp(-dt * rate));
     return {th:f._th, p};
@@ -252,11 +252,11 @@
     const a = 1 - ip;
     cx.save();
     if(ip < .3){ cx.globalCompositeOperation = 'lighter'; glow(cx, x, -4, 40, '255,130,30', .55 * (1 - ip / .3)); cx.globalCompositeOperation = 'source-over'; }
-    for(let i = 0; i < 10; i++){ const dir = i % 2 ? 1 : -1, r = rnd(i + 90), px = x + dir * (6 + ip * (22 + i * 5 + r * 14)), py = -2 - ip * (4 + r * 8);
+    for(let i = 0; i < 14; i++){ const dir = i % 2 ? 1 : -1, r = rnd(i + 90), px = x + dir * (6 + ip * (34 + i * 6 + r * 18)), py = -2 - ip * (4 + r * 8);
       cx.fillStyle = 'rgba(92,78,72,' + (a * .42) + ')'; cx.beginPath(); cx.arc(px, py, 3 + ip * (4 + r * 3), 0, 7); cx.fill(); }
     for(let i = 0; i < 16; i++){ const ang = .3 + rnd(i + 5) * 2.54, sp = .5 + rnd(i + 17) * .7, px = x + Math.cos(ang) * ip * 46 * sp, py = -Math.sin(ang) * ip * 36 * sp + ip * ip * 24;
       cx.fillStyle = 'rgba(255,' + Math.round(140 + 100 * rnd(i)) + ',50,' + a + ')'; cx.fillRect(px, py, 1.6, 1.6); }
-    if(QUAKE){ cx.strokeStyle = 'rgba(255,140,40,' + (a * .75) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(x, -1, 8 + ip * 50, 1.5 + ip * 7, 0, 0, 7); cx.stroke();
+    if(true){ cx.strokeStyle = 'rgba(255,140,40,' + (a * .75) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(x, -1, 8 + ip * 50, 1.5 + ip * 7, 0, 0, 7); cx.stroke();
     for(let i = 0; i < 4; i++){ const dir = i % 2 ? 1 : -1, len = (14 + i * 9) * Math.min(1, ip * 3), pts = [];
       for(let j = 0; j <= 5; j++) pts.push({x:x + dir * len * j / 5, y:-.4 + Math.sin(j * 2.1 + i * 3) * 1.4 * (j / 5)});
       crack(cx, pts, Math.min(1, a * 1.6), false); } }
@@ -294,21 +294,21 @@
         tg.tF = k(p, [[0,-.12], [.3,-.42], [.8,-.42], [1,-.12]]); tg.kF = k(p, [[0,.2], [.3,.2], [.8,.2], [1,.2]]);
         return;
       }
-      tg.aN = k(p, [[0,.95], [.12,1.6], [.42,2.95], [.6,2.95], [.68,1.9], [.74,1.15], [.82,1.15], [1,.95]]);
-      tg.eN = k(p, [[0,.6], [.42,.9], [.6,.9], [.7,.4], [.82,.35], [1,.6]]);
-      tg.lean = k(p, [[0,.06], [.42,-.34], [.6,-.38], [.7,.52], [.82,.5], [1,.06]]); tg.head = -tg.lean * .3;
-      tg.aF = k(p, [[0,.1], [.4,.8], [.6,.8], [.74,.5], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.8], [1,.5]]);
-      tg.tN = k(p, [[0,.12], [.35,.45], [.58,.5], [.68,.62], [.82,.5], [1,.12]]);     // legs: wide, bent stance (a deep crouch to carry the weight)
-      tg.kN = k(p, [[0,.25], [.35,.9], [.58,.95], [.68,1.2], [.82,.95], [1,.25]]);
-      tg.tF = k(p, [[0,-.12], [.35,-.38], [.58,-.4], [.68,-.5], [.82,-.4], [1,-.12]]);
-      tg.kF = k(p, [[0,.2], [.35,.2], [.58,.15], [.68,.12], [.82,.15], [1,.2]]);
+      tg.aN = k(p, [[0,.95], [.1,1.5], [.42,3.0], [.56,3.05], [.6,3.2], [.67,1.85], [.72,1.1], [.76,1.2], [.86,1.15], [1,.95]]);
+      tg.eN = k(p, [[0,.6], [.42,.95], [.58,.95], [.7,.35], [.86,.4], [1,.6]]);
+      tg.lean = k(p, [[0,.06], [.2,-.16], [.42,-.4], [.56,-.44], [.6,-.55], [.69,.66], [.75,.58], [.86,.52], [1,.06]]); tg.head = -tg.lean * .3;   // leans WAY back, then throws his whole body into it
+      tg.aF = k(p, [[0,.1], [.4,.85], [.6,.85], [.74,.5], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.85], [1,.5]]);
+      tg.tN = k(p, [[0,.12], [.3,.5], [.58,.58], [.7,.78], [.86,.62], [1,.12]]);     // legs: wide, DEEP crouch to carry the weight, sinks into the slam
+      tg.kN = k(p, [[0,.25], [.3,1.0], [.58,1.1], [.7,1.4], [.86,1.1], [1,.25]]);
+      tg.tF = k(p, [[0,-.12], [.3,-.4], [.58,-.46], [.7,-.58], [.86,-.45], [1,-.12]]);
+      tg.kF = k(p, [[0,.2], [.3,.2], [.58,.15], [.7,.1], [.86,.15], [1,.2]]);
     },
     // joint springs: soft + slow while lifting (heavy), very stiff for the slam (snap), soft again for the recovery
     spring(p, A){
       if(A && A.skill === 'forgearmor') return {k:90, d:14};
-      if(p < .58) return {k:55, d:13};
-      if(p < .8) return {k:560, d:38};
-      return {k:80, d:15};
+      if(p < .58) return {k:45, d:12};          // slow, the weight drags
+      if(p < .84) return {k:700, d:42};         // SNAP: the slam and the hit are almost instant
+      return {k:60, d:15};                       // heavy, slow recovery
     },
 
     // legs: thigh plate, shin guard, knee plate, volcanic rock, and the huge armored boot (called right after each leg is drawn)

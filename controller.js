@@ -16,7 +16,7 @@ addEventListener('keydown', e => {
   else if(k === 'arrowright' || k === 'd') Ctl.r = 1;
   else if(k === 'arrowup' || k === 'w' || k === ' '){ Ctl.jump = true; if(k !== ' ') Ctl.up = 1; e.preventDefault(); }
   else if(k === 'arrowdown' || k === 's'){ Ctl.drop = true; Ctl.dn = 1; e.preventDefault(); }
-  else if(k === 'j' || k === 'f' || k === 'k' || k === 'z'){ Ctl.atk = true; Ctl.held = true; }
+  else if(k === 'c'){ Ctl.atk = true; Ctl.held = true; }
   else if(k === '1' || k === '2' || k === '3'){
     const i = +k - 1;
     if(Ctl.skAim[i] && mouse.seen){ mAim = {i}; mouseAimTick(); }   // PC: an AIMED skill - hold the key and move the mouse to aim (release or click = cast, right-click = cancel)
@@ -29,7 +29,7 @@ addEventListener('keyup', e => {
   else if(k === 'arrowright' || k === 'd') Ctl.r = 0;
   else if(k === 'arrowup' || k === 'w') Ctl.up = 0;
   else if(k === 'arrowdown' || k === 's') Ctl.dn = 0;
-  else if(k === 'j' || k === 'f' || k === 'k' || k === 'z') Ctl.held = false;   // ATK released (ends a charge)
+  else if(k === 'c') Ctl.held = false;   // ATK released (ends a charge)
   else if((k === '1' || k === '2' || k === '3') && mAim && mAim.i === +k - 1) mouseCast(true);   // key released = cast where the mouse points
 });
 

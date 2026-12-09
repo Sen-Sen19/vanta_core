@@ -87,7 +87,7 @@ function randomPick(){
       pick(slot, final, slot);
     }else{
       state[slot] = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
-      render(slot);
+      render();   // the shuffle frames just swap the model; the slide-in plays once, on the final pick
     }
   }, 70);
 }
@@ -235,7 +235,7 @@ $('#fsBtn').onclick = () => { askNotifPermission(); toggleFullscreen(); };
 document.addEventListener('pointerdown', e => { if(!e.target.closest('#fsBtn')){ askNotifPermission(); enterFullscreen(); } }, {once:true});
 
 // ---- VERSION LABEL (bump this each time you push, so you can tell the new code loaded) ----
-const APP_VERSION = 'v1.6 maps';   // online play refuses to connect two different versions
+const APP_VERSION = 'v1.8 combo';   // online play refuses to connect two different versions
 (function(){
   const host = document.querySelector('#menu .menu');
   if(!host) return;

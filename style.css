@@ -119,6 +119,12 @@ button:active{transform:scale(.97)}
 #sk2Btn{--ux:-.5;--uy:.866}
 #sk3Btn{--ux:0;--uy:1}
 @media (pointer:coarse){#stick,#atkBtn,#jumpBtn,.skBtn{display:block}}
+/* PC (mouse): the touch buttons stay hidden, but the 3 skill buttons I / II / III show as a small cooldown row at the bottom centre (not clickable: keys 1 2 3 + mouse cast) */
+@media (pointer:fine){
+  .skBtn{display:block;pointer-events:none;right:auto;bottom:14px;left:calc(50% - var(--sub) / 2 + (var(--k) - 1) * (var(--sub) + 14px))}
+  #sk1Btn{--k:0}#sk2Btn{--k:1}#sk3Btn{--k:2}
+  .skBtn::before{border-radius:50%}
+}
 #endBox{position:absolute;inset:0;margin:auto;width:min(320px,86%);height:max-content;display:flex;flex-direction:column;gap:10px;padding:20px;background:rgba(12,15,28,.94);border:2px solid var(--gold);border-radius:12px;text-align:center;z-index:9}
 #endBox h2{margin:0 0 6px;font-size:26px;color:var(--gold);letter-spacing:.08em}
 #endBox button{padding:12px;font-size:14px}
@@ -268,8 +274,22 @@ button:active{transform:scale(.98)}
 .oljoin input{flex:1;min-width:0;font:inherit;font-size:22px;letter-spacing:.4em;text-align:center;text-transform:uppercase;color:var(--text);background:#10142a;border:2px solid var(--line);border-radius:6px;padding:10px}
 .oljoin button{padding:0 22px;background:var(--btn);border-color:#4a95c9}
 .olcode{font-size:clamp(28px,8vh,48px);font-weight:800;letter-spacing:.3em;color:var(--gold)}
-.olpicks{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim)}
-.olpicks b{color:var(--text);font-weight:600}
+.olsize{display:flex;gap:8px;justify-content:center}
+.olsize button{flex:0 1 120px;padding:7px 10px;font-size:13px;font-weight:800;letter-spacing:.08em;background:#10142a;color:var(--dim);border:2px solid var(--line);border-radius:8px}
+.olsize button.on{color:var(--ink,#10142a);background:linear-gradient(180deg,#ffc95a,#ff9f1a);border-color:#ffb938}
+.olseats{display:flex;gap:10px}
+.olteam{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.olth{font-size:10px;font-weight:800;letter-spacing:.2em;text-align:left}
+.olteam.t0 .olth{color:#3aa0ff}.olteam.t1 .olth{color:#ff4d5e}
+.olseat{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:6px 9px;text-align:left;font:inherit;color:var(--text);background:#10142a;border:2px solid var(--line);border-radius:8px}
+.olteam.t0 .olseat.on{border-color:#2f7fc9}.olteam.t1 .olseat.on{border-color:#c93a4a}
+.olseat small{font-size:9px;letter-spacing:.12em;color:var(--dim)}
+.olseat b{font-size:13px;font-weight:700}
+.olseat em{font-size:10px;font-style:normal;color:var(--dim)}
+.olseat.me{box-shadow:0 0 0 2px var(--gold) inset}
+.olseat.rdy em{color:#7ff0a4}
+.olseat:not(.on){opacity:.6;border-style:dashed}
+.olseat:not(:disabled):not(.on){cursor:pointer;opacity:.9}
 #olGo:disabled{opacity:.35;cursor:not-allowed}
 #olGrid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));flex:1}
 #olGrid .tile .av{height:56px}

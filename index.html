@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VANTA CORE</title>
-<link rel="stylesheet" href="style.css?v=202611281200">
-<link rel="stylesheet" href="theme.css?v=202612081500">   <!-- UI theme (loaded after style.css: restyles everything) -->
+<link rel="stylesheet" href="style.css?v=202612091500">
+<link rel="stylesheet" href="theme.css?v=202612091700">   <!-- UI theme (loaded after style.css: restyles everything) -->
 </head>
 <body>
 <div class="tools">
@@ -20,7 +20,7 @@
       <h1><span>VANTA</span> CORE</h1>
       <p class="sub">ARENA FIGHTER</p>
       <button class="go" data-go="mode">&#9654; PLAY</button>
-      <button id="btnMulti" class="locked" disabled aria-disabled="true">&#128274; MULTIPLAYER <small>COMING SOON</small></button>   <!-- net.js turns this into ONLINE 1 v 1 -->
+      <button id="btnMulti" class="locked" disabled aria-disabled="true">&#128274; MULTIPLAYER <small>COMING SOON</small></button>   <!-- net.js turns this into ONLINE 1v1 / 2v2 -->
       <button id="btnHow">HOW TO PLAY</button>
     </div>
   </section>
@@ -37,10 +37,10 @@
     </div>
   </section>
 
-  <!-- ONLINE 1v1 lobby (net.js) -->
+  <!-- ONLINE 1v1 / 2v2 lobby (net.js) -->
   <section class="screen" id="online">
     <div class="menu wide">
-      <h1><span>ONLINE</span> 1 v 1</h1>
+      <h1><span>ONLINE</span> MATCH</h1>
       <p class="sub" id="olStatus">create a room or join one with a code</p>
       <div id="olStart" class="olcol">
         <button class="go" id="olHost">HOST A ROOM</button>
@@ -49,7 +49,8 @@
       </div>
       <div id="olRoom" class="olcol hide">
         <div class="olcode" id="olCode"></div>
-        <div class="olpicks"><span>YOU: <b id="olMe">-</b></span><span>OPPONENT: <b id="olOpp">-</b></span></div>
+        <div class="olsize hide" id="olSize"><button type="button" data-sz="1">1 v 1</button><button type="button" data-sz="2">2 v 2</button></div>   <!-- host only -->
+        <div class="olseats" id="olSeats"></div>   <!-- TEAM A / TEAM B seats (net.js fills it) -->
         <div class="grid" id="olGrid"></div>
         <div class="olmapwrap hide" id="olMapWrap"><div class="lab">MAP (you are the host)</div><div id="olMaps"></div></div>
         <button class="go" id="olGo" disabled>READY</button>
@@ -145,7 +146,7 @@
     <b>MOVE</b><span>Joystick / A D / arrow keys</span>
     <b>JUMP</b><span>JUMP button / W / Space (tap twice = double jump)</span>
     <b>DROP</b><span>Flick joystick down / S</span>
-    <b>ATTACK</b><span>ATK button / J K F Z</span>
+    <b>ATTACK</b><span>ATK button / C (hold C = held attack)</span>
     <b>SKILLS</b><span>I II III buttons / keys 1 2 3</span>
     <b>AIM (PC)</b><span>Hold 1 / 2 / 3 and move the mouse to aim. Release the key or left-click = cast, right-click = cancel</span>
     <b>PAUSE</b><span>PAUSE button / Esc / P</span>
@@ -155,15 +156,15 @@
 </div></div>
 
 <script src="registry.js?v=202611211300"></script>
-<script src="characters/manifest.js?v=202611281500"></script>   <!-- loads every characters/<id>/info.js, art.js, skills.js -->
+<script src="characters/manifest.js?v=202612091810"></script>   <!-- loads every characters/<id>/info.js, art.js, skills.js -->
 <script src="preview.js?v=202611281200"></script>   <!-- real fighter models on the select screens (draws with body.js + art.js) -->
 <script src="mappicker.js?v=202612051800"></script>   <!-- map picker (menu + online lobby) -->
-<script src="main.js?v=202612051800"></script>
-<script src="controller.js?v=202612081500"></script>
+<script src="main.js?v=202612091800"></script>
+<script src="controller.js?v=202612091600"></script>
 <script src="body.js?v=202612082200"></script>
 <script src="balance.js?v=202612082100"></script>   <!-- damage / cooldown balance of every hero (scales the numbers in characters/*/skills.js) -->
-<script src="arena.js?v=202612091200"></script>
+<script src="arena.js?v=202612091800"></script>
 <script src="lib/peerjs.min.js?v=1.5.4"></script>   <!-- PeerJS 1.5.4 (WebRTC), kept local so it also loads offline -->
-<script src="net.js?v=202612061200"></script>
+<script src="net.js?v=202612091400"></script>
 </body>
 </html>

@@ -168,6 +168,11 @@ button:active:not(:disabled){transform:scale(.9);transition-duration:.08s}
 .pv .fig{animation:figBob 2.4s ease-in-out infinite}
 @keyframes figBob{50%{transform:translateY(-4px) scale(1.015)}}
 .pv.on .fig{animation:figBob 1.6s ease-in-out infinite}
+/* the pick slide-in plays ONCE, then the idle bob goes on (before: .pv.on .fig above beat the swap rule and made the opponent's slide-in loop forever) */
+.pv .fig.swap{animation:swap .25s ease-out, figBob 2.4s ease-in-out .25s infinite}
+.pv.on .fig.swap{animation:swap .25s ease-out, figBob 1.6s ease-in-out .25s infinite}
+.pv.p2 .fig.swap{animation:swapR .25s ease-out, figBob 2.4s ease-in-out .25s infinite}
+.pv.p2.on .fig.swap{animation:swapR .25s ease-out, figBob 1.6s ease-in-out .25s infinite}
 /* screens + panels pop in */
 .screen.active .menu,.screen.active .head,.screen.active .main,.screen.active .mid{animation:uiPop .55s var(--spring) both}
 .screen.active .main{animation-delay:.05s} .screen.active .mid{animation-delay:.1s}

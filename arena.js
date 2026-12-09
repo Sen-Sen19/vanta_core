@@ -328,7 +328,7 @@ function mkF(c, idx, team = idx ? 1 : 0){   // idx = index in G.f (unique), team
   return {c, idx, K, A:K.basic,
     sk:K.skills.map(d => ({cd:Array(d.charges || 1).fill(0)})),   // skill cooldowns: one timer per charge (each charge recharges on its own)
     uc:0, pn:0, pt:0, bar:0, mag:0, rl:0, rush:null, wr:null, skq:null, hk:null, slaughter:null, shd:null, shadows:[], onsl:null, fr:0, hLast:0, dv:0, dvKey:null, atkTok:0, tA:null, tAtk:0, sing:null, uent:null, afterimg:null, slam:null, kdT:0, kdDur:0, slowVoidT:0, capturedBy:null, mk:0, bl:0, blDps:0, bt:0, snipe:null, shk:null, shGone:false, snCd:0, snLock:false, lob:null, mo:0, moT:0, mbT:0, ns:null, ge:null, fc:null, fl:null, rec:0, fs:0, fsRdy:false, fsKey:0, fsGain:0, frz:0, rootT:0, lowG:0, ice:null, skeletons:[], descent:null, dkUntil:0, damnedDone:false,                   // uc = ultimate cooldown, pn = passive hit count, pt = passive time left, bar = barrier HP, rush = charge in progress
-    team, dead:false, tgt:null, cs:0, comboT:0, aqB:0, w:30, h:52, x:0, y:0, vx:0, vy:0, face: team ? -1 : 1, hp:c.hp, max:c.hp, stocks:3,
+    team, dead:false, tgt:null, cs:0, cmb:{n:0, t:0}, comboT:0, aqB:0, w:30, h:52, x:0, y:0, vx:0, vy:0, face: team ? -1 : 1, hp:c.hp, max:c.hp, stocks:3,
     jumps:2, gr:false, atk:0, atkCd:0, hitDone:true, stun:0, inv:0, drop:0, flash:0,
     jq:false, dq:false, aq:false, in:{l:0, r:0}, aiT:0, pl:idx === 0};   // pl = a human steers it (you, or the remote player online)
 }
@@ -361,8 +361,8 @@ function startMatch(cfg){
   G.f.push(mkF(cfg.enemy, G.f.length, 1));
   for(let i = 0; i < n - 1; i++) G.f.push(mkF(foes[i], G.f.length, 1));
   G.f.forEach(place); juiceReset();
-  G._vm = G.net === 'host' ? !!G.flip : G.net === 'guest' ? !G.flip : false;   // MIRRORED VIEW: online, whoever spawned on the right sees the world flipped, so YOU are always on the left of your own screen (view only)
-  if(G.net){ G.f.forEach(f => f.pl = true); if(G.net === 'host') G.f[1].remote = true; }   // online 1v1: both are human; on the host the guest's fighter is driven by the network, not by think()
+  G._vm = G.net ? (G.f[G.me].team === 0 ? !!G.flip : !G.flip) : false;   // MIRRORED VIEW: online, whoever spawned on the right sees the world flipped, so YOU are always on the left of your own screen (view only)
+  if(G.net) G.f.forEach(f => f.pl = true);   // online: every seat is a human; on the host Net.hostStart marks each live guest's fighter as remote (driven by the network, not by think()) and an empty seat as a bot
   Ctl.reset(); Ctl.on = true;
   Ctl.skAim = [0, 1, 2].map(i => !!(slotDef(G.f[G.me], i) || {}).aim);   // which of my skill buttons are drag-to-aim
   $('#endBox').classList.add('hide'); $('#pauseWrap').classList.add('hide'); closeInfo(true);
@@ -411,7 +411,17 @@ function falseExistence(o, src, f){
 }
 const armOf = o => o.c.arm - (o.arE > 0 ? o.arAmt : 0) - (o.dread ? o.dread.arm : 0) + (isMolten(o) ? o.K.passive.arm : 0);   // Foundry: MOLTEN = +armor   // armor, minus the Heaven's Verdict debuff (can go negative = takes MORE damage)
 let LASTDMG = 0;   // damage of the hit that just landed (Fulminar's Static Charge bonus reads it)
-const KB = {x:450, y:-340, stun:.26};   // knockback tuning (horizontal speed, upward speed, stun seconds)
+const KB = {x:450, y:-340, stun:.26};
+// ---- COMBO COUNTER: f.cmb = {n, t} = hits this fighter has landed in a row, t = time left before it resets. Plain fighter data (no "_"), so the online snapshot carries it to the guests, who only draw it (drawCombo).
+// Counted in ONE place: comboHit(), called by hurt() for every landed hit (basic, skill, projectile, prop...) and by each damage-over-time tick. Per ATTACKER, so teammates never merge. It resets in comboBreak() (a hit that interrupts, KO) and in stepF (timer out, stunned / frozen / grabbed).
+const COMBO = {t:1.5, dot:.5, min:2, fade:.35};   // t = reset timer (s), refreshed on every hit | dot = a damage-over-time source adds 1 hit per this many s | min = the count is shown from this many hits | fade = fade-out time (s)
+function comboBreak(f){ if(f && f.cmb){ f.cmb.n = 0; f.cmb.t = 0; } }
+function comboHit(src, o, tick){   // src landed a hit on o (tick = a damage-over-time tick: throttled to 1 per COMBO.dot s)
+  const c = src && src.cmb; if(!c || src === o || src.dead || G.over || (o && o.team === src.team)) return;
+  if(tick){ if(G.t - (c._d ?? -9) < COMBO.dot) return; c._d = G.t; }
+  if(c._g === G.t){ c.t = COMBO.t; return; }   // the same swing / blast hitting two foes in one frame counts once
+  c._g = G.t; c.n++; c.t = COMBO.t;            // (_d / _g: host-only, not sent)
+}   // knockback tuning (horizontal speed, upward speed, stun seconds)
 function hurt(o, f){
   const s0 = f.src || (f.K ? f : null);
   if(o.aegis && o.aegis.on && s0 !== o && f.face === -o.face){ blockHit(o, f); return; }   // AEGIS STANCE planted: a blow coming from the front is blocked (nothing lands: no damage, no knockback, no stun)
@@ -431,10 +441,11 @@ function hurt(o, f){
   else{
   o.vx = f.face * KB.x * (f.A.kbx ?? 1); o.vy = KB.y * (f.A.kby ?? 1);   // fixed knockback: same power every hit
   o.stun = KB.stun * (f.A.stunx || 1); o.inv = .15; o.flash = .12; o.gr = false; o.atk = 0; o.comboT = 0; o.charging = false; o.chg = 0; o.rush = null; o.skq = null; o.hk = null; if(o.shd) endShadowHook(o);
+    comboBreak(o);   // a hit that interrupts ends his own combo (armored hits above do not interrupt)
   }
   for(let i = 0; i < 9; i++) G.parts.push({x:o.x, y:o.y - o.h/2, vx:(Math.random()-.5)*500 + f.face*200, vy:(Math.random()-.8)*400, life:.4, col:f.c.color});
   LASTDMG = dmg;
-  const src = f.src || (f.K ? f : null); if(src) onLanded(src, o, f.A);   // passives react to every landed hit (see onLanded)
+  const src = f.src || (f.K ? f : null); if(src) comboHit(src, o); if(src) onLanded(src, o, f.A);   // passives react to every landed hit (see onLanded)
   if(o.hp <= 0) ko(o);
 }
 // ---- DREAD RITUAL (Nethros held key): HOLD ATK for hold.after s = it ACTIVATES (you can let go after that). hold:{kind:'ritual', after, cast, dur, speed, radius, r0, fearEvery, fearChance, fearDur, armMax, armRamp, leaveGrace, cd, cancelCd} in skills.js ----
@@ -518,7 +529,7 @@ function ko(f){
       }
     }
   }
-  f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
+  comboBreak(f); f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
   if(f.dead){ f.x = -5000; f.y = -5000; f.hp = 0; f.inv = 999; f.stun = 0; }   // eliminated: parked off-screen, skipped by everything
 }
 
@@ -952,6 +963,7 @@ const SKILLS = {
     f.ls = {t:0, d, hid:++HID, hitT:0};
     f.inv = Math.max(f.inv, d.dur + .1);
     G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25}); G.waves.push({x:f.x, y:f.y - f.h / 2, r:60, life:.25, max:.25, col:'#7df3ff', fill:'#00e5ff'});
+    FulFx.stepIn(f);
   },
   // EXPLOSIVE SHOT (Caliber I): arc-aimed lob (see lobAim / lobStep / bombBlast). Short rooted wind-up (d.cast s); the shell leaves at d.windup s. (This handler was missing, so the skill never fired.)
   lobshot(f, o, d, ax, ay, m){
@@ -1077,12 +1089,14 @@ const SKILLS = {
     for(let i = 0; i < n; i++) xs.push(g.x - d.radius + (i + .5) / n * 2 * d.radius + (Math.random() - .5) * d.radius / n);
     for(let i = n - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }   // random order
     f.sky = {x:g.x, gy:g.y, t:0, d, hid:++HID, hits:xs.map((x, i) => ({x, at:d.cast + i * d.gap, done:false})), total:d.cast + n * d.gap + .4};
+    FulFx.skyStart(f, g);
   },
   // STORM OF RUIN (Fulminar ultimate): a typhoon covers the arena for `dur` s. Bolts hit random spots (no warning), more often near the enemy, faster and faster. See stormStep.
   stormofruin(f, o, d){
     startSkillA(f, skillA(d, {time:d.cast, root:true}));
     f.storm = {t:0, d, hid:++HID, next:d.cast + .25, ph:0};
     G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'STORM OF RUIN', life:1.1});
+    FulFx.stormStart(f);
   },
   // SYSTEM OVERRIDE (Errata ultimate): d.cast s of casting (rooted, a hit fizzles it), then d.dur s of corrupted reality: scrambled enemy controls, false platforms,
   // glitch teleports and a collapsing mirror dimension. See stepSysOv below (G.sov holds the whole state).
@@ -1478,20 +1492,14 @@ function singStep(f, o, dt){
   if(C.t >= end) f.sing = null;
 }
 // ---- FULMINAR: lightning effects, Static Charge, Thunder Burst, Lightning Step, Skyfall, Storm of Ruin ----
-function mkBolt(x, y1, y0){   // a jagged lightning bolt from the sky (y0) down to y1; drawn by drawBolts
-  y0 = y0 == null ? -30 : y0; const n = 9, pts = [[x + (Math.random() - .5) * 40, y0]];
-  for(let i = 1; i < n; i++) pts.push([x + (Math.random() - .5) * 34 * (1 - i / n * .6), y0 + (y1 - y0) * i / n]);
-  pts.push([x, y1]);
-  (G.bolts = G.bolts || []).push({pts, life:.28, max:.28});
-  G.waves.push({x, y:y1 - 2, r:34, life:.22, max:.22, col:'#7df3ff', fill:'#00e5ff'});
-  for(let i = 0; i < 8; i++) G.parts.push({x:x + (Math.random() - .5) * 16, y:y1 - 2, vx:(Math.random() - .5) * 420, vy:-Math.random() * 360, life:.4, col:i % 2 ? '#7df3ff' : '#ffffff'});
-}
+function mkBolt(x, y1, y0, opt){ FulFx.bolt(x, y1, y0, opt); }   // a branching lightning bolt from the sky (y0) down to y1 + ground impact. Looks live in characters/fulminar/fx.js
 function strikeHits(o, x, gy, w){   // does a bolt that lands at (x, gy) hit the enemy? (the whole column above the ground is dangerous)
   return o.inv <= 0 && o.hp > 0 && o.capturedBy == null && !o.slam && Math.abs(o.x - x) < w + o.w / 2 && o.y <= gy + 8;
 }
 // PASSIVE STATIC CHARGE (passive:{kind:'static', max, bonus}): every landed attack = 1 charge (once per attack, so multi-hit skills count once). At `max` the NEXT landed attack calls a
 // lightning strike on the enemy for `bonus` x that attack's damage, and all charges are spent. Missed attacks give nothing.
 function staticHit(src, o, A, P){
+  FulFx.hit(src, o, A);   // every landed attack pops with electricity (visual only)
   if(A.noStatic) return;
   if(A.hid){ if(src.stLast === A.hid) return; src.stLast = A.hid; }
   const max = P.max || 6;
@@ -1499,17 +1507,15 @@ function staticHit(src, o, A, P){
     src.stc = 0;
     let b = LASTDMG * (P.bonus == null ? .3 : P.bonus);
     if(o.hp <= 0 || b <= 0) return;
-    mkBolt(o.x, o.y - 4);
+    FulFx.strike(o);
     if(o.bar > 0){ const ab = Math.min(o.bar, b); o.bar -= ab; b -= ab; }
     o.hp -= b; G.pops.push({x:o.x + 12, y:o.y - o.h - 22, txt:b > 0 ? Math.round(b) : 'BLOCK', life:.8});
     G.pops.push({x:src.x, y:src.y - src.h - 34, txt:'STATIC STRIKE', life:.8});
     return;
   }
   src.stc = (src.stc || 0) + 1;
-  if(src.stc >= max){
-    G.rings.push({x:src.x, y:src.y - src.h / 2, life:.25}); G.pops.push({x:src.x, y:src.y - src.h - 34, txt:'FULLY CHARGED', life:.9});
-    for(let i = 0; i < 12; i++) G.parts.push({x:src.x, y:src.y - src.h / 2, vx:(Math.random() - .5) * 360, vy:(Math.random() - .8) * 300, life:.5, col:i % 2 ? '#00e5ff' : '#ffffff'});
-  }
+  FulFx.staticGain(src, src.stc, src.stc >= max);
+  if(src.stc >= max) G.pops.push({x:src.x, y:src.y - src.h - 34, txt:'FULLY CHARGED', life:.9});
 }
 // HELD ATTACK THUNDER BURST (basic.burst:{norm:{...}, full:{...}}): hold ATK to charge, let go = an expanding shockwave around him. Two stages: released early = `norm`, fully charged = `full`
 // (r = radius px, dmg, kbx / kby / stunx / shake / hitstop like any hit). Enemies inside take damage and are pushed away from him.
@@ -1518,11 +1524,14 @@ function thunderBurst(f, o, A, L){
   f.A = {...A, hitFrom:0, hitTo:0, cl:L}; f.comboT = 0; f.vx = 0;
   const mx = f.x, my = f.y - f.h / 2;
   const BC = A.burst.col || '#7df3ff', BF = A.burst.fill || '#00e5ff';   // burst.col / fill = the blast colours (Herobrine: Creeper green)
-  G.waves.push({x:mx, y:my, r:S.r, life:.34, max:.34, col:BC, fill:BF});
-  G.waves.push({x:mx, y:my, r:S.r * .6, life:.24, max:.24, col:'#ffffff', fill:'#7df3ff'});
-  G.rings.push({x:mx, y:my, life:.25}); G.shake = Math.max(G.shake, full ? .35 : .18); G.hs = Math.max(G.hs || 0, full ? .08 : .04);
-  for(let i = 0; i < (full ? 26 : 14); i++){ const a = Math.random() * 7, v = 200 + Math.random() * S.r * 2.2; G.parts.push({x:mx, y:my, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 60, life:.45, col:i % 2 ? BF : '#ffffff'}); }
-  if(full){ G.pops.push({x:mx, y:f.y - f.h - 34, txt:A.burst.name || 'THUNDER BURST', life:.8}); for(let i = 0; i < 3; i++) mkBolt(mx + (i - 1) * S.r * .55, f.y - 2, f.y - 150 - Math.random() * 90); }
+  if(f.c.id === 'fulminar'){ FulFx.burst(f, S, full, mx, my); G.hs = Math.max(G.hs || 0, full ? .08 : .04); }   // Fulminar: the full electric show (characters/fulminar/fx.js)
+  else{   // other heroes that share this held attack (Herobrine): the simple blast in their colours
+    G.waves.push({x:mx, y:my, r:S.r, life:.34, max:.34, col:BC, fill:BF});
+    G.waves.push({x:mx, y:my, r:S.r * .6, life:.24, max:.24, col:'#ffffff', fill:'#7df3ff'});
+    G.rings.push({x:mx, y:my, life:.25}); G.shake = Math.max(G.shake, full ? .35 : .18); G.hs = Math.max(G.hs || 0, full ? .08 : .04);
+    for(let i = 0; i < (full ? 26 : 14); i++){ const a = Math.random() * 7, v = 200 + Math.random() * S.r * 2.2; G.parts.push({x:mx, y:my, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 60, life:.45, col:i % 2 ? BF : '#ffffff'}); }
+    if(full){ G.pops.push({x:mx, y:f.y - f.h - 34, txt:A.burst.name || 'THUNDER BURST', life:.8}); for(let i = 0; i < 3; i++) mkBolt(mx + (i - 1) * S.r * .55, f.y - 2, f.y - 150 - Math.random() * 90); }
+  }
   if(!o || o.hp <= 0 || o.inv > 0 || o.capturedBy != null || o.slam) return;
   const dx = o.x - mx, dy = (o.y - o.h / 2) - my;
   if(Math.hypot(dx, dy) > S.r + o.w / 2) return;
@@ -1550,8 +1559,7 @@ function lightStep(f, o, dt){
 }
 function endLightStep(f){
   f.ls = null; f.inv = Math.max(.15, 0); f.vx *= .4; f.A = f.base || f.K.basic;
-  G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25});
-  for(let i = 0; i < 10; i++) G.parts.push({x:f.x, y:f.y - f.h / 2, vx:(Math.random() - .5) * 360, vy:(Math.random() - .5) * 360, life:.4, col:i % 2 ? '#00e5ff' : '#ffffff'});
+  FulFx.stepOut(f);
 }
 // CALIBER SKILL II - RECOIL ESCAPE: wind-up, hop backward, fire burst mid-air, land facing the enemy.
 // The hop+lunge is handled by the main attack loop (hop + lunge on the lungeP moment). This step watches the air time
@@ -1625,7 +1633,7 @@ function skyStep(f, o, dt){
   if(C.t < d.cast && f.stun > 0){ f.sky = null; return; }          // hit while calling the storm: nothing comes
   C.hits.forEach(h => {
     if(h.done || C.t < h.at) return; h.done = true;
-    const gy = groundAt(h.x, C.gy - 6) ?? C.gy; mkBolt(h.x, gy); G.shake = Math.max(G.shake, .1);
+    const gy = groundAt(h.x, C.gy - 6) ?? C.gy; mkBolt(h.x, gy, null, {big:true, colW:d.strikeW, colH:d.height}); G.shake = Math.max(G.shake, .1);
     if(o && strikeHits(o, h.x, gy, d.strikeW) && o.y > gy - d.height){
       hurt(o, {c:f.c, A:skillA(d, {hid:C.hid, kbx:0, kby:d.kby, stunx:d.stunx, dmg:d.dmg, shake:1, hitstop:.03, noShake:true}), face:Math.sign(o.x - h.x) || f.face, src:f});
     }
@@ -1638,7 +1646,7 @@ function stormStep(f, o, dt){
   const C = f.storm, d = C.d; C.t += dt;
   if(C.t < d.cast && f.stun > 0){ f.storm = null; return; }       // hit while summoning it: it fizzles
   const k = Math.max(0, Math.min(1, (C.t - d.cast) / (d.dur - d.cast))), ph = k < 1 / 3 ? 0 : k < 2 / 3 ? 1 : 2;
-  if(ph > C.ph){ C.ph = ph; G.pops.push({x:f.x, y:f.y - f.h - 34, txt:ph === 1 ? 'INTENSIFYING' : 'MAXIMUM TEMPEST', life:.9}); }
+  if(ph > C.ph){ C.ph = ph; G.pops.push({x:f.x, y:f.y - f.h - 34, txt:ph === 1 ? 'INTENSIFYING' : 'MAXIMUM TEMPEST', life:.9}); FulFx.stormPhase(f, ph); }
   while(C.t >= C.next && C.t < d.dur){
     const kk = Math.max(0, Math.min(1, (C.next - d.cast) / (d.dur - d.cast)));
     C.next += d.i0 + (d.i1 - d.i0) * kk;
@@ -1646,62 +1654,17 @@ function stormStep(f, o, dt){
     if(near) x = o.x + (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * d.spread); else x = 24 + Math.random() * (W - 48);
     x = clampN(x, 20, W - 20);
     const gy = groundAt(x, 0); if(gy == null){ mkBolt(x, H); continue; }
-    mkBolt(x, gy); G.shake = Math.max(G.shake, .06);
+    mkBolt(x, gy, null, {big:C.ph >= 1, colW:d.strikeW, colH:260}); G.shake = Math.max(G.shake, .06);
     if(o && strikeHits(o, x, gy, d.strikeW)){
       hurt(o, {c:f.c, A:skillA(d, {hid:C.hid, kbx:0, kby:d.kby, stunx:d.stunx, dmg:d.dmg, shake:1, hitstop:.02, noShake:true}), face:Math.sign(o.x - x) || f.face, src:f});
     }
   }
   if(C.t >= d.dur) f.storm = null;
 }
-function drawBolts(){
-  (G.bolts || []).forEach(b => {
-    const a = Math.max(0, b.life / b.max); cx.save(); cx.lineJoin = 'round'; cx.lineCap = 'round';
-    [[10, 'rgba(0,229,255,' + (.3 * a) + ')'], [4, 'rgba(125,243,255,' + a + ')'], [1.8, 'rgba(255,255,255,' + a + ')']].forEach(([w, c]) => {
-      cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); b.pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.stroke();
-    });
-    cx.restore();
-  });
-}
-function drawBall(f){   // the ball of lightning that replaces his body during Lightning Step
-  const x = f.x, y = f.y - f.h / 2, t = G.t, r = 14 + 2 * Math.sin(t * 40);
-  cx.globalAlpha = 1;
-  const g = cx.createRadialGradient(x, y, 2, x, y, r * 3);
-  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.35, 'rgba(0,229,255,.55)'); g.addColorStop(1, 'rgba(0,229,255,0)');
-  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r * 3, 0, 7); cx.fill();
-  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, r * .6, 0, 7); cx.fill();
-  cx.lineCap = 'round';
-  for(let i = 0; i < 6; i++){
-    const a = Math.random() * 6.3, r1 = r * .6, r2 = r * (1.6 + Math.random() * .9);
-    cx.strokeStyle = i % 2 ? 'rgba(125,243,255,.95)' : 'rgba(255,255,255,.95)'; cx.lineWidth = 1.6;
-    cx.beginPath(); cx.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
-    cx.lineTo(x + Math.cos(a + .3) * (r1 + r2) / 2, y + Math.sin(a + .3) * (r1 + r2) / 2); cx.lineTo(x + Math.cos(a - .1) * r2, y + Math.sin(a - .1) * r2); cx.stroke();
-  }
-}
-function drawSkyZones(){   // Skyfall: the target circle on the ground while he calls the strikes
-  G.f.forEach(f => {
-    const C = f.sky; if(!C || C.t > C.total - .3) return;
-    const d = C.d, pu = .6 + .4 * Math.sin(G.t * 16), k = Math.min(1, C.t / d.cast);
-    cx.save(); cx.strokeStyle = 'rgba(125,243,255,' + (.5 + .4 * pu) + ')'; cx.fillStyle = 'rgba(0,229,255,' + (.1 + .12 * pu * k) + ')'; cx.lineWidth = 3;
-    cx.beginPath(); cx.ellipse(C.x, C.gy - 2, d.radius, d.radius * .28, 0, 0, 7); cx.fill(); cx.stroke();
-    cx.globalAlpha = .6; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, d.radius * k, d.radius * .28 * k, 0, 0, 7); cx.stroke(); cx.restore();
-  });
-}
-function drawStormClouds(){   // Storm of Ruin: the typhoon over the whole arena (darker, more swirling and more flashes as it intensifies)
-  G.f.forEach(f => {
-    const C = f.storm; if(!C) return;
-    const d = C.d, fade = Math.min(1, C.t / (d.cast + .8)) * (C.t > d.dur - .8 ? Math.max(0, (d.dur - C.t) / .8) : 1);
-    const prog = Math.max(0, Math.min(1, (C.t - d.cast) / (d.dur - d.cast))), I = fade * (.5 + .5 * prog);
-    cx.save();
-    const g = cx.createLinearGradient(0, 0, 0, H * .5); g.addColorStop(0, 'rgba(6,14,34,' + (.7 * I) + ')'); g.addColorStop(1, 'rgba(6,14,34,0)');
-    cx.fillStyle = g; cx.fillRect(0, 0, W, H * .5);
-    for(let i = 0; i < 16; i++){
-      const a = G.t * (.5 + prog * 1.3) + i * .62, rx = W * (.12 + .38 * (i / 16));
-      cx.fillStyle = 'rgba(30,48,86,' + (.3 * fade) + ')'; cx.beginPath(); cx.ellipse(W / 2 + Math.cos(a) * rx, 34 + Math.sin(a) * 16 + i * 3, 80 + i * 4, 22, 0, 0, 7); cx.fill();
-      if(Math.sin(G.t * 31 + i * 5.3) > .985 - prog * .03){ cx.fillStyle = 'rgba(170,240,255,' + (.28 * fade) + ')'; cx.fill(); }   // a flash inside the clouds
-    }
-    cx.restore();
-  });
-}
+function drawBolts(){ FulFx.drawBolts(); }          // (all Fulminar visuals live in characters/fulminar/fx.js)
+function drawBall(f){ FulFx.ball(f); }               // the plasma ball that replaces his body during Lightning Step
+function drawSkyZones(){ FulFx.skyZones(); }         // Skyfall: the target circle + storm cloud while he calls the strikes
+function drawStormClouds(){ FulFx.storm(); }         // Storm of Ruin: the typhoon over the whole arena
 
 // ---- Hand of the Abyss ----
 function endCaress(f){
@@ -2423,7 +2386,7 @@ function lavaDmg(src, e, mult){
   if(!e || e.dead || e.hp <= 0 || e.inv > .3 || e.capturedBy != null || e.slam) return;
   let dmg = (10 + src.c.hp / 40) * 2.2 * (1 - armOf(e) / 50) * mult * (src.fa ? 1 + src.fa.atk : 1), shown = Math.round(dmg);
   if(e.bar > 0){ const ab = Math.min(e.bar, dmg); e.bar -= ab; dmg -= ab; shown = dmg > 0 ? Math.round(dmg) : 'BLOCK'; }
-  e.hp -= dmg;
+  e.hp -= dmg; comboHit(src, e, true);
   G.pops.push({x:e.x + (Math.random() - .5) * 14, y:e.y - e.h - 4, txt:shown, life:.6});
   for(let i = 0; i < 4; i++) G.parts.push({x:e.x + (Math.random() - .5) * 14, y:e.y - Math.random() * e.h, vx:(Math.random() - .5) * 90, vy:-60 - Math.random() * 120, life:.4, col:i % 2 ? '#ff8a1e' : '#ffd36b'});
   if(e.hp <= 0) ko(e);
@@ -3448,12 +3411,12 @@ function onLanded(src, o, A){
   }
   else if(P.kind === 'marks'){                       // FRESH MEAT: every landed hit (basic or skill) = 1 Meat Mark on that enemy. At `marks` marks they are Wounded: bleed `dps` x their max HP per second for `dur` s
     o.mk = (o.mk || 0) + 1;
-    if(o.mk >= P.marks){ o.mk = 0; if(typeof o.bl !== 'object' || o.bl === null) o.bl = P.dur; o.blDps = o.max * P.dps; }   // already bleeding = the bleed time is refreshed
+    if(o.mk >= P.marks){ o.mk = 0; if(typeof o.bl !== 'object' || o.bl === null) o.bl = P.dur; o.blDps = o.max * P.dps; o.blSrc = src.idx; }   // already bleeding = the bleed time is refreshed
   }
 }
 function bleedTick(f, dt){
   f.bl -= dt; f.bt -= dt;
-  const d = f.blDps * dt; f.hp -= d; f.blAcc = (f.blAcc || 0) + d;
+  const d = f.blDps * dt; f.hp -= d; comboHit(G.f[f.blSrc], f, true); f.blAcc = (f.blAcc || 0) + d;
   if(Math.random() < dt * 14) G.parts.push({x:f.x + (Math.random() - .5) * 14, y:f.y - f.h * .6, vx:0, vy:40, life:.4, col:'#b3202a'});
   if(f.bt <= 0){ f.bt = .5; if(f.blAcc >= 1) G.pops.push({x:f.x, y:f.y - f.h - 6, txt:Math.round(f.blAcc), life:.6}); f.blAcc = 0; }   // bleed damage numbers, twice a second
   if(f.hp <= 0) ko(f);
@@ -4552,7 +4515,7 @@ function iceAgeStep(f, o, dt){
     const a = I.acc[e.idx] || (I.acc[e.idx] = {dmg:0, pt:.5, tk:0});
     let dmg = e.max * d.dps * dt;
     if(e.bar > 0){ const ab = Math.min(e.bar, dmg); e.bar -= ab; dmg -= ab; }
-    e.hp -= dmg; a.dmg += dmg; a.pt -= dt; a.tk += dt;
+    e.hp -= dmg; comboHit(f, e, true); a.dmg += dmg; a.pt -= dt; a.tk += dt;
     if(a.pt <= 0){ a.pt = .5; if(a.dmg >= 1) G.pops.push({x:e.x, y:e.y - e.h - 6, txt:Math.round(a.dmg), life:.6}); a.dmg = 0; }
     while(a.tk >= 1){ a.tk -= 1; frostGain(f, 1); }                                   // 1 stack per second per enemy
     if(e.hp <= 0){ ko(e); continue; }
@@ -4616,7 +4579,7 @@ function puddleHit(p, o, dt){
     o.slowAmt = o.slowT > 0 ? Math.max(o.slowAmt, d.slow) : d.slow; o.slowT = .25;
     let dmg = o.max * d.dps * dt;
     if(o.bar > 0){ const ab = Math.min(o.bar, dmg); o.bar -= ab; dmg -= ab; }
-    o.hp -= dmg; o.acid = (o.acid || 0) + dmg; o.acidT = (o.acidT || 0) - dt;
+    o.hp -= dmg; comboHit(G.f[p.owner], o, true); o.acid = (o.acid || 0) + dmg; o.acidT = (o.acidT || 0) - dt;
     if(Math.random() < dt * 10) G.parts.push({x:o.x + (Math.random() - .5) * 18, y:o.y - 4, vx:0, vy:-60, life:.35, col:Math.random() < .5 ? '#8f1620' : '#3b4a1c'});
     if(o.acidT <= 0){ o.acidT = .5; if(o.acid >= 1) G.pops.push({x:o.x, y:o.y - o.h - 6, txt:Math.round(o.acid), life:.6}); o.acid = 0; }
     if(o.hp <= 0) ko(o);
@@ -4638,7 +4601,7 @@ function stenchStep(f, o, dt){
     o.slowAmt = o.slowT > 0 ? Math.max(o.slowAmt, d.slow) : d.slow; o.slowT = .25;                                              // slow lasts a moment after they leave the cloud
     let dmg = o.max * d.dps * dt;
     if(o.bar > 0){ const ab = Math.min(o.bar, dmg); o.bar -= ab; dmg -= ab; }       // a barrier soaks it first
-    o.hp -= dmg; S.acc += dmg; S.pt -= dt;
+    o.hp -= dmg; comboHit(f, o, true); S.acc += dmg; S.pt -= dt;
     if(S.pt <= 0){ S.pt = .5; if(S.acc >= 1) G.pops.push({x:o.x, y:o.y - o.h - 6, txt:Math.round(S.acc), life:.6}); S.acc = 0; }
     if(o.hp <= 0) ko(o);
   }
@@ -4665,7 +4628,7 @@ function gooTick(f, dt){
   if(E.kind === 'green'){ f.slowAmt = f.slowT > 0 ? Math.max(f.slowAmt, d.slow) : d.slow; f.slowT = Math.max(f.slowT, .25); return; }
   let dmg = f.max * d.dps * dt;
   if(f.bar > 0){ const ab = Math.min(f.bar, dmg); f.bar -= ab; dmg -= ab; }
-  f.hp -= dmg; E.acc += dmg; E.pt -= dt;
+  f.hp -= dmg; comboHit(src, f, true); E.acc += dmg; E.pt -= dt;
   if(E.pt <= 0){ E.pt = .5; if(E.acc >= 1) G.pops.push({x:f.x, y:f.y - f.h - 6, txt:Math.round(E.acc), life:.6}); E.acc = 0; }
   if(f.hp <= 0) ko(f);
 }
@@ -4790,6 +4753,8 @@ function stepF(f, o, dt){
   if(f.arE > 0) f.arE -= dt;                                                                              // armor debuff runs out
   if(f.holy){ f.holy.t -= dt; if(f.holy.t <= 0) f.holy = null; }                                         // Divine Impact glow runs out
   f.atkCd -= dt; f.comboT -= dt; f.aqB -= dt; f.stun -= dt; f.inv -= dt; f.drop -= dt; f.flash -= dt;
+  if(f.cmb.t > 0){ f.cmb.t -= dt; if(f.cmb.t <= 0) comboBreak(f); }                                       // combo counter: the timer ran out
+  if(f.stun > 0 || f.frz > 0 || f.capturedBy != null) comboBreak(f);                                        // ... or he is stunned / frozen / grabbed
   f.sk.forEach(k => { for(let i = 0; i < k.cd.length; i++) k.cd[i] = Math.max(0, k.cd[i] - dt); });   // every charge recharges on its own
   f.uc = Math.max(0, f.uc - dt);
   if(f.paint) paintStep(f, dt);                                                                           // Miette: Paint Stacks decay
@@ -5906,11 +5871,12 @@ function update(dt){
     a.in.skAim = I.aim && I.aim.drag && !I.aim.cancel ? {i:I.aim.i, x:I.aim.ax, y:I.aim.ay} : null;
     [0, 1, 2].forEach(i => { if(I.sk[i]){ a.skq = {i, ...I.sk[i]}; Ctl.sk[i] = null; } });   // skill casts from the buttons / keys 1 2 3
   }else{ Ctl.jump = Ctl.drop = Ctl.atk = false; [0, 1, 2].forEach(i => Ctl.sk[i] = null); }    // you are out: your allies keep fighting
-  const R = G.f.find(f => f.remote);                                                             // online: the guest's inputs come off the network
-  if(R){ const p = Net.take(); if(!R.dead){ R.in.l = p.l; R.in.r = p.r; R.in.held = p.held; R.in.aim = p.aim; R.in.skAim = p.skAim; R.in.ay = p.ay; if(p.jq) R.jq = true; if(p.dq) R.dq = true; if(p.aq) R.aq = true; if(p.skq) R.skq = p.skq; } }
+  G.f.filter(f => f.remote).forEach(R => {                                                      // online: every guest's inputs come off the network (1v1: one guest, 2v2: up to three)
+    const p = Net.take(R.idx); if(!R.dead){ R.in.l = p.l; R.in.r = p.r; R.in.held = p.held; R.in.aim = p.aim; R.in.skAim = p.skAim; R.in.ay = p.ay; if(p.jq) R.jq = true; if(p.dq) R.dq = true; if(p.aq) R.aq = true; if(p.skq) R.skq = p.skq; }
+  });
   const live = G.f.filter(f => !f.dead);
   live.forEach(f => { f.cur = foeOf(f); });                                                      // everyone picks the enemy they are fighting
-  live.forEach(f => { if(f.idx !== 0 && !f.remote && f.cur && (G.mode === 'ai' || f.team === 0)){ think(f, f.cur, dt); navStep(f, dt); edgeGuard(f); } });   // bots: every fighter but you (sparring: only your allies, the dummies stand still)
+  live.forEach(f => { if(f.idx !== 0 && !f.remote && f.cur && (G.mode === 'ai' || f.team === 0 || f.bot)){ think(f, f.cur, dt); navStep(f, dt); edgeGuard(f); } });   // bots: every fighter but you (sparring: only your allies, the dummies stand still)
   live.forEach(f => { if(f.cur){ const sv = f.scr ? scrApply(f) : null; stepF(f, f.cur, dt); if(sv) scrRestore(f, sv); } });   // scr = System Override: scrambled controls
   stepCrumble(dt); stepHeroEntities(dt);
   stepPuddles(dt); stepVerdicts(dt); stepHands(dt); stepSkeletons(dt); stepIceZones(dt); stepErrZones(dt); stepSysOv(dt); stepLava(dt);
@@ -6092,6 +6058,7 @@ function drawRainZones(){   // BULLET RAIN: the targeting reticle on the floor +
 function stepFx(dt){   // purely visual things (particles, damage numbers, rings...). The online guest runs this too, between host snapshots.
   juiceStep(dt);
   stepCfx(dt);
+  FulFx.tick(dt);   // Fulminar lightning particles
   G.parts.forEach(q => { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 900 * dt; });
   G.parts = G.parts.filter(q => q.life > 0);
   G.pops.forEach(q => { q.life -= dt; q.y -= 70 * dt; }); G.pops = G.pops.filter(q => q.life > 0);
@@ -6485,7 +6452,7 @@ function drawF(f){
     const a0 = f.face > 0 ? -1 : Math.PI - 1;
     cx.arc(x, y - f.h/2, 42 * f.A.reach / 58, a0, a0 + 2); cx.stroke();
   }
-  cx.fillStyle = f.idx === G.me ? '#4fc3f7' : f.team === 0 ? '#5be37d' : '#ff7a45';   // you = blue, your allies = green, enemies = orange
+  cx.fillStyle = f.idx === G.me ? '#4fc3f7' : f.team === G.f[G.me].team ? '#5be37d' : '#ff7a45';   // you = blue, your allies = green, enemies = orange
   cx.beginPath(); cx.moveTo(x - 6, y - f.h - 14); cx.lineTo(x + 6, y - f.h - 14); cx.lineTo(x, y - f.h - 6); cx.fill();
   if(f.K.passive && f.K.passive.kind === 'hunger'){   // ABYSSAL HUNGER: Shadow Fragments as violet pips over his head; READY = all lit + a pulsing aura and ring
     const mx = f.K.passive.max, rdy = f.fr >= mx, pu = .5 + .5 * Math.sin(G.t * 9);
@@ -6497,14 +6464,7 @@ function drawF(f){
     }
   }
   if(f.K.passive && f.K.passive.kind === 'heat') foundryHud(f, x, y);   // FORGED IN FIRE: heat bar + MOLTEN notch, flames, Forge Armor heating, Furnace Blast jet
-  if(f.K.passive && f.K.passive.kind === 'static'){   // STATIC CHARGE: cyan pips over his head; READY (full) = all lit + a pulsing electric ring
-    const mx = f.K.passive.max || 6, n = f.stc || 0, rdy = n >= mx, pu = .5 + .5 * Math.sin(G.t * 12);
-    if(rdy){ cx.strokeStyle = 'rgba(120,240,255,' + (.45 + .45 * pu) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y - f.h / 2, 22 + pu * 3, f.h / 2 + 8 + pu * 3, 0, 0, 7); cx.stroke(); }
-    for(let i = 0; i < mx; i++){
-      const px = x - (mx - 1) * 5 + i * 10, py = y - f.h - 26, on = i < n;
-      cx.fillStyle = on ? (rdy ? '#ffffff' : '#00e5ff') : 'rgba(40,90,110,.4)'; cx.beginPath(); cx.moveTo(px + 1, py - 6); cx.lineTo(px + 4, py - 1); cx.lineTo(px + 1, py); cx.lineTo(px + 3, py + 6); cx.lineTo(px - 4, py - 1); cx.lineTo(px - 1, py - 1); cx.closePath(); cx.fill();
-    }
-  }
+  if(f.K.passive && f.K.passive.kind === 'static') FulFx.staticHud(f, x, y);   // STATIC CHARGE: bolt pips over his head; READY (full) = electric aura
   if(f.K.passive && f.K.passive.kind === 'retribution'){   // DIVINE RETRIBUTION: golden diamond pips over his head; READY = all lit + a glowing aura with orbiting light
     const mx = f.K.passive.max, rdy = f.dv >= mx, pu = .5 + .5 * Math.sin(G.t * 9), py = y - f.h - 26;
     if(rdy){
@@ -6666,7 +6626,7 @@ function draw(){
   G.f.forEach(f => { const a = Characters.artOf(f.c.id); if(a.fxBack){ cx.save(); a.fxBack(cx, f, G.t, G); cx.restore(); } });   // per-hero effects under the bodies (rifts, afterimages, the back of the giant hand)
   (G.carts || []).forEach(drawCart); (G.scythes || []).forEach(drawScythe); (G.wisps || []).forEach(w => { if(w.st === 0 && Math.sin(w.a + w.t * 7) <= 0) drawWisp(w); }); (G.portals || []).forEach(drawPortal); (G.cm || []).forEach(drawCM);   // Herobrine's rail + cart, nether portals, Creative Mode props (under the fighters)
   if(G.net) G.f.forEach(f => {   // ONLINE: a colored ring under every fighter's feet (blue = you, red = the opponent)
-    if(f.dead) return; const mine = f.idx === G.me, col = mine ? '58,160,255' : '255,77,94', pu = .75 + .25 * Math.sin(G.t * 5);
+    if(f.dead) return; const mine = f.idx === G.me, ally = f.team === G.f[G.me].team, col = mine ? '58,160,255' : ally ? '76,217,123' : '255,77,94', pu = .75 + .25 * Math.sin(G.t * 5);
     cx.save(); cx.fillStyle = 'rgba(' + col + ',' + (.18 * pu) + ')'; cx.strokeStyle = 'rgba(' + col + ',.95)'; cx.lineWidth = 3;
     cx.beginPath(); cx.ellipse(f.x, f.y + 1, 26, 7, 0, 0, 7); cx.fill(); cx.stroke(); cx.restore();
   });
@@ -6689,7 +6649,7 @@ function draw(){
   const bw = 46, bx = f.x - bw / 2, by = f.y - f.h - 30, r = Math.max(0, Math.min(1, f.fc ? f.fc.hp / f.fc.max : f.hp / f.max));
   cx.save(); if(f.inv > 0 && Math.floor(G.t * 20) % 2) cx.globalAlpha = .6;
   cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(bx - 1, by - 1, bw + 2, 7);
-  cx.fillStyle = f.team === 0 ? '#4cd97b' : '#ff4d5e'; cx.fillRect(bx, by, bw * r, 5);
+  cx.fillStyle = f.team === G.f[G.me].team ? '#4cd97b' : '#ff4d5e'; cx.fillRect(bx, by, bw * r, 5);
   if(f.bar > 0){ cx.fillStyle = '#7fd0ff'; cx.fillRect(bx, by + 5, bw * Math.min(1, f.bar / f.max), 2); }   // barrier
   if(G.mode !== 'sparring'){ cx.fillStyle = '#fff'; for(let i = 0; i < f.stocks; i++){ cx.beginPath(); cx.arc(f.x - (f.stocks - 1) * 3.5 + i * 7, by - 5, 2, 0, 7); cx.fill(); } }   // stocks left
   cx.restore();
@@ -6830,7 +6790,7 @@ function draw(){
     cx.beginPath(); cx.moveTo(af.x, y0); cx.lineTo(af.x + dx * len, y0 + dy * len); cx.stroke(); cx.setLineDash([]);
     cx.beginPath(); cx.arc(af.x + dx * len, y0 + dy * len, 6, 0, 7); cx.fill(); cx.restore();
   }
-  drawVerdicts(); drawHfx(); drawHands(); drawDescentOmen(); drawSkeletons(); drawIceZones(); drawErrZones(); drawSovFx(); drawPaintStacks(); drawIceAgeFront(); drawSkyZones(); drawStormClouds(); drawBolts(); drawLavaFront(); drawGiantShicka();
+  drawVerdicts(); drawHfx(); drawHands(); drawDescentOmen(); drawSkeletons(); drawIceZones(); drawErrZones(); drawSovFx(); drawPaintStacks(); drawIceAgeFront(); drawSkyZones(); drawStormClouds(); FulFx.drawFighters(); drawBolts(); drawLavaFront(); drawGiantShicka();
   G.waves.forEach(q => { const k = 1 - q.life / q.max; cx.globalAlpha = (1 - k) * .85; cx.strokeStyle = q.col || '#ffb347'; cx.lineWidth = 2 + 9 * (1 - k);
     cx.beginPath(); cx.arc(q.x, q.y, q.r * k, 0, 7); cx.stroke(); cx.globalAlpha = (1 - k) * .16; cx.fillStyle = q.fill || '#ff8a2a'; cx.fill(); });   // Total Extinction shockwave
   cx.globalAlpha = 1;
@@ -6880,14 +6840,38 @@ G.f.forEach(f => {
   });
   cx.textAlign = 'center'; cx.fillStyle = 'rgba(255,255,255,.6)'; cx.font = '12px system-ui';
   cx.fillText((big ? G.cfg.size + 'v' + G.cfg.size + '  -  ' : '') + (G.mode === 'pvp' ? Net.label() : G.mode === 'ai' ? 'AI ' + G.cfg.difficulty.toUpperCase() : 'SPARRING (no win/loss)'), view.w / 2, G.net ? 54 : 22);   // (online: the wider MENU button sits at the top)
-  drawFinalCmd(); drawCine(); drawSceneName(); drawIntro();
+  drawCombo(); drawFinalCmd(); drawCine(); drawSceneName(); drawIntro();
+}
+// ---- COMBO COUNTER display: "N HITS" beside the attacker, in SCREEN space (drawn after the world restore, so the mirrored online view never flips it). It only READS f.cmb (host and guest alike).
+// Size grows with the count, each new hit pops it, it dims while the timer runs low and fades out when the combo drops. v = f._cv = local pop / fade state (not synced).
+let _cvLast = 0;
+function drawCombo(){
+  const now = performance.now(), dt = Math.min(.1, (now - (_cvLast || now)) / 1000); _cvLast = now;
+  G.f.forEach(f => {
+    const c = f.cmb; if(!c) return;
+    const v = f._cv || (f._cv = {n:0, pop:0, a:0, side:1});
+    if(c.n >= COMBO.min){ if(c.n > v.n) v.pop = 1; v.n = c.n; v.a = Math.min(1, c.t / COMBO.fade); }
+    else if(v.n){ v.a -= dt / COMBO.fade; if(v.a <= 0){ v.n = 0; v.a = 0; } }
+    v.pop = Math.max(0, v.pop - dt / .18);
+    if(!v.n || f.dead) return;
+    const e = f.cur, want = e ? (Math.sign(e.x - f.x) || 1) * (G._vm ? -1 : 1) : 1;   // which side of the screen the enemy is on: the counter goes on the other side, away from the damage numbers
+    v.side += (-want - v.side) * Math.min(1, dt * 10);
+    const k = Math.max(.7, Math.min(1.25, view.s)), px = Math.round((20 + Math.min(v.n, 30)) * k);
+    const sx = view.ox + (G._vm ? W - f.x : f.x) * view.s, sy = view.oy + (f.y - f.h) * view.s;
+    const x = Math.max(60, Math.min(view.w - 60, sx + v.side * 54 * k)), y = Math.max(px, sy - 30 * k);
+    cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, v.a)); cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.translate(x, y); const s = 1 + .3 * v.pop; cx.scale(s, s);
+    cx.font = '800 ' + px + 'px system-ui'; cx.lineJoin = 'round'; cx.lineWidth = Math.max(3, px / 7); cx.strokeStyle = '#000'; cx.fillStyle = '#fff';
+    const txt = v.n + ' HITS'; cx.strokeText(txt, 0, 0); cx.fillText(txt, 0, 0);
+    cx.restore();
+  });
 }
 function hudBar(x, y, w, h, fill, r){ if(w < .5) return; cx.fillStyle = fill; rr(x, y, w, h, Math.min(r, w / 2, h / 2)); cx.fill(); }   // rounded HUD bar piece
 function drawIntro(){   // online match start: "YOU ARE BLUE - LEFT" (2 s) + 3-2-1 + FIGHT (screen space, never mirrored)
   if(!G.net) return;
   const w = view.w, h = view.h; cx.save(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
   if(G.cd > 0){
-    if(G.cd > 1){ const bw = Math.min(380, w * .8); cx.fillStyle = 'rgba(20,60,120,.88)'; rr(w / 2 - bw / 2, h * .2, bw, 44, 10); cx.fill(); cx.strokeStyle = '#3aa0ff'; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = '#fff'; cx.font = '900 ' + Math.round(Math.min(22, w * .045)) + 'px system-ui'; cx.fillText('YOU ARE BLUE - LEFT', w / 2, h * .2 + 23); }
+    if(G.cd > 1){ const bw = Math.min(380, w * .8); cx.fillStyle = 'rgba(20,60,120,.88)'; rr(w / 2 - bw / 2, h * .2, bw, 44, 10); cx.fill(); cx.strokeStyle = '#3aa0ff'; cx.lineWidth = 3; cx.stroke(); cx.fillStyle = '#fff'; cx.font = '900 ' + Math.round(Math.min(22, w * .045)) + 'px system-ui'; cx.fillText((G.cfg.size || 1) > 1 ? 'YOUR TEAM IS ON THE LEFT' : 'YOU ARE BLUE - LEFT', w / 2, h * .2 + 23); }
     const k = G.cd - Math.floor(G.cd), sc = 1 + .5 * (1 - k); cx.font = '900 ' + Math.round(h * .26 * sc / 1.3) + 'px system-ui'; cx.globalAlpha = .35 + .65 * k; cx.lineWidth = 6; cx.strokeStyle = '#000'; cx.strokeText(String(Math.ceil(G.cd)), w / 2, h * .5); cx.fillStyle = '#fff'; cx.fillText(String(Math.ceil(G.cd)), w / 2, h * .5);
   }else if(G.cdZero != null && G.t - G.cdZero < .8){
     cx.globalAlpha = Math.max(0, 1 - (G.t - G.cdZero) / .8); cx.font = '900 ' + Math.round(h * .16) + 'px system-ui'; cx.lineWidth = 6; cx.strokeStyle = '#000'; cx.strokeText('FIGHT!', w / 2, h * .5); cx.fillStyle = '#ffd34d'; cx.fillText('FIGHT!', w / 2, h * .5);
@@ -6928,7 +6912,7 @@ function loop(t){
     if(G.net === 'guest') Net.guestFrame(dt);                      // online guest: no simulation, just inputs out + host snapshots in
     else{
       if(G.cine && !G.paused){ G.cine.t += dt; if(G.cine.t >= G.cine.dur) G.cine = null; }   // ultimate cutscene clock (real time)
-      if(!G.paused){ if(G.hs > 0) G.hs -= dt; else { G.t += dt; if(!G.over){ if(G.cd > 0){ G.cd -= dt; if(G.cd <= 0){ G.cd = 0; G.cdZero = G.t; } Ctl.jump = Ctl.drop = Ctl.atk = false; Ctl.sk = [null, null, null]; if(G.net === 'host') Net.take(); } else update(G.cine ? dt * .3 : dt); } } }   // (cutscene = slow motion)   // online 3-2-1: the simulation waits, presses made meanwhile are thrown away   // G.hs = hit-stop (short freeze on heavy hits)
+      if(!G.paused){ if(G.hs > 0) G.hs -= dt; else { G.t += dt; if(!G.over){ if(G.cd > 0){ G.cd -= dt; if(G.cd <= 0){ G.cd = 0; G.cdZero = G.t; } Ctl.jump = Ctl.drop = Ctl.atk = false; Ctl.sk = [null, null, null]; if(G.net === 'host') G.f.forEach(f => { if(f.remote) Net.take(f.idx); }); } else update(G.cine ? dt * .3 : dt); } } }   // (cutscene = slow motion)   // online 3-2-1: the simulation waits, presses made meanwhile are thrown away   // G.hs = hit-stop (short freeze on heavy hits)
       if(G.net === 'host') Net.hostTick(dt);
     }
     if(G.over && $('#endBox').classList.contains('hide')) showEnd();   // (the guest learns the match is over from a snapshot)

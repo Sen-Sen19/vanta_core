@@ -7,6 +7,9 @@
 // Wings: each wing = a 3-bone arm (root -> elbow -> wrist) + 19 separate mechanical feathers in 3 rows (lower = long primaries, middle = secondaries, upper = short coverts).
 //        Every feather has its own anchor on the arm and its own angle, blended between a FOLDED set and a SPREAD set by one number (open 0..1). No physics: a few springs (open, elevation, bank, lean lag).
 // CYCLONE ROLL (Skill II): attack() tucks him into a ball, wingState / strikePose 'R' fling both wings out as stiff blades; the SPIN of the whole body is done by arena.js (drawBody -> wrAngle), not here.
+// GOLDEN TEMPEST (ultimate, state f.gt from arena.js gtStep): the feathers blend from chrome to metallic gold (PW = palette at a gold amount, a wave from the root to the tips), a glow + glints while golden,
+//   gtWingT() = the wing pose of every phase (anticipation up + back, ONE huge downstroke, glide + recover, hover ruffle, gather, huge upward flap, folded dive, drooping exhaustion), gtBody() = the body reacting to it,
+//   the feathers that already left are hidden in a fixed order (hiddenSlot) and f._gtP gives arena.js the world position + angle of each one, so they really leave from the wings. Projectile kind 'gt' = gtShot.
 // Wing state is cosmetic only and kept in f._wg (never sent online). A wingbeat is detected from f.fly.n (counted by arena.js) so the guest sees it too.
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,6 +30,18 @@
     {c0:'#ffffff', c1:'#eef2f8', c2:'#c8d0df', c3:'#a2adc3', line:'#56607a', gm:GM, gmd:GM_D, gold:GOLD, goldL:GOLD_L},
     {c0:mixc('#ffffff', '#6f7a96', .34), c1:mixc('#eef2f8', '#6f7a96', .34), c2:mixc('#c8d0df', '#4a5470', .38), c3:mixc('#a2adc3', '#3a4258', .4), line:'#3f485f', gm:'#3d4658', gmd:'#252c3a', gold:'#b48a2e', goldL:'#d9bd72'}
   ];
+
+  // GOLD palettes (same keys as PAL): metallic gold feathers, bright leading edge to a dark amber trailing edge. PW(i, g) = PAL[i] blended g (0..1) of the way to gold, cached in 12 steps.
+  const GP = [
+    {c0:'#fff6c4', c1:'#ffe27a', c2:'#e9b52a', c3:'#a8741a', line:'#7a5210', gm:'#9a7424', gmd:'#4c3610', gold:'#fff0a0', goldL:'#fffbe6'},
+    {c0:'#e8d48a', c1:'#d9b84a', c2:'#b48a22', c3:'#7a5414', line:'#5a3c0c', gm:'#6a521c', gmd:'#3a2a0c', gold:'#d8b858', goldL:'#f2dc90'}
+  ];
+  const rgbOf = c => { if(c[0] === '#'){ const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } const m = c.match(/\d+/g); return [+m[0], +m[1], +m[2]]; };
+  const cmix = (a, b, k) => { const A = rgbOf(a), B = rgbOf(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * k)).join(',') + ')'; };
+  const PC = {};
+  function PW(i, g){ if(!(g > .01)) return PAL[i]; const q = Math.min(12, Math.round(g * 12)), key = i * 20 + q; let p = PC[key]; if(!p){ p = {}; for(const n in PAL[i]) p[n] = cmix(PAL[i][n], GP[i][n], q / 12); PC[key] = p; } return p; }
+  const HORD = [3, 2, 4, 1, 5, 0];   // order the LOWER row's feathers leave in (the long middle ones first); slot s = wing (s % 2: near / far), feather HORD[s >> 1]  -> 12 feathers
+  const hiddenSlot = (far, i, m) => { const k = HORD.indexOf(i); return k >= 0 && k * 2 + (far ? 1 : 0) < m; };
 
   // ---- body sizes (visual only; the hitbox stays 30x52). Head is tiny here because the real face is drawn in front() over it. ----
   const TL = 14, TW = 10, UW = 4.8, FW = 4.4, HR = 2.6, OW = 1.2;
@@ -52,6 +67,37 @@
   const safe = (name, fn) => function(){ try{ return fn.apply(this, arguments); }catch(e){ if(!safe.w[name]){ safe.w[name] = 1; console.error('[vaelion art]', name, e); } } };
   safe.w = {};
 
+  // GOLDEN TEMPEST wing targets for each phase (p = progress of the phase): [open 0..1, elevation]. elevation: negative = raised, positive = downstroke (1.35 is the Big Flap peak, here up to ~1.95).
+  function gtWingT(GT, t){
+    const ph = GT.ph, p = clamp(GT.pt / Math.max(.01, GT.pd), 0, 1); let o = 1, e = .05;
+    if(ph === 'morph'){ o = KEYS(p, [[0, .5], [.5, 1], [1, 1]]); e = KEYS(p, [[0, .1], [.3, -.8], [.78, -.95], [.86, -1.15], [1, .35]]); }       // spread dramatically, held high, one snap at the flash
+    else if(ph === 'prep') e = KEYS(p, [[0, .15], [.65, -1], [1, -1.08]]);                                                                          // anticipation: up (+ pulled back, W.sweep)
+    else if(ph === 'flap'){ e = KEYS(p, [[0, -1.05], [.3, 1.6], [1, 1]]); if(GT.pat === 'dive') o = .8; }                                         // ONE enormous downstroke
+    else if(ph === 'fly'){ e = KEYS(p, [[0, .75], [.55, .2], [1, -.5]]); if(GT.pat === 'dive'){ o = KEYS(p, [[0, .75], [1, .5]]); e = .35; } }      // spread in flight, then recover (raised) for the next flap
+    else if(ph === 'strike') e = Math.sin(t * 12) * .28 - .1;                                                                                       // hover: the wings ruffle as the feathers leave
+    else if(ph === 'fgather') e = KEYS(p, [[0, -.2], [.4, -.95], [1, -1.1]]) + Math.sin(t * 36) * .05 * p;
+    else if(ph === 'fup') e = KEYS(p, [[0, -1.1], [.1, 1.95], [.5, 1.1], [1, .6]]);                                                                 // the exceptional upward flap
+    else if(ph === 'fhang'){ o = KEYS(p, [[0, 1], [.7, .1], [1, .05]]); e = KEYS(p, [[0, .4], [1, -.1]]); }                                         // folded tightly
+    else if(ph === 'dive'){ o = .05; e = -.1; }
+    else if(ph === 'exh'){ const k = 1 - p; o = .3 + .3 * k; e = .35 + .75 * k + Math.sin(t * 2.2) * .04; }                                         // drooping wings
+    return [o, e];
+  }
+  // body pose of a flap flight (arena.js sets f.gt.ux / uy = the flight direction): the torso snaps into the flap, pitches with the direction, legs trail; dive = head first, arms back
+  function gtBody(tg, f, t){
+    const GT = f.gt, ph = GT.ph, p = clamp(GT.pt / Math.max(.01, GT.pd), 0, 1), ux = GT.ux || 0, uy = GT.uy || 0;
+    const fl = clamp(.45 + Math.sin(Math.atan2(uy, Math.max(.2, Math.abs(ux)))) * .85, -.1, 1.5);   // forward lean: flat = a little, steeply down = a lot, up = upright
+    const set = (lean, head, tN, kN, tF, kF, aN, eN, aF, eF) => { tg.lean = lean; tg.head = head; tg.tN = tN; tg.kN = kN; tg.tF = tF; tg.kF = kF; tg.aN = aN; tg.eN = eN; tg.aF = aF; tg.eF = eF; };
+    if(ph === 'morph' || ph === 'fgather') set(0, -.12, .1, .3, -.1, .35, -1.25, .12, -1.35, .12);
+    else if(ph === 'prep') set(-.05 - .15 * p, .1, .45, .9, -.4, .8, -1.5, .2, -1.6, .2);
+    else if(ph === 'flap'){ const k = clamp(p * 3, 0, 1); set(lerp(-.2, fl, k), lerp(.1, -fl * .5, k), lerp(.45, -.5, k), lerp(.9, .15, k), lerp(-.4, -.7, k), lerp(.8, .1, k), lerp(-1.5, -.9, k), .1, lerp(-1.6, -1, k), .1); }
+    else if(ph === 'fly'){ const l = fl * (1 - .3 * p); set(l, -l * .5, -.5, .15, -.7, .1, -.9, .1, -1, .1); }
+    else if(ph === 'strike') set(.06, -.05, .1, .35, -.1, .4, .6, .3, .5, .3);
+    else if(ph === 'fup') set(-.1, -.2, -.1, .1, -.1, .1, .9, .1, .8, .1);
+    else if(ph === 'fhang') set(.15, -.1, -.1, .2, -.1, .2, -1.5, .05, -1.55, .05);
+    else if(ph === 'dive') set(1.5, -.85, -.15, .1, -.2, .1, -1.6, .05, -1.65, .05);
+    else set(.4, .35, .15, .4, .05, .4, .1, .2, .05, .2);     // exhausted (in the air after a knock)
+  }
+
   // =====================================================================================
   // WING STATE (cosmetic springs). Read from the fighter: gr, vx, vy, face, stun, fly.n
   // =====================================================================================
@@ -61,6 +107,7 @@
     const dt = clamp(t - W.t, 0, .05); W.t = t;
     if(!(dt > 0)) return W;                                       // hit-stop / paused: nothing moves
     const vxl = (f.vx || 0) * f.face, vy = f.vy || 0, air = !f.gr, hurt = f.stun > 0;
+    const GT = f.gt || null; W.gold = (W.gold || 0) + ((GT ? GT.gold || 0 : 0) - (W.gold || 0)) * Math.min(1, dt * 9); W.hid = GT ? Math.max(0, Math.ceil(GT.mx - GT.fe - 1e-6)) : 0;   // Golden Tempest: how golden the wings are + how many feathers are off the wings
 
     // ---- events ----
     const fn = f.fly ? f.fly.n : 0;
@@ -88,7 +135,8 @@
       if(dive){ openT = lerp(1, .5, clamp((vy - 380) / 320, 0, 1)); elT = -.4; }                // diving / dropping fast: wings sweep up and partly fold
       if(hurt){ openT = .9; elT = -.5 + Math.sin(t * 30) * .1; }                                // knocked: the wings flare
     }
-    if(f.atk > 0 && f.A && (f.A.skill === 'wingblast' || f.A.skill === 'wingroll') && !hurt){ openT = 1; elT = 0; W.beat = -1; }   // WING BLAST / CYCLONE ROLL: the strike pose (wingState below) drives the wings
+    if(GT){ W.beat = -1; W.big = false; const r = gtWingT(GT, t); openT = r[0]; elT = r[1]; }   // GOLDEN TEMPEST: the phase drives the wings
+    else if(f.atk > 0 && f.A && (f.A.skill === 'wingblast' || f.A.skill === 'wingroll') && !hurt){ openT = 1; elT = 0; W.beat = -1; }   // WING BLAST / CYCLONE ROLL: the strike pose (wingState below) drives the wings
     else if(W.chg){ const c = clamp((f.A && f.A.cl) || 0, 0, 1); openT = 1; elT = -.7 - .25 * c + Math.sin(t * 38) * .03 * c; W.beat = -1; }   // BIG FLAP charge: both wings spread and held up high, trembling more as it fills
     else if(W.beat >= 0){                                         // WINGBEAT: quick raise, hard downstroke, recover into the glide
       W.beat += dt / (W.big ? .42 : .26);                        // short, snappy flap: matches the small hop (info.js cd). The Big Flap is slower and much bigger
@@ -96,7 +144,8 @@
       else{ elT = W.big ? KEYS(W.beat, [[0, -.95], [.18, -.95], [.42, 1.35], [.7, .5], [1, .1]]) : KEYS(W.beat, [[0, -.05], [.2, -.75], [.5, .85], [.75, .3], [1, .1]]); openT = 1; }
     }
     // ---- springs (2 small steps = stable) ----
-    const ko = openT > W.open ? [190, 24] : [80, 15], ke = W.beat >= 0 ? [560, 36] : [95, 13], h = dt / 2;
+    const gph = GT ? GT.ph : '', gStiff = gph === 'flap' || gph === 'fup' || gph === 'prep' || gph === 'strike' || gph === 'fhang', gFold = gph === 'fhang' || gph === 'dive';
+    const ko = gFold ? [260, 28] : openT > W.open ? [190, 24] : [80, 15], ke = W.beat >= 0 || gStiff ? [560, 36] : [95, 13], h = dt / 2;
     const bankT = air ? clamp(-vxl / 260, -1, 1) * .7 : 0;
     for(let i = 0; i < 2; i++){
       W.openV += (ko[0] * (openT - W.open) - ko[1] * W.openV) * h; W.open += W.openV * h;
@@ -106,6 +155,7 @@
     }
     W.open = clamp(W.open, 0, 1.04);
     W.sweep += ((air ? clamp(vxl / 300, -.4, 1) : clamp(vxl / 300, 0, 1) * .4) - W.sweep) * Math.min(1, dt * 6);   // flying forward: wings sweep back
+    if(GT && GT.ph === 'prep') W.sweep += (.9 - W.sweep) * Math.min(1, dt * 14);                                     // Golden Tempest anticipation: the wings are pulled back
     W.hv += (vxl - W.hv) * Math.min(1, dt * 5);                                                                    // smoothed forward speed (hair)
     W.vxl = vxl;
     // ---- WING STRIKE (attack poses). Two kinds, both drive the wing arm + feathers directly from the attack progress p (0..1), see strikePose():
@@ -243,7 +293,14 @@
     disc(cx, W.x, W.y, 1.6, pal.gm, pal.gmd, .8); disc(cx, W.x, W.y, .7, pal.goldL);                              // wrist
     disc(cx, R.x, R.y, 2.7, pal.gm, pal.gmd, .9); cx.beginPath(); cx.arc(R.x, R.y, 1.7, 0, 7); cx.strokeStyle = pal.gold; cx.lineWidth = .7; cx.stroke(); disc(cx, R.x, R.y, .7, pal.goldL);   // shoulder-blade joint
   }
-  function drawRow(cx, G, ri, pal, white){ const fe = G.rows[ri]; for(let i = fe.length - 1; i >= 0; i--) feather(cx, fe[i], pal, white); }   // trailing feather first, leading one on top
+  // trailing feather first, leading one on top. pi = palette index (0 near / 1 far); gold = how golden the wing is (a wave from the leading feathers to the trailing ones); hid = how many feathers have left (lower row only)
+  function drawRow(cx, G, ri, pi, white, gold, hid){
+    const fe = G.rows[ri], n = fe.length;
+    for(let i = n - 1; i >= 0; i--){
+      if(hid > 0 && ri === 0 && hiddenSlot(G.far, i, hid)) continue;
+      feather(cx, fe[i], gold > .01 ? PW(pi, clamp(gold * 1.7 - (i / n) * .7 - ri * .08, 0, 1)) : PAL[pi], white);
+    }
+  }
   // MOTION BLUR: while a strike is on, the wing's last poses are drawn again as faint warm-white silhouettes (older = fainter), so the whip reads as a smear instead of a teleport.
   function ghosts(cx, W, far, white){
     return;   // disabled: the after-images read as extra wings left on his back
@@ -367,6 +424,22 @@
       G.parts.push({x:s.x, y:s.y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.3 + Math.random() * .3, col:i % 3 ? '#f4f9ff' : (i % 2 ? '#d9d4c8' : '#b8c8da')}); }
   }
 
+  // GOLDEN TEMPEST feather in flight: a sharp, radiant gold feather with a glowing trail (additive glow + gradient tail + a bright tip). s = {x, y, vx, vy, age}
+  function gtShot(cx, s, t){
+    const ang = Math.atan2(s.vy || 0, s.vx || 1), flip = (s.vx || 0) < 0 ? -1 : 1, len = 34, tail = 84;
+    cx.save(); cx.translate(s.x, s.y); cx.rotate(ang); if(flip < 0) cx.scale(1, -1);
+    cx.globalCompositeOperation = 'lighter';
+    let g = cx.createRadialGradient(-len * .35, 0, 1, -len * .35, 0, 18); g.addColorStop(0, 'rgba(255,226,120,.7)'); g.addColorStop(1, 'rgba(255,190,60,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(-len * .35, 0, 18, 0, 7); cx.fill();
+    g = cx.createLinearGradient(0, 0, -tail, 0); g.addColorStop(0, 'rgba(255,236,150,.85)'); g.addColorStop(.5, 'rgba(255,200,70,.3)'); g.addColorStop(1, 'rgba(255,190,50,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.moveTo(-len * .2, -2.4); cx.lineTo(-tail, -.3); cx.lineTo(-tail, .3); cx.lineTo(-len * .2, 2.4); cx.closePath(); cx.fill();
+    cx.globalCompositeOperation = 'source-over';
+    cx.rotate(Math.sin((s.age || 0) * 50 + s.x * .02) * .05);
+    feather(cx, {x:-len * .6, y:0, a:0, len, wid:4.8, row:0, i:0}, PW(0, 1), false);
+    cx.fillStyle = '#fffbe6'; cx.beginPath(); cx.arc(len * .38, 0, 1.4, 0, 7); cx.fill();
+    cx.restore();
+  }
+
   Characters.art('vaelion', {
     // athletic, a little taller than default. Legs keep the default lengths (the ragdoll stands on them). The head is small here (the face in front() covers it).
     body: {head:{r:3.6}, torso:{len:TL, w:TW}, uArm:{len:9, w:UW}, fArm:{len:9, w:FW}, hand:{r:HR}, thigh:{len:10, w:6.4}, shin:{len:9.5, w:5.2}, foot:{len:8, w:3.8},
@@ -375,6 +448,7 @@
 
     // calm, upright stance: chest up, arms relaxed. Running keeps the shared run pose.
     pose(tg, f, t, run, K){
+      if(f.gt && f.gt.ph === 'exh'){ tg.lean = .38; tg.head = .35; tg.aN = .12; tg.eN = .15; tg.aF = .05; tg.eF = .15; return; }   // Golden Tempest exhaustion: slumped, arms hanging
       const b = Math.sin(t * 2.2) * (1 - run);
       tg.lean = lerp(.01 + b * .012, tg.lean, run);
       tg.aN = lerp(.1 + b * .03, tg.aN, run); tg.eN = lerp(.42, tg.eN, run);
@@ -384,6 +458,7 @@
 
     // AIR pose = ELYTRA GLIDE: after a flap he is upright, then the body pitches forward (head first, arms back, legs trailing) the faster he flies forward or the harder he dives.
     airPose(tg, f, t, K){
+      if(f.gt){ gtBody(tg, f, t); return; }   // Golden Tempest: flap / hover / dive poses
       const W = f._wg, g = W ? clamp(W.gl || 0, 0, 1) : 0, vy = f.vy || 0;
       if(g < .02) return;
       const dive = clamp((vy - 300) / 400, 0, 1), lean = lerp(tg.lean, .95 + .3 * g + dive * .2, g);
@@ -425,6 +500,7 @@
     // the feather in flight (arena.js calls this; s = {x, y, vx, vy, r, age, kind}). s.x, s.y = the middle of the feather. kind 2 = the wider third fan.
     shot(cx, s, t){
       if(s.kind === 'wingblast') return blastShot(cx, s, t);
+      if(s.kind === 'gt') return gtShot(cx, s, t);
       const ang = Math.atan2(s.vy || 0, s.vx), big = s.kind === 2, len = big ? 30 : 25, tail = big ? 70 : 52, flip = s.vx < 0 ? -1 : 1;
       cx.save(); cx.translate(s.x, s.y); cx.rotate(ang); if(flip < 0) cx.scale(1, -1);
       const g = cx.createLinearGradient(0, 0, -tail, 0);                                              // golden glint trail
@@ -442,6 +518,11 @@
     // the burst where a feather lands (arena.js calls this once per hit). G = the arena state with .parts / .waves.
     shotHit(s, o, G){
       if(s.kind === 'wingblast') return blastHit(s, o, G);
+      if(s.kind === 'gt'){   // golden feather lands: a small gold burst
+        for(let i = 0; i < 9; i++){ const an = Math.random() * 6.283, sp = 120 + Math.random() * 260; G.parts.push({x:s.x, y:s.y, vx:Math.cos(an) * sp, vy:Math.sin(an) * sp - 40, life:.25 + Math.random() * .2, col:i % 3 ? '#ffe39a' : (i % 2 ? '#ffffff' : '#d8a63a')}); }
+        G.waves.push({x:s.x, y:s.y, r:18, life:.16, max:.16, col:'#fff3bd', fill:'#d8a63a'});
+        return;
+      }
       const d = Math.sign(s.vx) || 1, n = s.kind === 2 ? 12 : 8;
       for(let i = 0; i < n; i++){ const an = (i / n) * 6.28 + Math.random() * .4, sp = 120 + Math.random() * 240;
         G.parts.push({x:s.x, y:s.y, vx:Math.cos(an) * sp + d * 50, vy:Math.sin(an) * sp - 40, life:.28 + Math.random() * .22, col:i % 3 ? '#ffffff' : (i % 2 ? '#ffe39a' : '#d8a63a')}); }
@@ -450,6 +531,11 @@
 
     // looks only (arena.js calls it once per frame per flying shot): the wing blast sheds a thin wake of air and a few gold motes
     shotTrail(s, dt, G){
+      if(s.kind === 'gt'){   // sparks of gold shed behind the feather
+        s._tr = (s._tr || 0) - dt; if(s._tr > 0) return; s._tr = .02;
+        G.parts.push({x:s.x + (Math.random() - .5) * 4, y:s.y + (Math.random() - .5) * 4, vx:-(s.vx || 0) * .08 + (Math.random() - .5) * 60, vy:-(s.vy || 0) * .08 - 30 + (Math.random() - .5) * 60, life:.22 + Math.random() * .18, col:Math.random() < .5 ? '#ffe39a' : (Math.random() < .5 ? '#ffd24a' : '#fff6c4')});
+        return;
+      }
       if(s.kind !== 'wingblast') return;
       s._tr = (s._tr || 0) - dt; if(s._tr > 0) return; s._tr = .018;
       const sp = Math.hypot(s.vx, s.vy) || 1, nx = s.vx / sp, ny = s.vy / sp, o = (Math.random() - .5) * 2 * (s.r * .9);
@@ -461,12 +547,22 @@
       const W = wingState(f, t, S), white = f.flash > 0;
       const near = wingGeo(S, W, false, t), far = wingGeo(S, W, true, t);
       CUR = {f, t, W, near, far, white};
+      if(f.gt){   // where each feather leaves from (world position + outward angle of the 12 feathers of the lower rows, see HORD): arena.js gtFeather reads f._gtP
+        const Q = f._gtP || (f._gtP = []);
+        for(let s2 = 0; s2 < 12; s2++){ const g = s2 % 2 ? far : near, F = g.rows[0][HORD[s2 >> 1]], q = Q[s2] || (Q[s2] = {x:0, y:0, a:0});
+          q.x = f.x + f.face * (F.x + Math.cos(F.a) * F.len * .9); q.y = f.y + F.y + Math.sin(F.a) * F.len * .9; q.a = Math.atan2(Math.sin(F.a), f.face * Math.cos(F.a)); }
+      }
+      if(W.gold > .02 && !white){   // golden glow around the body (pulses)
+        const R = 54 + 5 * Math.sin(t * 9), g = cx.createRadialGradient(0, -26, 4, 0, -26, R);
+        g.addColorStop(0, 'rgba(255,236,150,' + (.5 * W.gold) + ')'); g.addColorStop(.55, 'rgba(255,200,70,' + (.2 * W.gold) + ')'); g.addColorStop(1, 'rgba(255,190,50,0)');
+        cx.save(); cx.fillStyle = g; cx.beginPath(); cx.arc(0, -26, R, 0, 7); cx.fill(); cx.restore();
+      }
       { const H = W.hist, h = H && H[H.length - 1]; if(h && !h.N){ h.N = near; h.F = far; } }   // remember this frame's wing poses for the motion-blur ghosts
       { const sp = lp(near.W, S.sh, .6), fb = {x:f.x + f.face * (sp.x + 5), y:f.y + sp.y}, wd = q => ({x:f.x + f.face * q.x, y:f.y + q.y});   // arena.js: where the feathers leave = the TIP of the aiming wing (near: hit 1, far: hit 2, both: hit 3)
         f.handW = {N:W.wN > .6 ? wd(near.tip) : fb, F:W.wF > .6 ? wd(far.tip) : fb}; }
       ghosts(cx, W, true, white);
-      for(let r = 0; r < 3; r++) drawRow(cx, far, r, PAL[1], white);
-      wingArm(cx, far, PAL[1], white);
+      for(let r = 0; r < 3; r++) drawRow(cx, far, r, 1, white, W.gold, W.hid);
+      wingArm(cx, far, PW(1, W.gold), white);
       // (the NEAR wing is not drawn here at all: front() draws it last, in front of every body part. Only the FAR wing lives at the rear.)
     }),
 
@@ -484,7 +580,7 @@
       // neck
       cap(cx, S.sh, S.head, 4, white ? '#fff' : SKIN_D, 1.3);
       // near wing: arm + actuator + covert row (drawn over the back, under the head and the near arm)
-      piston(cx, S, C.near, PAL[0], white);
+      piston(cx, S, C.near, PW(0, C.W.gold), white);
       // near wing arm + feathers: drawn in front() (last), not here
       // near shoulder joint of the arm drawn later in front()
     }),
@@ -644,7 +740,18 @@
         cx.restore();
       }
       // ---- NEAR WING, ALWAYS: drawn LAST = in front of every body part (head, arm, torso). The FAR wing is drawn first = at the rear, behind the whole body. ----
-      if(C && W){ ghosts(cx, W, false, white); drawRow(cx, C.near, 0, PAL[0], white); drawRow(cx, C.near, 1, PAL[0], white); wingArm(cx, C.near, PAL[0], white); drawRow(cx, C.near, 2, PAL[0], white); }
+      if(C && W){ ghosts(cx, W, false, white); drawRow(cx, C.near, 0, 0, white, W.gold, W.hid); drawRow(cx, C.near, 1, 0, white, W.gold, W.hid); wingArm(cx, C.near, PW(0, W.gold), white); drawRow(cx, C.near, 2, 0, white, W.gold, W.hid); }
+      // GOLDEN TEMPEST: glints running along the golden feathers (additive stars)
+      if(C && W && W.gold > .25){
+        cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = '#fff6c4';
+        for(let i = 0; i < 7; i += 2){
+          if(W.hid > 0 && hiddenSlot(false, i, W.hid)) continue;
+          const F = C.near.rows[0][i], ph = (t * 1.3 + i * .37) % 1, k = Math.max(0, 1 - Math.abs(ph - .5) * 5); if(k <= 0) continue;
+          const x = F.x + Math.cos(F.a) * F.len * (.55 + .4 * ph), y = F.y + Math.sin(F.a) * F.len * (.55 + .4 * ph);
+          cx.globalAlpha = k * W.gold; cx.beginPath(); cx.moveTo(x, y - 3.2); cx.lineTo(x + .7, y - .7); cx.lineTo(x + 3.2, y); cx.lineTo(x + .7, y + .7); cx.lineTo(x, y + 3.2); cx.lineTo(x - .7, y + .7); cx.lineTo(x - 3.2, y); cx.lineTo(x - .7, y - .7); cx.closePath(); cx.fill();
+        }
+        cx.restore();
+      }
     })
   });
 })();

@@ -327,7 +327,7 @@ function mkF(c, idx, team = idx ? 1 : 0){   // idx = index in G.f (unique), team
   const K = Characters.skillsOf(c.id);   // K.skills = [skill I, skill II], K.ultimate, K.passive (see characters/titan/skills.js)
   return {c, idx, K, A:K.basic,
     sk:K.skills.map(d => ({cd:Array(d.charges || 1).fill(0)})),   // skill cooldowns: one timer per charge (each charge recharges on its own)
-    uc:0, pn:0, pt:0, bar:0, mag:0, rl:0, rush:null, wr:null, skq:null, hk:null, slaughter:null, shd:null, shadows:[], onsl:null, fr:0, hLast:0, dv:0, dvKey:null, atkTok:0, tA:null, tAtk:0, sing:null, uent:null, afterimg:null, slam:null, kdT:0, kdDur:0, slowVoidT:0, capturedBy:null, mk:0, bl:0, blDps:0, bt:0, snipe:null, shk:null, shGone:false, snCd:0, snLock:false, lob:null, mo:0, moT:0, mbT:0, ns:null, ge:null, fc:null, fl:null, rec:0, fs:0, fsRdy:false, fsKey:0, fsGain:0, frz:0, rootT:0, lowG:0, ice:null, skeletons:[], descent:null, damnedDone:false,                   // uc = ultimate cooldown, pn = passive hit count, pt = passive time left, bar = barrier HP, rush = charge in progress
+    uc:0, pn:0, pt:0, bar:0, mag:0, rl:0, rush:null, wr:null, skq:null, hk:null, slaughter:null, shd:null, shadows:[], onsl:null, fr:0, hLast:0, dv:0, dvKey:null, atkTok:0, tA:null, tAtk:0, sing:null, uent:null, afterimg:null, slam:null, kdT:0, kdDur:0, slowVoidT:0, capturedBy:null, mk:0, bl:0, blDps:0, bt:0, snipe:null, shk:null, shGone:false, snCd:0, snLock:false, lob:null, mo:0, moT:0, mbT:0, ns:null, ge:null, fc:null, fl:null, rec:0, fs:0, fsRdy:false, fsKey:0, fsGain:0, frz:0, rootT:0, lowG:0, ice:null, skeletons:[], descent:null, dkUntil:0, damnedDone:false,                   // uc = ultimate cooldown, pn = passive hit count, pt = passive time left, bar = barrier HP, rush = charge in progress
     team, dead:false, tgt:null, cs:0, comboT:0, aqB:0, w:30, h:52, x:0, y:0, vx:0, vy:0, face: team ? -1 : 1, hp:c.hp, max:c.hp, stocks:3,
     jumps:2, gr:false, atk:0, atkCd:0, hitDone:true, stun:0, inv:0, drop:0, flash:0,
     jq:false, dq:false, aq:false, in:{l:0, r:0}, aiT:0, pl:idx === 0};   // pl = a human steers it (you, or the remote player online)
@@ -373,7 +373,7 @@ function startMatch(cfg){
   show('game'); fit();
   cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
-function stopGame(){ closeInfo(true); cancelAnimationFrame(raf); G = null; $('#pauseWrap').classList.add('hide'); Ctl.on = false; Ctl.reset(); }
+function stopGame(){ hideIceFrame(); closeInfo(true); cancelAnimationFrame(raf); G = null; $('#pauseWrap').classList.add('hide'); Ctl.on = false; Ctl.reset(); }
 
 // PASSIVE False Existence (skills.js passive:{kind:'falseExistence', cd}): the first enemy hit (basic OR skill) lands on an illusion: Noctis takes no damage, the WHOLE attack is negated
 // (every hit of that one skill), he reappears at a random spot on a random platform, then the passive is on cooldown (`cd` s, f.fe). Bleed / puddles / aura ticks are not hits.
@@ -427,7 +427,7 @@ function hurt(o, f){
   if(dmg > 0 && s0 && s0 !== o && o.K.passive && o.K.passive.kind === 'retribution') retributionGain(o, s0, f.A);   // Paladin took damage: +1 Divine Charge (once per attack)
   G.pops.push({x:o.x + (Math.random() - .5) * 16, y:o.y - o.h - 6, txt:shown, life:.8});   // floating damage number
   G.rings.push({x:o.x, y:o.y - o.h / 2, life:.25}); G.shake = f.A.noShake ? 0 : .12 * (f.A.shake || 1); G.hs = f.A.noHitstop ? 0 : (f.A.hitstop || 0);                                    // hit ring + screen shake
-  if((o.flurry && o.flurry.armor) || o.fa || o.eru){ o.inv = .15; o.flash = .12; }    // Titan's punch barrage / Foundry's Forge Armor + Molten Eruption (armor): he takes the damage but is NOT knocked back, stunned or interrupted
+  if((o.flurry && o.flurry.armor) || o.fa || o.eru || (o.gt && o.gt.arm)){ o.inv = .15; o.flash = .12; }    // Titan's punch barrage / Foundry's Forge Armor + Molten Eruption (armor): he takes the damage but is NOT knocked back, stunned or interrupted
   else{
   o.vx = f.face * KB.x * (f.A.kbx ?? 1); o.vy = KB.y * (f.A.kby ?? 1);   // fixed knockback: same power every hit
   o.stun = KB.stun * (f.A.stunx || 1); o.inv = .15; o.flash = .12; o.gr = false; o.atk = 0; o.comboT = 0; o.charging = false; o.chg = 0; o.rush = null; o.skq = null; o.hk = null; if(o.shd) endShadowHook(o);
@@ -518,7 +518,7 @@ function ko(f){
       }
     }
   }
-  f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
+  f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null;
   if(f.dead){ f.x = -5000; f.y = -5000; f.hp = 0; f.inv = 999; f.stun = 0; }   // eliminated: parked off-screen, skipped by everything
 }
 
@@ -600,14 +600,17 @@ function nsStep(f, dt){   // NO STRINGS DETACHED: wind-up -> the string flies ou
 }
 // ---- PELLORIN ULTIMATE: THE FINAL CURTAIN (kind 'finalcurtain') ----
 // While it runs, the FIGHTER'S BODY (f.x / f.y / f.w / f.h) IS THE BEAST: you steer it, its 5-hit combo is f.base.combo, and enemies hit it through the normal hit / knockback / stun rules.
-// Pellorin himself is only a floating, untouchable dancer (f.fc.ghost, drawn by art.js fcDraw). His real HP is parked in f.fc.hpSave and f.hp is a big buffer (FC_HP):
+// Pellorin himself is INSIDE the monster (art.js fcDraw draws only the monster). His real HP is parked in f.fc.hpSave and f.hp is a big buffer (FC_HP):
 // every point the buffer loses (hurt() or any damage-over-time) is moved to the beast's own pool f.fc.hp each frame (fcStep). 0 = the beast is destroyed.
-// f.fl = Pellorin gently descending after it ends, f.rec = his recovery time (no actions; skills.js recoverEnd / recoverBreak).
+// f.rec = his recovery time after he is spat out; the monster's two skills are f.bl (leap) and f.tn (grab), each once per transformation (f.fc.used) (no actions; skills.js recoverEnd / recoverBreak).
 const FC_HP = 100000;
 const platBelow = (x, y) => { let b = null; for(const p of G.P) if(x >= p.x && x <= p.x + p.w && p.y >= y - 2 && (!b || p.y < b.y)) b = p; return b; };   // the platform right under (x, y), or null
 function fcRestore(f){
   const S = f.fc; if(!S) return;
+  if(f.tn) tnRelease(f);
+  f.bl = 0; f.tn = null;
   f.w = S.w0; f.h = S.h0; f.base = S.base0; f.A = f.base; f.hp = S.hpSave; f.atk = 0; f.comboT = 0; f.charging = false; f.fc = null;
+  if(f.pl && f === G.f[G.me]) Ctl.skAim = [0, 1, 2].map(i => !!(slotDef(f, i) || {}).aim);   // my skill buttons are Pellorin's own again
 }
 function fcStep(f, dt){
   const S = f.fc; S.t += dt;
@@ -615,18 +618,16 @@ function fcStep(f, dt){
   if(S.hp <= 0){ S.hp = 0; endFC(f, 'dead'); return; }
   if(S.t >= S.d.duration) endFC(f, 'time');
 }
-function endFC(f, why){
+function endFC(f, why){   // the monster is gone: Pellorin is spat out where it stood (no floating, no descent: he was INSIDE it)
   const S = f.fc; if(!S) return;
   const d = S.d, bx = f.x, by = f.y, bpl = platBelow(bx, by - 6) || G.P[0], P = f.pup, hurtEnd = why === 'dead';
   fcRestore(f);
-  f.x = S.px; f.y = S.py; f.vx = f.vy = 0; f.gr = false; f.stun = 0; f.flash = 0; f.atkCd = 0;       // the hit that ended it must not throw Pellorin
-  f.fl = {t:0, T:d.descend, x:S.px, y0:S.py, y1:S.gy};                                               // he descends safely (untouchable) ...
-  f.inv = Math.max(f.inv, d.descend); f.rec = hurtEnd ? d.recoverBreak : d.recoverEnd;                // ... and then cannot act for the recovery time
-  f.atkCd = f.rec;
-  if(P){ P.x = clampN(bx, bpl.x + 8, bpl.x + bpl.w - 8); P.plat = bpl; P.y = bpl.y; P.tp = S.gpl; P.hop = null; P.mode = 'follow'; P.focus = false; }   // the puppet shrinks back where the beast stood, then hops to him
-  G.rings.push({x:bx, y:by - 24, life:.3}); G.shake = Math.max(G.shake, hurtEnd ? .3 : .12);
-  G.pops.push({x:bx, y:by - 70, txt:hurtEnd ? 'BEAST DESTROYED' : 'CURTAIN DOWN', life:1});
-  for(let i = 0; i < (hurtEnd ? 34 : 14); i++) G.parts.push({x:bx + (Math.random() - .5) * 26, y:by - Math.random() * 50, vx:(Math.random() - .5) * (hurtEnd ? 640 : 380), vy:-Math.random() * (hurtEnd ? 520 : 300), life:.6, col:['#efe3c8', '#5b2a6e', '#ffd479', '#c23b5b'][i % 4]});   // cotton stuffing
+  f.x = clampN(bx, bpl.x + 14, bpl.x + bpl.w - 14); f.y = bpl.y; f.vx = f.vy = 0; f.gr = true; f.stun = 0; f.flash = 0; f.fl = null;   // the hit that ended it must not throw Pellorin
+  f.inv = Math.max(f.inv, d.descend); f.rec = hurtEnd ? d.recoverBreak : d.recoverEnd; f.atkCd = f.rec;
+  if(P){ P.x = clampN(f.x + f.face * 46, bpl.x + 8, bpl.x + bpl.w - 8); P.plat = bpl; P.tp = bpl; P.y = bpl.y; P.hop = null; P.mode = 'follow'; P.focus = false; P.sc = 1; P.rel = false; }   // the puppet is a small puppet again, next to him
+  G.rings.push({x:bx, y:by - 40, life:.3}); G.shake = Math.max(G.shake, hurtEnd ? .35 : .15);
+  G.pops.push({x:bx, y:by - 140, txt:hurtEnd ? 'MONSTER DESTROYED' : 'CURTAIN DOWN', life:1});
+  for(let i = 0; i < (hurtEnd ? 44 : 20); i++) G.parts.push({x:bx + (Math.random() - .5) * 60, y:by - Math.random() * 110, vx:(Math.random() - .5) * (hurtEnd ? 700 : 420), vy:-Math.random() * (hurtEnd ? 560 : 340), life:.7, col:['#efe3c8', '#5b2a6e', '#ffd479', '#8a0f1f'][i % 4]});   // cotton stuffing + blood
 }
 function flStep(f, dt){   // the slow, safe descent after the ultimate
   const L = f.fl; L.t += dt;
@@ -666,7 +667,7 @@ function blink(f, o){   // teleport f to the far side of o and face them (smoke 
 // ---- SKILLS (skills I + II + ultimate, plus the passive) ----
 // A hero's skills.js lists them: skills:[I, II], ultimate:{...}, passive:{...}. Each skill has a `kind` that picks what it does (SKILLS below). Nothing here is Titan-only.
 //   aim:true = drag-to-aim on the button (see controller.js); a tap casts straight ahead. charges + recharge = N charges, each recharging on its own timer. cd = plain cooldown.
-const slotDef = (f, i) => i < 2 ? f.K.skills[i] : f.K.ultimate;
+const slotDef = (f, i) => i < 2 ? (f.fc ? ((f.fc.d.beastSkills || [])[i] || null) : f.K.skills[i]) : f.K.ultimate;   // Pellorin: while the monster lives, buttons I + II are ITS two skills (skills.js ultimate.beastSkills)
 function skillA(d, extra){   // the "attack numbers" of a skill, so hurt() / shots / art.js treat it like a hit (skill = its kind: art.js uses it to pick a pose)
   return {time:d.time || .3, cd:d.time || .3, reach:0, hitFrom:0, hitTo:0, dmg:d.dmg || 1, kbx:d.kbx, kby:d.kby, stunx:d.stunx, shake:d.shake, hitstop:d.hitstop,
           noShake:d.noShake, noHitstop:d.noHitstop, noSlash:true, root:!!d.root, step:0, bleedBonus:d.bleedBonus, skill:d.kind, ...extra};
@@ -700,6 +701,14 @@ const SKILLS = {
     f.face = dir; f.vx = dx * d.speed; f.vy = dy * d.speed;
     G.rings.push({x:f.x, y:f.y - f.h / 2, life:.25});
     for(let i = 0; i < 12; i++){ const a = Math.random() * 6.283, v = 120 + Math.random() * 260; G.parts.push({x:f.x, y:f.y - f.h / 2, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.3 + Math.random() * .2, col:i % 3 ? '#f4f9ff' : '#ffe39a'}); }
+  },
+  // GOLDEN TEMPEST (Vaelion ultimate): no aim. Hover + golden transformation, then wing-flap flights with feather volleys, a huge upward flap, a folded-wing dive, an explosion and an exhaustion. See gtStep (the big comment above it).
+  goldentempest(f, o, d){
+    f.atk = 0; f.charging = false; f.chg = 0; f.gr = false; f.vy = Math.min(f.vy, 0);
+    if(f.c.fly){ const F = flyOf(f); F.buf = 0; F.lift = 0; }
+    f.gt = {ph:'morph', pt:0, pd:d.morph, gold:0, fe:d.feathers, mx:d.feathers, n:0, pat:'none', ux:f.face, uy:0, arm:true, ld:0, last:[], fl:0, tg:-1, hid:++HID};
+    G.rings.push({x:f.x, y:f.y - 26, life:.3});
+    G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'GOLDEN TEMPEST', life:1.1});
   },
   // TNT MINECART (Herobrine I): no aim, straight ahead. A rail d.blocks blocks long (a block = d.block px, it stops at a platform edge / pillar) is laid, a minecart with ONE TNT block rolls to the end of it (d.speed) and explodes there, or earlier on an enemy. See stepCarts.
   tntcart(f, o, d){
@@ -758,17 +767,19 @@ const SKILLS = {
     startSkillA(f, skillA(d, {time:d.time || .5, root:true, at:d.at || .35, gb:d}));
     f.damnedDone = false;
   },
-  // FALLEN DESCENT (Nethros Ultimate): launches high into the air, invulnerable, descends like a fallen angel, crashes with massive dark shockwave.
-  fallendescent(f, o, d){
-    const T_up = d.ascend || .4, T_van = d.vanish || .35, T_down = d.descend || .4, T_rec = d.recover || .45;
+  // FALLEN DESCENT (Nethros Ultimate): AIMED (drag / mouse, a tap = at the enemy). He turns into a white ANGEL (wings), shoots up out of the arena (invulnerable), you can still slide the landing spot with left / right
+  // while he is up there, then he falls like a white angel and the crash turns him back into the black reaper: black shockwave + black aura. See fallenDescentStep / drawDescentOmen / dfx.
+  fallendescent(f, o, d, ax, ay, m){
+    const T_up = d.ascend || .5, T_van = d.vanish || .55, T_down = d.descend || .32, T_rec = d.recover || .85;
     const total = T_up + T_van + T_down + T_rec;
     startSkillA(f, skillA(d, {time:total, cd:total, root:true, f0:T_up / total, f1:(T_up + T_van) / total, f2:(T_up + T_van + T_down) / total}));
-    const pl = platUnder(f) || G.P.filter(p => f.x >= p.x - 10 && f.x <= p.x + p.w + 10).sort((a,b) => b.y - a.y)[0] || G.P[0];
-    const gy = pl ? pl.y : (groundAt(f.x, -9999) || G.P[0].y);
-    f.descent = {t:0, d, total, x0:f.x, y0:f.y, gy, tx:f.x, ph:'ascend', T_up, T_van, T_down, T_rec, impacted:false, hid:++HID};
-    f.inv = Math.max(f.inv, total);
+    const g = descentAim(f, o, d, ax, ay, m) || {x:f.x, y:f.y, yr:f.y - f.h / 2};
+    f.descent = {t:0, d, total, x0:f.x, y0:f.y, gy:g.y, tx:g.x, yr:g.yr, ph:'ascend', T_up, T_van, T_down, T_rec, impacted:false, hid:++HID};
+    f.inv = Math.max(f.inv, T_up + T_van + T_down + .05);
+    dfx({k:'flash', x:f.x, y:f.y - f.h * .5, t:0, life:.3, r:90, c:'w'});
     G.rings.push({x:f.x, y:f.y - 10, life:.3});
-    for(let i = 0; i < 18; i++) G.parts.push({x:f.x + (Math.random() - .5) * 30, y:f.y - Math.random() * 20, vx:(Math.random() - .5) * 300, vy:-200 - Math.random() * 400, life:.5, col:'#7e22ce'});
+    for(let i = 0; i < 12; i++) dfx(featherAt(f.x + (Math.random() - .5) * 40, f.y - 10 - Math.random() * 40, 'w', 260));
+    for(let i = 0; i < 18; i++) G.parts.push({x:f.x + (Math.random() - .5) * 30, y:f.y - Math.random() * 20, vx:(Math.random() - .5) * 300, vy:-200 - Math.random() * 400, life:.5, col:i % 2 ? '#fff6d0' : '#ffffff'});
   },
   // QUAKE (Total Extinction): short wind-up (arms up, slam), then ONE big area hit around him at d.at (0..1 of the wind-up). Hurt during the wind-up = it is interrupted.
   quake(f, o, d){
@@ -1000,17 +1011,33 @@ const SKILLS = {
   // THE FINAL CURTAIN (Pellorin ultimate): the puppet swells into the monster WHERE IT STANDS and becomes the fighter's body (you steer it). Pellorin rises above his own platform and dances, untouchable.
   // See fcStep / endFC above and art.js fcDraw. The beast's combo + numbers: skills.js ultimate.combo.
   finalcurtain(f, o, d){
-    const P = f.pup, hop = P && P.hop, bpl = hop ? hop.pl : (P && P.plat) || platBelow(f.x, f.y - 4) || G.P[0];
-    const bx = clampN(hop ? hop.x1 : P ? P.x : f.x + f.face * 46, bpl.x + 22, bpl.x + bpl.w - 22);
-    const hpl = platBelow(f.x, f.y - 4) || G.P[0], hx = clampN(f.x, hpl.x + 18, hpl.x + hpl.w - 18), hy = Math.max(80, hpl.y - 104);
+    const hpl = platBelow(f.x, f.y - 4) || G.P[0], bx = clampN(f.x, hpl.x + d.w / 2 + 6, hpl.x + hpl.w - d.w / 2 - 6);   // the monster rises where Pellorin stands (he is inside it)
     f.ge = f.ns = null; f.rush = null;
-    const S = {d, t:0, hp:d.hp, max:d.hp, hpSave:f.hp, w0:f.w, h0:f.h, base0:f.base || f.K.basic, x0:f.x, y0:f.y, px:hx, py:hy, gy:hpl.y, gpl:hpl, hid:++HID,
-      ghost:{c:f.c, x:f.x, y:f.y, face:f.face, vx:0, vy:0, gr:false, stun:0, atk:.5, A:{time:1, dance:true}, flash:0, inv:0}};
+    const P = f.pup;
+    const S = {d, t:0, hp:d.hp, max:d.hp, hpSave:f.hp, w0:f.w, h0:f.h, base0:f.base || f.K.basic, x0:f.x, y0:f.y, hid:++HID, used:[false, false],
+      px0:P ? P.x : f.x, py0:P ? P.y : f.y};   // px0 / py0 = where the puppet was (art.js: it is pulled into him as the monster swells)
     f.fc = S;
     f.base = {time:.5, cd:.5, reach:60, hitFrom:.2, hitTo:.08, dmg:1, noSlash:true, combo:d.combo}; f.A = f.base; f.atk = 0; f.atkCd = .15; f.cs = 0; f.comboT = 0;
-    f.w = d.w; f.h = d.h; f.x = bx; f.y = bpl.y; f.vx = f.vy = 0; f.gr = true; f.jumps = 2; f.hp = FC_HP; f.face = Math.sign(o.x - bx) || f.face;
-    G.rings.push({x:bx, y:bpl.y - 20, life:.3}); G.shake = Math.max(G.shake, .25); G.pops.push({x:f.x, y:f.y - 80, txt:d.name, life:1.2});
-    for(let i = 0; i < 26; i++) G.parts.push({x:bx + (Math.random() - .5) * 20, y:bpl.y - Math.random() * 30, vx:(Math.random() - .5) * 560, vy:-Math.random() * 420, life:.6, col:['#efe3c8', '#5b2a6e', '#ffd479'][i % 3]});
+    f.w = d.w; f.h = d.h; f.x = bx; f.y = hpl.y; f.vx = f.vy = 0; f.gr = true; f.jumps = 2; f.hp = FC_HP; f.face = Math.sign(o.x - bx) || f.face;
+    if(f === G.f[G.me]) Ctl.skAim = [0, 1, 2].map(i => !!(slotDef(f, i) || {}).aim);   // my buttons I + II are the monster's skills now (button I = drag to aim)
+    G.rings.push({x:bx, y:hpl.y - 40, life:.35}); G.shake = Math.max(G.shake, .35); G.pops.push({x:f.x, y:f.y - 150, txt:d.name, life:1.2});
+    for(let i = 0; i < 34; i++) G.parts.push({x:bx + (Math.random() - .5) * 30, y:hpl.y - Math.random() * 40, vx:(Math.random() - .5) * 640, vy:-Math.random() * 480, life:.7, col:['#efe3c8', '#5b2a6e', '#ffd479', '#8a0f1f'][i % 4]});
+  },
+  // SAVAGE LEAP (Pellorin's monster, skill I): aimed ground spot (groundAim, drag the button = aim, let go = jump). Crouch d.wind s (planted, a hit cancels it) -> arc to the spot -> landing shockwave (see blStep) -> d.land s recover.
+  beastleap(f, o, d, ax, ay, m){
+    const g = groundAim(f, o, d, ax, ay, m); if(!g) return;
+    f.face = Math.sign(g.x - f.x) || f.face;
+    const dist = Math.abs(g.x - f.x), T0 = d.wind || .32, T1 = clampN(.42 + dist / 900, .5, .85), T2 = d.land || .4, T = T0 + T1 + T2;
+    startSkillA(f, skillA(d, {time:T, cd:T, root:true, f0:T0 / T, f1:(T0 + T1) / T}));
+    f.bl = {t:0, d, x0:f.x, y0:f.y, x1:g.x, y1:g.y, T0, T1, T2, T, H:130 + dist * .2 + Math.max(0, g.y - f.y) * .3, up:false, hit:false, hid:++HID};
+  },
+  // THE TANTRUM (Pellorin's monster, skill II): it grabs the nearest enemy by the FEET (inside d.grab px), lifts him, then smashes him into the ground on one side, then the other (d.slams times, last one throws him). See tnStep.
+  beasttantrum(f, o, d){
+    const v = tnTarget(f, o, d); if(!v) return;
+    f.face = Math.sign(v.x - f.x) || f.face;
+    const T = d.reach + d.lift + d.slams * (d.slamT + d.hold) + (d.recover || .35);
+    startSkillA(f, skillA(d, {time:T, cd:T, root:true}));
+    f.tn = {t:0, d, o:v, ph:'reach', pt:0, k:0, x0:f.x, ox:v.x, oy:v.y, hid:++HID, vx:v.x, vy:v.y, rot:0, T};
   },
   // THE GRAND ENTRANCE (Pellorin II): ground-targeted. After a short wind-up the puppet LEAPS in an arc to the aimed spot and stomps: everyone inside d.radius takes damage + knockback away from the impact. No other effect. See geStep.
   grandentrance(f, o, d, ax, ay, m){
@@ -1341,6 +1368,15 @@ function groundAim(f, o, d, ax, ay, m){   // Singularity spot: tap = the enemy's
   tx = clampN(tx, 30, W - 30);
   const gy = groundAt(tx, Math.abs(tx - o.x) < 70 ? o.y : f.y);
   return gy == null ? null : {x:tx, y:gy};
+}
+function descentAim(f, o, d, ax, ay, m){   // FALLEN DESCENT landing spot = the aimed POINT (drag / mouse: its sideways offset and height x range; tap: the enemy, else a bit ahead). He falls from the sky onto the first platform under that point. null = nothing under it (a pit)
+  const R = d.range || 460;
+  let tx, yr;
+  if(m == null){ const hit = o && !o.dead && Math.abs(o.x - f.x) <= R; tx = hit ? o.x : f.x + f.face * R * .6; yr = hit ? o.y - o.h / 2 : f.y - f.h / 2; }
+  else{ const k = clampN(m, 0, 1) * R; tx = f.x + ax * k; yr = f.y - f.h / 2 + ay * k; }
+  tx = clampN(tx, 30, W - 30);
+  const gy = groundAt(tx, yr);
+  return gy == null ? null : {x:tx, y:gy, yr};
 }
 function segHitsBox(x0, y0, x1, y1, bx0, by0, bx1, by1){   // does the segment cross the box? (slab test)
   let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
@@ -1797,14 +1833,227 @@ function wingblastFire(f){
   if(f.gr) for(let i = 0; i < 10; i++) G.parts.push({x:f.x + (Math.random() - .5) * 26, y:f.y - 2, vx:-dir * (40 + Math.random() * 220), vy:-Math.random() * 120, life:.35, col:'#d9d4c8'});   // dust blown back under his feet
   G.pops.push({x:f.x, y:f.y - f.h - 12, txt:'WING BLAST', life:.55});
 }
+// ---- GOLDEN TEMPEST (Vaelion ultimate, kind 'goldentempest', numbers in characters/vaelion/skills.js, look in art.js: gold wings, wing-flap poses, feather projectile kind 'gt') ----
+// f.gt = {ph, pt, pd (phase, time in it, length), gold 0..1 (how golden the wings are), fe / mx (feathers on the wings / max), n (flights done), pat (flight pattern), ux / uy (flight direction), arm (no stun / knockback), ld (last horizontal direction), last (last patterns), tg, gx, gy, fl}
+// Fields starting with _ are private (not sent online): _A (feather hit numbers), _q (feathers waiting to leave the wings), _h (enemies already rammed in this flight).
+// PHASES:  morph (hover, wings spread, feathers turn gold, flash)  ->  [ prep (wings up + back)  ->  flap (ONE huge downstroke = the push)  ->  fly (glide, wings recover)  ->  strike (hover, ALL feathers fly at the nearest enemy) ]  x d.flights
+//          ->  fgather (golden energy)  ->  fup (huge upward flap)  ->  fhang (wings fold)  ->  dive (folded, head first)  ->  BOOM (gtBoom)  ->  exh (exhausted: wings droop, slow, NOT armored)  ->  normal.
+// There is NO dash and no teleport: gtStep sets his velocity from the flap (fast start that eases off = the push of the wings), the normal move + landing code carries it. No gravity until the exhaustion (see the gravity line in the step loop).
+// While it runs he cannot be stunned or knocked back (hurt() armor, like Forge Armor) except in the exhaustion. A freeze / grab ends it.
+const GT_PATS = ['horiz', 'up', 'down', 'rev', 'dive'];
+const gtFly = f => !!f.gt && f.gt.ph !== 'exh';
+const gtRnd = (a, b) => a + Math.random() * (b - a);
+const GT_COL = ['#fff6c4', '#ffe39a', '#ffd24a', '#d8a63a'];
+function gtSet(f, ph, dur){ const T = f.gt; T.ph = ph; T.pt = 0; T.pd = dur; }
+function gtMotes(f, n, R){   // golden motes drawn in toward his body
+  for(let i = 0; i < n; i++){ const a = Math.random() * 6.283, r = R * (.55 + Math.random() * .6);
+    G.parts.push({x:f.x + Math.cos(a) * r, y:f.y - 26 + Math.sin(a) * r * .8, vx:-Math.cos(a) * r * 3.4, vy:-Math.sin(a) * r * 2.7 - 120, life:.3 + Math.random() * .2, col:GT_COL[i & 3]}); }
+}
+function gtBad(f, x, y){   // is his body box (x = middle, y = feet) outside the arena or inside a solid block?
+  const hw = f.w / 2;
+  if(x < 30 || x > W - 30 || y < f.c.fly.ceil) return true;
+  return G.P.some(p => p.type === 'solid' && x + hw > p.x && x - hw < p.x + p.w && y > p.y + 2 && y - f.h < p.y + p.h);
+}
+function gtClear(f, x0, y0, x1, y1){   // a straight flight with no wall in the way and no platform top he could touch down on (he never lands in the middle of a flight)
+  for(let i = 1; i <= 9; i++){
+    const k = i / 9, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
+    if(gtBad(f, x, y)) return false;
+    for(const p of G.P) if(x > p.x - 8 && x < p.x + p.w + 8 && y > p.y - 30 && y < p.y + 6) return false;
+  }
+  return true;
+}
+function gtPickMove(f){   // a random flight that is not one of the last two patterns, inside the arena, not into a wall, not onto a platform. null = nothing fits (he just hovers and strikes again)
+  const T = f.gt, x0 = f.x, y0 = f.y, top = f.c.fly.ceil + 26;
+  const fresh = GT_PATS.filter(p => !T.last.includes(p) && !(p === 'rev' && !T.ld)), any = GT_PATS.filter(p => !(p === 'rev' && !T.ld));   // never one of the last two; if nothing fits, anything that does
+  for(let tries = 0; tries < 28; tries++){
+    const pool = tries < 16 && fresh.length ? fresh : any, pat = pool[Math.floor(Math.random() * pool.length)], L = x0 - 40, R = W - 40 - x0;
+    let sx = Math.random() < L / Math.max(1, L + R) ? -1 : 1, dx, dy;           // more room on one side = more likely to fly that way (no getting stuck at a wall)
+    if(pat === 'rev') sx = -T.ld;                                                 // SUDDEN REVERSE: the other way from the last flight
+    if(pat === 'horiz'){ dx = gtRnd(300, 460); dy = gtRnd(-55, 20); }
+    else if(pat === 'up'){ dx = gtRnd(200, 340); dy = -gtRnd(170, 260); }
+    else if(pat === 'down'){ dx = gtRnd(200, 340); dy = gtRnd(150, 240); }
+    else if(pat === 'rev'){ dx = gtRnd(340, 480); dy = gtRnd(-60, 60); }
+    else{ dx = gtRnd(80, 170); dy = gtRnd(250, 360); }                            // HIGH-SPEED DIVE: steep
+    const x1 = clampN(x0 + sx * dx, 60, W - 60), gy = groundAt(x1, y0 - 10), y1 = clampN(y0 + dy, top, gy == null ? H - 130 : gy - 52);
+    const ddx = x1 - x0, ddy = y1 - y0, D = Math.hypot(ddx, ddy);
+    if(D < (pat === 'dive' ? 190 : 150) || (pat === 'up' && ddy > -90) || ((pat === 'down' || pat === 'dive') && ddy < 90)) continue;
+    if(!gtClear(f, x0, y0, x1, y1)) continue;
+    return {pat, x:x1, y:y1, ux:ddx / D, uy:ddy / D, D};
+  }
+  return null;
+}
+function gtNearest(f){ let b = null, bd = 1e9; foesOf(f).forEach(e => { if(e.hp <= 0) return; const dd = Math.hypot(e.x - f.x, e.y - f.y); if(dd < bd){ bd = dd; b = e; } }); return b; }
+function gtPrep(f, d){   // pick the next flight, then the wings go up and back (anticipation)
+  const T = f.gt, mv = gtPickMove(f);
+  T.mv = mv; T.mt = 0; T._h = {};
+  if(mv){
+    T.pat = mv.pat; T.ux = mv.ux; T.uy = mv.uy; T.tx = mv.x; T.ty = mv.y;
+    T.last.push(mv.pat); if(T.last.length > 2) T.last.shift();
+    if(Math.abs(mv.ux) > .12){ T.ld = mv.ux > 0 ? 1 : -1; f.face = T.ld; }        // he turns the way he will fly
+    T.Tt = clampN(mv.D / (mv.pat === 'dive' ? 950 : 720), .34, .66) * (mv.pat === 'rev' ? .88 : 1);
+    T.vpk = mv.D * 2.3 / T.Tt * (mv.pat === 'rev' ? 1.12 : 1);                       // speed profile v = vpk (1 - u)^1.3 covers exactly D: a hard push that eases off
+  }else{ T.pat = 'none'; T.ux = f.face; T.uy = 0; }
+  gtSet(f, 'prep', T.pat === 'rev' ? d.prepRev : d.prep);
+  gtMotes(f, 10, 46);
+}
+function gtFeather(f, d, tg){   // ONE feather leaves one of his wings (art.js writes where they are in f._gtP) and homes in on the target
+  const T = f.gt, m = Math.max(0, Math.ceil(T.mx - T.fe - 1e-6)), P = f._gtP && f._gtP[m];
+  const px = P ? P.x : f.x - f.face * 14, py = P ? P.y : f.y - 30, pa = P ? P.a : (f.face > 0 ? -2.6 : -.5);
+  T.fe = Math.max(0, T.fe - 1);
+  const a0 = pa + gtRnd(-.4, .4), sp0 = d.fspeed * gtRnd(.35, .55);
+  (G.sh = G.sh || []).push({id:f.c.id, c:f.c, idx:f.idx, team:f.team, A:T._A, x:px, y:py, vx:Math.cos(a0) * sp0, vy:Math.sin(a0) * sp0, r:d.fr, life:d.flife, age:0, kind:'gt', cl:0, crit:false,
+    home:{tg:tg.idx, turn:d.fturn * gtRnd(.8, 1.2), spd:d.fspeed * gtRnd(.88, 1.12), acc:d.facc}});
+  for(let i = 0; i < 4; i++) G.parts.push({x:px, y:py, vx:Math.cos(a0) * 200 + (Math.random() - .5) * 160, vy:Math.sin(a0) * 200 + (Math.random() - .5) * 160, life:.25 + Math.random() * .2, col:GT_COL[i & 3]});
+}
+function gtHome(s, dt){   // golden feather: turns toward its target while it flies (called from the shot loop)
+  const H = s.home, t = G.f[H.tg];
+  if(!t || t.dead || t.hp <= 0) return;
+  const a = Math.atan2(s.vy, s.vx), want = Math.atan2(t.y - t.h * .5 - s.y, t.x - s.x), da = ((want - a + 9.4248) % 6.2832) - 3.1416;
+  const tr = H.turn * (.3 + .7 * Math.min(1, s.age / .3)) * dt, sp = Math.min(H.spd, Math.hypot(s.vx, s.vy) + H.acc * dt), na = a + clampN(da, -tr, tr);
+  s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp;
+}
+function gtRam(f, d, T){   // the flap itself hurts a little: once per enemy per flight, a small knock along the flight
+  foesOf(f).forEach(e => {
+    if(e.inv > 0 || e.hp <= 0 || e.capturedBy != null || e.slam || T._h[e.idx]) return;
+    if(Math.hypot(e.x - f.x, (e.y - e.h / 2) - (f.y - f.h / 2)) > 38 + e.w / 2) return;
+    T._h[e.idx] = 1;
+    const A = skillA({kind:'goldentempest', dmg:d.cdmg, kbx:.5, kby:.3, stunx:.7, shake:.3, hitstop:.02}, {hid:++HID, time:.3, cd:.3});
+    LASTDMG = -1; hurt(e, {c:f.c, A, face:Math.sign(T.ux) || f.face, src:f});
+    if(LASTDMG < 0 || e.hp <= 0) return;
+    e.vx = T.ux * d.ckb; e.vy = T.uy * d.ckb * .4 - 160;
+    for(let i = 0; i < 8; i++) G.parts.push({x:e.x, y:e.y - e.h / 2, vx:(Math.random() - .5) * 420, vy:(Math.random() - .5) * 420, life:.3, col:GT_COL[i & 3]});
+  });
+}
+function gtBoom(f, d){   // the dive hits the floor: golden explosion + shockwave, heavy damage and knockback around him
+  const T = f.gt, cx = f.x, cy = f.y, R = d.exR;
+  foesOf(f).forEach(e => {
+    if(e.hp <= 0 || e.inv > .2 || e.capturedBy != null || e.slam) return;
+    const dx = e.x - cx, dy = (e.y - e.h / 2) - (cy - 20), dd = Math.hypot(dx, dy);
+    if(!(dd <= R || (Math.abs(e.y - cy) < 90 && Math.abs(dx) <= R * 1.35))) return;   // the blast itself, plus the shockwave running along the floor
+    const A = skillA({kind:'goldentempest', dmg:d.exdmg * (1 - Math.min(1, dd / (R * 1.35)) * .35), kbx:d.exkbx, kby:d.exkby, stunx:d.exstun, shake:1.6, hitstop:.07}, {hid:++HID, time:.4, cd:.4});
+    hurt(e, {c:f.c, A, face:Math.sign(dx) || f.face, src:f});
+  });
+  G.shake = Math.max(G.shake, 1); G.hs = Math.max(G.hs || 0, .09);
+  G.waves.push({x:cx, y:cy - 6, r:R * .5, life:.28, max:.28, col:'#ffffff', fill:'#fff3bd'}, {x:cx, y:cy - 6, r:R, life:.5, max:.5, col:'#fff6c4', fill:'#ffd24a'}, {x:cx, y:cy - 6, r:R * 1.35, life:.75, max:.75, col:'#ffe39a', fill:'#d8a63a'});
+  G.rings.push({x:cx, y:cy - 8, life:.3}, {x:cx, y:cy - 4, life:.45});
+  for(let i = 0; i < 90; i++){ const a = Math.random() * 6.283, v = 200 + Math.random() * 760; G.parts.push({x:cx, y:cy - 10, vx:Math.cos(a) * v, vy:Math.sin(a) * v * .8 - 260, life:.4 + Math.random() * .5, col:GT_COL[i & 3]}); }
+  for(let i = 0; i < 36; i++){ const s2 = i % 2 ? 1 : -1; G.parts.push({x:cx + s2 * Math.random() * 30, y:cy - 2, vx:s2 * (260 + Math.random() * 720), vy:-Math.random() * 150, life:.45, col:i % 3 ? '#e9d9a8' : '#fff6c4'}); }   // dust + gold along the floor
+  G.pops.push({x:cx, y:cy - f.h - 30, txt:'DIVINE IMPACT', life:1});
+  f.vx = 0; f.vy = 0; T.arm = false; gtSet(f, 'exh', d.exhaust); T.fl = .4;
+}
+function gtEnd(f, ok){   // back to normal (ok = ran to the end of the exhaustion; false = cut short by a freeze / grab / death)
+  f.gt = null; f.atk = 0; if(f.A && f.A.skill === 'goldentempest') f.A = f.base || f.K.basic;
+  if(f.c.fly){ const F = flyOf(f); F.left = f.c.fly.flaps; F.cd = 0; F.buf = 0; F.lift = 0; }
+}
+function gtStep(f, o, dt){
+  const T = f.gt, d = f.K.ultimate;
+  if(!d || d.kind !== 'goldentempest' || f.hp <= 0){ gtEnd(f, false); return; }
+  T.pt += dt; if(T.fl > 0) T.fl -= dt;
+  const ph = T.ph, p = Math.min(1, T.pt / T.pd);
+  // feathers grow back while he flies / hovers / recovers
+  if(T.fe < T.mx && ph !== 'morph' && ph !== 'strike') T.fe = Math.min(T.mx, T.fe + d.regen * dt * (ph === 'exh' ? .6 : 1));   // (not while the volley is leaving: the wings are bare for a moment, then grow back during the next flight)
+  if(ph !== 'exh'){ f.stun = 0; f.atk = 0; f.charging = false; f.comboT = 0; }
+  const brake = k => { f.vx *= Math.exp(-k * dt); f.vy *= Math.exp(-k * dt); };
+  if(ph === 'morph'){
+    if(T.hy == null){ const gy = groundAt(f.x, f.y - 6); T.hy = Math.max(f.c.fly.ceil + 30, gy != null && f.y > gy - 74 ? gy - 74 : f.y); f.gr = false; }   // he lifts off the floor to hover
+    f.vx = approach(f.vx, 0, 3000 * dt); f.vy = f.y > T.hy + 2 ? Math.max(-380, (T.hy - f.y) * 7) : approach(f.vy, 0, 3000 * dt);
+    T.gold = clampN(p / .7, 0, 1);
+    if(Math.random() < dt * 70 * p) gtMotes(f, 1, 58);
+    if(!T.flashed && p >= .78){ T.flashed = true; T.fl = .4; G.shake = Math.max(G.shake, .35);   // the golden flash: the transformation is complete
+      G.waves.push({x:f.x, y:f.y - 26, r:190, life:.38, max:.38, col:'#ffffff', fill:'#ffd24a'}); G.rings.push({x:f.x, y:f.y - 26, life:.35});
+      for(let i = 0; i < 46; i++){ const a = Math.random() * 6.283, v = 160 + Math.random() * 520; G.parts.push({x:f.x, y:f.y - 26, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.4 + Math.random() * .4, col:GT_COL[i & 3]}); } }
+    if(T.pt >= T.pd){ T.gold = 1; gtPrep(f, d); }
+  }
+  else if(ph === 'prep'){
+    brake(9); f.vy += Math.sin(G.t * 9) * 10 * dt;                               // hovers, a small bob
+    if(Math.random() < dt * 60) gtMotes(f, 1, 40);
+    if(Math.random() < dt * 30) G.parts.push({x:f.x - f.face * 18, y:f.y - 36 + Math.random() * 20, vx:-f.face * (80 + Math.random() * 120), vy:-30, life:.3, col:'#f4f9ff'});   // wind gathers behind the wings
+    if(T.pt >= T.pd){
+      if(!T.mv){ gtSet(f, 'strike', d.strike); T.sv = false; }                   // nowhere to fly: strike from here
+      else{ gtSet(f, 'flap', d.flapT); G.shake = Math.max(G.shake, .22);        // THE FLAP: the downstroke throws him
+        G.rings.push({x:f.x, y:f.y - 30, life:.22}); G.waves.push({x:f.x - T.ux * 12, y:f.y - 30 - T.uy * 12, r:70, life:.22, max:.22, col:'#f4f9ff', fill:'#ffe39a'});
+        for(let i = 0; i < 18; i++){ const a = Math.atan2(-T.uy, -T.ux) + (Math.random() - .5) * 1.6, v = 140 + Math.random() * 420; G.parts.push({x:f.x, y:f.y - 30, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.3 + Math.random() * .3, col:i % 3 ? '#f4f9ff' : GT_COL[i & 3]}); } }
+    }
+  }
+  else if(ph === 'flap' || ph === 'fly'){
+    T.mt += dt; const u = Math.min(1, T.mt / T.Tt), v = T.vpk * Math.pow(1 - u, 1.3);
+    const nx = f.x + T.ux * v * dt, ny = f.y + T.uy * v * dt;
+    if(gtBad(f, nx, ny) || u >= 1){ f.vx = f.vy = 0; gtSet(f, 'strike', d.strike); T.sv = false; }   // arrived (or a wall: he stops there)
+    else{
+      f.vx = T.ux * v; f.vy = T.uy * v; if(Math.abs(T.ux) > .12) f.face = T.ux > 0 ? 1 : -1;
+      if(ph === 'flap' && T.pt >= d.flapT){ T.ph = 'fly'; T.pt = 0; T.pd = Math.max(.05, T.Tt - d.flapT); }
+      gtRam(f, d, T);
+      if(Math.random() < dt * 110){ const sp = Math.min(1, v / 500);   // golden feather trail + wind
+        G.parts.push({x:f.x + (Math.random() - .5) * 26, y:f.y - 14 - Math.random() * 28, vx:-T.ux * (60 + Math.random() * 200) + (Math.random() - .5) * 90, vy:-T.uy * (60 + Math.random() * 200) - 40 + (Math.random() - .5) * 90, life:.28 + Math.random() * .3 * sp, col:Math.random() < .55 ? GT_COL[(Math.random() * 4) | 0] : '#f4f9ff'}); }
+    }
+  }
+  else if(ph === 'strike'){
+    brake(11);
+    if(!T.sv){   // arrived: nearest enemy NOW (never a locked first target), ALL feathers leave the wings one after another
+      T.sv = true; T._q = [];
+      const e = gtNearest(f);
+      if(e && T.fe >= 1){
+        T.tg = e.idx; if(Math.abs(e.x - f.x) > 8) f.face = e.x > f.x ? 1 : -1;
+        T._A = skillA({kind:'goldentempest', dmg:d.fdmg, kbx:.02, kby:.02, stunx:.05, shake:.08, noHitstop:true}, {hid:++HID, time:.3, cd:.3});
+        for(let i = 0, n = Math.floor(T.fe); i < n; i++) T._q.push(.06 + i * d.stag + Math.random() * .02);
+        G.rings.push({x:f.x, y:f.y - 30, life:.2});
+      }
+    }
+    while(T._q && T._q.length && T._q[0] <= T.pt){ T._q.shift(); const e = G.f[T.tg]; if(e && !e.dead && e.hp > 0) gtFeather(f, d, e); else T._q.length = 0; }   // (the target left the match: the rest stay on the wings)
+    if(Math.random() < dt * 40) gtMotes(f, 1, 34);
+    if(T.pt >= T.pd){
+      T.n++;
+      if(T.n >= d.flights){ gtSet(f, 'fgather', d.gather); T.gx = null; }
+      else gtPrep(f, d);
+    }
+  }
+  else if(ph === 'fgather'){
+    brake(10);
+    if(T.gx == null){   // where the dive will land: the enemy's platform if there is one, else the platform he is over
+      const e = gtNearest(f); let x = e ? e.x : f.x, gy = e ? groundAt(x, e.y - 10) : null;
+      if(gy == null){ x = f.x; gy = groundAt(x, f.y - 10); }
+      if(gy == null){ const q = G.P[0]; x = q.x + q.w / 2; gy = q.y; }
+      T.gx = clampN(x, 70, W - 70); T.gy = gy;
+    }
+    T.gold = 1; if(Math.random() < dt * 140) gtMotes(f, 2, 80 - 40 * p);
+    f.face = T.gx > f.x ? 1 : -1;
+    if(T.pt >= T.pd){ gtSet(f, 'fup', d.upT); f.vy = -d.upV; G.shake = Math.max(G.shake, .4); G.rings.push({x:f.x, y:f.y - 30, life:.3});
+      G.waves.push({x:f.x, y:f.y - 30, r:120, life:.3, max:.3, col:'#ffffff', fill:'#ffd24a'});
+      for(let i = 0; i < 30; i++){ const a = Math.PI / 2 + (Math.random() - .5) * 1.4, v = 200 + Math.random() * 500; G.parts.push({x:f.x + (Math.random() - .5) * 30, y:f.y - 20, vx:Math.cos(a) * v * .6, vy:Math.sin(a) * v, life:.4 + Math.random() * .3, col:i % 3 ? '#f4f9ff' : GT_COL[i & 3]}); } }
+  }
+  else if(ph === 'fup'){
+    f.vy = -d.upV * Math.pow(1 - p, 1.2); f.vx = approach(f.vx, clampN((T.gx - f.x) * 1.2, -330, 330), 2200 * dt);
+    if(Math.random() < dt * 120) G.parts.push({x:f.x + (Math.random() - .5) * 24, y:f.y - Math.random() * 40, vx:(Math.random() - .5) * 120, vy:120 + Math.random() * 260, life:.3, col:GT_COL[(Math.random() * 4) | 0]});
+    if(T.pt >= T.pd || f.y <= f.c.fly.ceil + 2){ gtSet(f, 'fhang', d.hang); f.vx = f.vy = 0; }
+  }
+  else if(ph === 'fhang'){
+    brake(14); if(Math.random() < dt * 120) gtMotes(f, 2, 60);
+    if(T.pt >= T.pd){ gtSet(f, 'dive', 3); f.vy = 300; f.vx = 0; G.rings.push({x:f.x, y:f.y - 30, life:.3}); }
+  }
+  else if(ph === 'dive'){
+    f.vy = approach(f.vy, d.diveV, d.diveAcc * dt); f.vx = clampN((T.gx - f.x) * 8, -900, 900); f.face = T.gx > f.x ? 1 : (T.gx < f.x ? -1 : f.face);   // head first, steering onto the landing spot
+    G.shake = Math.max(G.shake, .12);
+    for(let i = 0; i < 3; i++) G.parts.push({x:f.x + (Math.random() - .5) * 22, y:f.y - 52 + Math.random() * 36, vx:(Math.random() - .5) * 110, vy:-80 - Math.random() * 200, life:.3 + Math.random() * .25, col:i % 3 ? GT_COL[(Math.random() * 4) | 0] : '#ffffff'});
+    if(f.gr || f.y >= T.gy - 1 || T.pt > 2.5 || f.y > H + 60){ if(f.y > H) f.y = Math.min(f.y, T.gy); gtBoom(f, d); }
+  }
+  else if(ph === 'exh'){   // exhausted: slow walk only (no jump / flap, no skills, no attacks), he can be hit and knocked back
+    T.gold = Math.max(0, 1 - p * 1.15);
+    if(f.stun > 0 || f.frz > 0) f.vx = approach(f.vx, 0, (f.gr ? 1500 : 200) * dt);
+    else{ const dir = f.rootT > 0 ? 0 : f.in.r - f.in.l; if(dir) f.face = dir; f.vx = approach(f.vx, dir * f.c.spd * 52 * d.exSlow, (f.gr ? 3000 : 500) * dt); }
+    if(Math.random() < dt * 22 * (1 - p)) G.parts.push({x:f.x + (Math.random() - .5) * 30, y:f.y - 10 - Math.random() * 40, vx:(Math.random() - .5) * 40, vy:-40 - Math.random() * 60, life:.5, col:GT_COL[(Math.random() * 4) | 0]});   // the last golden motes drift off
+    if(T.pt >= T.pd){ T.fe = T.mx; gtEnd(f, true); }
+  }
+}
 // CAN[kind](f, o, d) = a skill that is only allowed to cast when this is true. If it is false the cast is cancelled and NO cooldown is used.
 const CAN = {
 
   goo(f){ return !f.goo; },                               // Bear I: already coated = nothing happens (the cooldown has not started yet either)
   gravebound(f){ return !!f.gr && !!platUnder(f); },   // Nethros I: the hands crawl along the floor he stands on
   damned(f){ return !!f.gr && !!platUnder(f); },       // Nethros II: summon skeletons from the ground
-  fallendescent(f){ return !f.descent; },               // Nethros Ultimate: dive (castable from ground or air)
+  fallendescent(f, o, d, ax, ay, m){ return !f.descent && !!descentAim(f, o, d, ax, ay, m); },   // Nethros Ultimate: dive (castable from ground or air) - needs ground under the aimed spot (d.failTxt otherwise)
   finalcurtain(f){ return !f.fc && !(f.rec > 0) && !f.fl; },
+  beastleap(f, o, d, ax, ay, m){ return !(f.bl && typeof f.bl === 'object') && !f.tn && !!groundAim(f, o, d, ax, ay, m); },   // Pellorin's monster I: there must be ground at the chosen spot
+  beasttantrum(f, o, d){ return !(f.bl && typeof f.bl === 'object') && !f.tn && tnTarget(f, o, d) != null; },                  // Pellorin's monster II: an enemy close enough to grab
   grandentrance(f, o, d, ax, ay, m){ return !!groundAim(f, o, d, ax, ay, m); },
   wintergrasp(f, o, d, ax, ay, m){ return !!groundAim(f, o, d, ax, ay, m); },         // there must be ground at the chosen spot
   crystalcoffin(f, o, d, ax, ay, m){ return !!groundAim(f, o, d, ax, ay, m); },
@@ -1825,6 +2074,7 @@ const CAN = {
     if(!o || o.inv > .2 || o.slaughter || o.capturedBy != null || o.onsl) return false;
     return Math.hypot(o.x - f.x, (o.y - o.h / 2) - (f.y - f.h / 2)) <= (d.range || 300);
   },
+  goldentempest(f, o, d){ return !f.gt; },   // never twice at once
   heavensverdict(f, o, d){ return !!o && o.inv <= .2 && Math.hypot(o.x - f.x, o.y - f.y) <= d.range; },   // an enemy inside the casting range (not spawn-protected)
   slaughterhouse(f, o, d){
     if(!o || o.inv > .2 || o.slaughter || o.capturedBy != null) return false;           // not while they are spawn-protected or already caught
@@ -1834,20 +2084,21 @@ const CAN = {
 function castSkill(f, o, q){
   const d = slotDef(f, q.i); if(!d || !SKILLS[d.kind]) return;
   if(f.snipe) return;                                         // aiming the sniper rifle: no skills until he lets go
-  if(f.fc || f.rec > 0 || f.fl) return;                       // Final Curtain: the beast has NO skills, and he cannot act while he recovers
+  if(f.gt) return;                                            // Golden Tempest: no other skill and no second ultimate until it is over
+  if((f.fc && (q.i > 1 || (f.bl && typeof f.bl === 'object') || f.tn)) || f.rec > 0 || f.fl) return;   // Final Curtain: the beast only has its own two skills (once each), nothing while it leaps / smashes, and he cannot act while he recovers
   if(f.atk > 0 && f.A && (f.A.skill === 'quake' || f.A.skill === 'flurry' || f.A.skill === 'eruption')) return;      // the ultimate wind-up cannot be cancelled by another skill
   if(f.ice && f.ice.ph === 'cast') return;                    // neither can the Ice Age cast
   if(f.mp && f.mp.ph === 'cast') return;                      // nor Masterpiece
   if(G.sov && G.sov.src === f && G.sov.ph === 'cast') return;  // nor System Override
   if(f.rootT > 0 && (['rush', 'wingroll', 'shadowstep', 'shadowhook', 'sacredcharge', 'lightningstep'].includes(d.kind) || (d.kind === 'replicate' && f.shadows.length))){ if(f === G.f[0]) G.pops.push({x:f.x, y:f.y - f.h - 14, txt:'TRAPPED', life:.7}); return; }   // Crystal Coffin: no dashes / teleports out of the ice
   let slot = 0;
-  if(q.i < 2){ slot = f.sk[q.i].cd.findIndex(c => c <= 0); if(slot < 0) return; } else if(f.uc > 0) return;
+  if(q.i < 2){ if(f.fc){ if(f.fc.used[q.i] || f.stun > 0 || f.frz > 0) return; } else { slot = f.sk[q.i].cd.findIndex(c => c <= 0); if(slot < 0) return; } } else if(f.uc > 0) return;
   let ax = q.ax, ay = q.ay;
   if(!d.aim || !q.drag){ ax = f.face; ay = 0; }               // tap / key / non-aimed skill = straight ahead
   const mm = (d.aim && q.drag) ? (q.m ?? 1) : null;            // how far the finger was dragged (0..1); null = a tap
   if(CAN[d.kind] && !CAN[d.kind](f, o, d, ax, ay, mm)){ if(f === G.f[0]) G.pops.push({x:f.x, y:f.y - f.h - 14, txt:d.failTxt || 'TOO FAR', life:.7}); return; }   // not allowed right now: cancel, keep the cooldown
   if(Math.abs(ax) > .12) f.face = ax > 0 ? 1 : -1;            // turn toward the aim
-  if(q.i < 2) f.sk[q.i].cd[slot] = d.toggle ? 0 : (d.recharge || d.cd || 5); else f.uc = d.cd || 30;   // toggle skills start their cooldown when turned OFF
+  if(q.i < 2){ if(f.fc) f.fc.used[q.i] = true; else f.sk[q.i].cd[slot] = d.toggle ? 0 : (d.recharge || d.cd || 5); } else f.uc = d.cd || 30;   // toggle skills start their cooldown when turned OFF (the monster's skills are just marked as used)
   f.comboT = 0; f.charging = false; f.chg = 0; f.aqB = 0;      // a skill cancels a basic swing in progress
   SKILLS[d.kind](f, o, d, ax, ay, mm);
   if(q.i === 2) startCine(f, d);                              // ULTIMATE: camera zoom + name banner for every hero (drawCine)
@@ -1944,6 +2195,113 @@ function pqStep(f, o, dt){
   }
   if(!Z.hit){ Z.hit = true; f.x = Z.x1; f.y = Z.y1; f.gr = true; f.jumps = 2; G.hs = Math.max(G.hs || 0, .05); paintBurst(f, Z.d, f.x, f.y - 6); }   // the smash
   if(Z.t >= Z.T) pqEnd(f);
+}
+// ---- PELLORIN'S MONSTER (the Final Curtain beast): SAVAGE LEAP (f.bl) and THE TANTRUM (f.tn) ----
+// SAVAGE LEAP: f.bl = {t, d, x0, y0, x1, y1, T0, T1, T2, T, H, up, hit}. crouch (T0) -> arc (T1) -> landing shockwave -> recover (T2). A hit / freeze / grab before the landing cancels it (the monster falls).
+function blEnd(f){ f.bl = 0; if(f.A && f.A.skill === 'beastleap'){ f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .2); } }
+function blLand(f, Z){   // the shockwave
+  const d = Z.d, x = Z.x1, y = Z.y1;
+  G.shake = Math.max(G.shake, .55); G.hs = Math.max(G.hs || 0, d.hitstop || .1);
+  G.waves.push({x, y:y - 4, r:d.radius, life:.4, max:.4, col:'#ff4d5e', fill:'#5b0f1c'}); G.waves.push({x, y:y - 4, r:d.radius * .62, life:.28, max:.28, col:'#ffd479', fill:'#8a0f1f'}); G.rings.push({x, y:y - 6, life:.35});
+  for(let i = 0; i < 46; i++){ const a = Math.random() * Math.PI, v = 160 + Math.random() * 520; G.parts.push({x:x + (Math.random() - .5) * d.radius * .8, y:y - 2, vx:Math.cos(a) * v * (Math.random() < .5 ? 1 : -1) * .9, vy:-Math.sin(a) * v, life:.55, col:['#8a6a4a', '#d9b38c', '#5b2a6e', '#8a0f1f', '#efe3c8'][i % 5]}); }
+  for(const e of foesOf(f)){
+    if(e.inv > 0 || e.capturedBy != null) continue;
+    const dxe = Math.max(0, Math.abs(e.x - x) - e.w / 2), dye = Math.max(0, (y - e.y) - 36);        // far above the landing = not hit
+    if(Math.hypot(dxe, dye * 1.4) > d.radius) continue;
+    const A = skillA(d, {hid:Z.hid, fixed:d.fixed, kbx:d.kbx, kby:d.kby, stunx:d.stunx, shake:d.shake, hitstop:d.hitstop});
+    hurt(e, {c:f.c, A, face:Math.sign(e.x - x) || f.face, src:f});
+  }
+}
+function blStep(f, o, dt){
+  const Z = f.bl; Z.t += dt; f.vx = f.vy = 0;
+  if(Z.t < Z.T0){ f.gr = true; return; }                                                       // the crouch: planted, rooted
+  if(Z.t < Z.T0 + Z.T1){
+    if(!Z.up){ Z.up = true; G.shake = Math.max(G.shake, .18); G.rings.push({x:f.x, y:f.y - 4, life:.3}); for(let i = 0; i < 16; i++) G.parts.push({x:f.x + (Math.random() - .5) * 50, y:f.y, vx:(Math.random() - .5) * 520, vy:-Math.random() * 300, life:.45, col:['#d9b38c', '#8a6a4a'][i % 2]}); }
+    const k = (Z.t - Z.T0) / Z.T1;
+    f.x = Z.x0 + (Z.x1 - Z.x0) * k; f.y = Z.y0 + (Z.y1 - Z.y0) * k - Z.H * 4 * k * (1 - k); f.gr = false;   // an arc to the spot
+    return;
+  }
+  if(!Z.hit){ Z.hit = true; f.x = Z.x1; f.y = Z.y1; f.gr = true; f.jumps = 2; blLand(f, Z); }
+  if(Z.t >= Z.T) blEnd(f);
+}
+// THE TANTRUM: f.tn = {t, d, o (victim), ph, pt, k, x0, ox, oy, vx, vy, rot}. ph: 'reach' (lunge to his feet + grab) -> 'lift' (pick him up) -> 'swing' (over the head to the other side) -> 'hold' (smashed on the ground, damage) -> next swing ... -> 'rec'.
+// The victim is on a circle around the monster's shoulder (radius = arm + half his height), upside down at the bottom and upright at the top. He is held by f.capturedBy (cannot act) and drawn rotated by o.capRot.
+function tnTarget(f, o, d){   // the enemy to grab: close enough, not protected, not already caught
+  const v = o; if(!v || v.dead || v.hp <= 0 || v.inv > .2 || v.capturedBy != null || v.slam || v.slaughter || v.onsl) return null;
+  const dx = Math.abs(v.x - f.x) - (f.w + v.w) / 2;
+  return dx <= d.grab && Math.abs((v.y - v.h / 2) - (f.y - f.h / 2)) < f.h * .55 ? v : null;
+}
+function tnRelease(f, kb){
+  const S = f.tn, v = S && S.o; if(!v) return;
+  if(v.capturedBy === f.idx){ v.capturedBy = null; v.capRot = 0; v.inv = Math.max(v.inv, kb ? 0 : .3); }
+}
+function tnEnd(f, cancel){
+  const S = f.tn; if(!S) return;
+  tnRelease(f, false); f.tn = null;
+  if(f.A && f.A.skill === 'beasttantrum'){ f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .25); }
+}
+function tnGeom(f, S){   // shoulder + arm circle
+  const v = S.o, sx = f.x + f.face * 8, sy = f.y - f.h * .74, drop = (f.y - v.h / 2) - sy, R = Math.max(112, drop + 10);
+  const a0 = Math.acos(clampN(drop / R, -1, 1));                              // angle (from straight down) where the victim lies on the ground in front
+  return {sx, sy, R, a0};
+}
+function tnPose(f, S, g, alpha){   // put the victim on the circle at angle alpha (0 = straight down, PI = straight up, positive = toward the front)
+  const v = S.o, ux = Math.sin(alpha) * f.face, uy = Math.cos(alpha);
+  v.x = g.sx + ux * g.R; v.y = g.sy + uy * g.R + v.h / 2;
+  v.capRot = Math.atan2(ux, -uy);                                              // head points away from his hand
+  S.vx = v.x; S.vy = v.y - v.h / 2; S.alpha = alpha;
+}
+function tnStep(f, o, dt){
+  const S = f.tn, d = S.d, v = S.o; S.t += dt; S.pt += dt; f.vx = f.vy = 0; f.gr = true; f.in.l = f.in.r = 0;
+  if(f.stun > 0 || f.frz > 0){ tnEnd(f, true); return; }                       // knocked out of it: he drops the enemy
+  if(S.ph === 'rec'){ if(S.pt >= (d.recover || .35)) tnEnd(f, false); return; }   // the last smash is done: a short recovery
+  if(!v || v.dead || v.hp <= 0 || (S.ph !== 'reach' && v.capturedBy !== f.idx)){ tnEnd(f, true); return; }
+  const g = S.ph === 'reach' ? null : tnGeom(f, S);
+  if(S.ph === 'reach'){                                                         // lunge to his feet
+    const k = Math.min(1, S.pt / d.reach), e = k * k * (3 - 2 * k), gap = (f.w + v.w) / 2 + 6, dir = Math.sign(v.x - f.x) || f.face;
+    f.face = dir; const tx = clampN(v.x - dir * gap, 30, W - 30), pl = platBelow(f.x, f.y - 4);
+    f.x = S.x0 + (tx - S.x0) * e; if(pl) f.x = clampN(f.x, pl.x + f.w / 2, pl.x + pl.w - f.w / 2);
+    if(S.pt >= d.reach){
+      if(!tnTarget(f, v, {grab:d.grab + 24})){ tnEnd(f, false); G.pops.push({x:f.x, y:f.y - f.h - 14, txt:'MISSED', life:.6}); return; }   // he got away
+      v.capturedBy = f.idx; v.vx = v.vy = 0; v.atk = 0; v.stun = 0; v.rush = null; v.hk = null; v.skq = null; v.charging = false; v.chg = 0; v.gr = false; v.capRot = 0;
+      S.ph = 'lift'; S.pt = 0; S.ox = v.x; S.oy = v.y;
+      G.rings.push({x:v.x, y:v.y - 4, life:.25}); G.shake = Math.max(G.shake, .15); G.pops.push({x:v.x, y:v.y - v.h - 20, txt:'GOT YOU', life:.7});
+      for(let i = 0; i < 10; i++) G.parts.push({x:v.x, y:v.y - 4, vx:(Math.random() - .5) * 300, vy:-Math.random() * 220, life:.4, col:'#8a0f1f'});
+    }
+    return;
+  }
+  v.vx = v.vy = 0; v.atk = 0; v.stun = 0; v.gr = false; v.skq = null; v.rush = null; v.hk = null; v.charging = false;
+  const slamFrom = (n) => n % 2 === 0 ? g.a0 : Math.PI * 2 - g.a0;               // the swing starts on the front side, then back, front, back ...
+  if(S.ph === 'lift'){                                                          // from where he was caught to the front smash spot (and a little up)
+    const k = Math.min(1, S.pt / d.lift), e = k * k * (3 - 2 * k);
+    tnPose(f, S, g, slamFrom(0));
+    const tx = v.x, ty = v.y; v.x = S.ox + (tx - S.ox) * e; v.y = S.oy + (ty - S.oy) * e - Math.sin(k * Math.PI) * 26; v.capRot *= e;
+    if(S.pt >= d.lift){ S.ph = 'swing'; S.pt = 0; S.k = 0; }
+    return;
+  }
+  if(S.ph === 'swing'){
+    const u = Math.min(1, S.pt / d.slamT), e = u + .7 * Math.sin(2 * Math.PI * u) / (2 * Math.PI);   // a whip: fast at the ground, slower over the top
+    const a0 = slamFrom(S.k), a1 = slamFrom(S.k + 1);
+    tnPose(f, S, g, a0 + (a1 - a0) * e);
+    if(u >= 1){
+      S.ph = 'hold'; S.pt = 0; tnPose(f, S, g, a1);
+      const last = S.k >= d.slams - 1, gx = v.x, gy = f.y;
+      G.shake = Math.max(G.shake, last ? .5 : .32); G.hs = Math.max(G.hs || 0, last ? .1 : .06);
+      G.waves.push({x:gx, y:gy - 3, r:last ? 110 : 80, life:.3, max:.3, col:'#ff4d5e', fill:'#5b0f1c'}); G.rings.push({x:gx, y:gy - 4, life:.25});
+      for(let i = 0; i < (last ? 30 : 18); i++){ const a = Math.random() * Math.PI; G.parts.push({x:gx + (Math.random() - .5) * 40, y:gy - 2, vx:Math.cos(a) * (120 + Math.random() * 360), vy:-Math.sin(a) * (120 + Math.random() * 300), life:.5, col:['#d9b38c', '#8a6a4a', '#8a0f1f', '#efe3c8'][i % 4]}); }
+      const dm = d.hits[Math.min(S.k, d.hits.length - 1)];
+      if(last){ tnRelease(f, true); v.vx = v.vy = 0; }                           // let go BEFORE the last smash so its knockback throws him away
+      const A = skillA(d, {hid:S.hid + S.k, fixed:dm, kbx:last ? d.finKbx : 0, kby:last ? d.finKby : 0, stunx:last ? 1.6 : d.stunx, shake:last ? 3.5 : 2.2, hitstop:last ? .12 : .07});
+      hurt(v, {c:f.c, A, face:Math.sign(v.x - f.x) || f.face, src:f});
+      if(last){ S.ph = 'rec'; S.pt = 0; S.o = null; }
+    }
+    return;
+  }
+  if(S.ph === 'hold'){
+    tnPose(f, S, g, slamFrom(S.k + 1));
+    if(S.pt >= d.hold){ S.k++; S.ph = 'swing'; S.pt = 0; }
+    return;
+  }
 }
 // MASTERPIECE (Miette ultimate): f.mp = {ph, t, d, x, y0, Tj, Tp, Tl, T, blasted, ft}. 'cast' = jump up -> paint (symbol grows) -> BLAST (mpBlast) -> drop down. 'fade' = the symbol fades out (drawn only).
 function mpEnd(f, fail){
@@ -2680,76 +3038,150 @@ function drawSkeletons(){
   });
 }
 // ---- FALLEN DESCENT (Nethros Ultimate) ----
+// Phases (C.ph): ascend (white angel shoots up) -> vanish (out of the arena, the landing spot can be steered) -> descend (white angel falls) -> recover (the crash: back to the black reaper, black aura).
+// Numbers: characters/nethros/skills.js. The look lives in characters/nethros/art.js (reads f.descent.ph / .t and f.dkUntil) and in the dfx list below.
+const dfx = o => { (G.dfx = G.dfx || []).push({t:0, life:.6, ...o}); };                                          // G.dfx = [{k, x, y, t, life, ...}]: flash | blast | feather | puff  (host steps them, the guest too through stepFx)
+function featherAt(x, y, c, sp){ const a = Math.random() * 6.283, v = sp * (.3 + Math.random() * .7); return {k:'feather', x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - sp * .25, rot:Math.random() * 6.283, vr:(Math.random() - .5) * 7, life:1.1 + Math.random() * .9, sz:.8 + Math.random() * .7, c, sw:Math.random() * 6.283}; }
+function stepDfx(dt){
+  if(!G.dfx) return;
+  for(const q of G.dfx){
+    q.t += dt;
+    if(q.k === 'feather'){ q.vx *= 1 - 1.6 * dt; q.vy += (70 - q.vy * 1.2) * dt; q.x += (q.vx + Math.sin(q.t * 5 + q.sw) * 16) * dt; q.y += q.vy * dt; q.rot += q.vr * dt; }
+    else if(q.k === 'puff'){ q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 1.2 * dt; q.vy *= 1 - .8 * dt; }
+  }
+  G.dfx = G.dfx.filter(q => q.t < q.life);
+}
 function fallenDescentStep(f, o, dt){
   const C = f.descent, d = C.d; C.t += dt;
-  f.vx = 0; f.vy = 0; f.inv = Math.max(f.inv, 2.5);
-  const T0 = C.T_up, T1 = T0 + C.T_van, T2 = T1 + C.T_down;
+  f.vx = 0; f.vy = 0;
+  const T0 = C.T_up, T1 = T0 + C.T_van, T2 = T1 + C.T_down, R = d.range || 460;
+  if(C.impacted && f.stun > 0){ f.descent = null; f.dkUntil = G.t + 1.2; f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .15); return; }   // hit while getting up (after the invulnerable moment): the recovery is over
+  if(C.t < T2) f.inv = Math.max(f.inv, .12);
+
+  // STEER: while he is in the sky a human can slide the landing spot with left / right (never onto a pit)
+  if(C.t < T1 && f.pl){
+    const dir = (f.in.r ? 1 : 0) - (f.in.l ? 1 : 0);
+    if(dir){
+      const nx = clampN(C.tx + dir * (d.steer || 280) * dt, Math.max(30, C.x0 - R * 1.3), Math.min(W - 30, C.x0 + R * 1.3)), ng = groundAt(nx, C.yr);
+      if(ng != null){ C.tx = nx; C.gy = ng; }
+    }
+  }
 
   if(C.t < T0){
     C.ph = 'ascend';
     const k = C.t / T0;
-    f.y = C.y0 - 280 * (k * k);
+    f.y = C.y0 - (C.y0 + 420) * Math.pow(k, 1.7);
     f.gr = false;
-    for(let i = 0; i < 2; i++) G.parts.push({x: f.x + (Math.random() - .5) * 20, y: f.y + 10, vx: (Math.random() - .5) * 80, vy: 100 + Math.random() * 150, life: .3, col: '#7e22ce'});
+    if(Math.random() < dt * 45) G.parts.push({x:f.x + (Math.random() - .5) * 24, y:f.y + 14, vx:(Math.random() - .5) * 90, vy:120 + Math.random() * 160, life:.35, col:Math.random() < .5 ? '#ffffff' : '#fff0b8'});
+    if(Math.random() < dt * 16) dfx(featherAt(f.x + (Math.random() - .5) * 50, f.y - 20, 'w', 80));
   }else if(C.t < T1){
     C.ph = 'vanish';
-    f.y = -400;
-    if(o && !o.dead){
-      C.tx = approach(C.tx, o.x, 700 * dt);
-      const gy = groundAt(C.tx, -9999);
-      if(gy != null) C.gy = gy;
-    }
+    f.y = -420; f.x = approach(f.x, C.tx, 2400 * dt);
   }else if(C.t < T2){
     C.ph = 'descend';
     const k = (C.t - T1) / C.T_down;
-    f.x = C.tx;
-    f.y = lerp(-300, C.gy - 12, k * k);
+    f.x = C.tx; f.y = lerp(-420, C.gy, k * k);
     f.gr = false;
-    for(let i = 0; i < 4; i++){
-      G.parts.push({x: f.x + (Math.random() - .5) * 36, y: f.y - Math.random() * 20, vx: (Math.random() - .5) * 120, vy: -150 - Math.random() * 200, life: .35, col: i % 2 ? '#3b0764' : '#a855f7'});
-    }
+    for(let i = 0; i < 3; i++) G.parts.push({x:f.x + (Math.random() - .5) * 30, y:f.y - 20 - Math.random() * 50, vx:(Math.random() - .5) * 60, vy:-140 - Math.random() * 160, life:.4, col:i % 2 ? '#ffffff' : '#fff0b8'});
+    if(Math.random() < dt * 40) dfx(featherAt(f.x + (Math.random() - .5) * 60, f.y - 30 - Math.random() * 40, 'w', 60));
   }else{
     C.ph = 'recover';
     f.x = C.tx; f.y = C.gy; f.gr = true;
     if(!C.impacted){
       C.impacted = true;
-      G.shake = Math.max(G.shake, 0.65);
-      G.hs = Math.max(G.hs || 0, d.hitstop || 0.12);
-      G.waves.push({x: f.x, y: f.y - 10, r: d.radius, life: .65, max: .65, col: '#a855f7', fill: '#3b0764'});
-      G.waves.push({x: f.x, y: f.y - 10, r: d.radius * .7, life: .45, max: .45, col: '#c084fc', fill: '#581c87'});
-      G.waves.push({x: f.x, y: f.y - 10, r: d.radius * .38, life: .3, max: .3, col: '#ffffff', fill: '#7e22ce'});
-      G.rings.push({x: f.x, y: f.y - 10, life: .4});
-
-      for(let i = 0; i < 50; i++){
-        const a = Math.random() * 6.283, sp = 180 + Math.random() * 580;
-        G.parts.push({x: f.x, y: f.y - 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: .65, col: i % 3 ? '#7e22ce' : '#c084fc'});
-      }
-      G.pops.push({x: f.x, y: f.y - f.h - 32, txt: 'FALLEN DESCENT', life: 1.1});
-
+      f.inv = Math.max(f.inv, .3);
+      G.shake = Math.max(G.shake, .8);
+      G.hs = Math.max(G.hs || 0, d.hitstop || .12);
+      const cr = []; for(let i = 0; i < 14; i++){ const sd = i % 2 ? 1 : -1; cr.push({sd, l:(.45 + Math.random() * .55) * d.radius, j:Math.random() * 6.283, w:2 + Math.random() * 2}); }
+      dfx({k:'flash', x:f.x, y:f.y - 14, t:0, life:.3, r:120, c:'w'});                                           // the last white of the angel...
+      dfx({k:'blast', x:f.x, y:f.y - 10, gy:f.y, t:0, life:.85, r:d.radius, cr});                                // ...then the BLACK shockwave
+      dfx({k:'blast', x:f.x, y:f.y - 10, gy:f.y, t:0, life:.55, r:d.radius * .55, cr:[]});
+      G.waves.push({x:f.x, y:f.y - 10, r:d.radius, life:.65, max:.65, col:'#8a8a99', fill:'#000000'});
+      G.rings.push({x:f.x, y:f.y - 10, life:.4});
+      for(let i = 0; i < 30; i++) dfx(featherAt(f.x + (Math.random() - .5) * 30, f.y - 26, 'b', 520));            // the wings burn into black feathers
+      for(let i = 0; i < 14; i++) dfx({k:'puff', x:f.x + (Math.random() - .5) * d.radius * 1.1, y:f.y - 6 - Math.random() * 10, vx:(Math.random() - .5) * 90, vy:-40 - Math.random() * 120, r:16 + Math.random() * 20, life:.9 + Math.random() * .7});
+      for(let i = 0; i < 50; i++){ const a = Math.random() * 6.283, sp = 180 + Math.random() * 580; G.parts.push({x:f.x, y:f.y - 8, vx:Math.cos(a) * sp, vy:Math.sin(a) * sp - 60, life:.65, col:i % 3 === 0 ? '#9a9aa8' : i % 3 ? '#0a0a0c' : '#2c2c34'}); }
+      G.pops.push({x:f.x, y:f.y - f.h - 32, txt:'FALLEN DESCENT', life:1.1});
       foesOf(f).forEach(e => {
         if(e.inv > 0 || e.dead) return;
         const dist = Math.hypot(e.x - f.x, (e.y - e.h / 2) - (f.y - 10));
         if(dist <= d.radius){
-          hurt(e, {c: f.c, A: skillA(d, {kbx: d.kbx, kby: d.kby, stunx: d.stunx, dmg: d.dmg, shake: 3}), face: Math.sign(e.x - f.x) || f.face, src: f});
+          hurt(e, {c:f.c, A:skillA(d, {kbx:d.kbx, kby:d.kby, stunx:d.stunx, dmg:d.dmg, shake:3}), face:Math.sign(e.x - f.x) || f.face, src:f});
         }
       });
     }
-    if(C.t >= C.total){ f.descent = null; }
+    if(Math.random() < dt * 55) G.parts.push({x:f.x + (Math.random() - .5) * 26, y:f.y - Math.random() * 40, vx:(Math.random() - .5) * 70, vy:-160 - Math.random() * 200, life:.55, col:Math.random() < .5 ? '#0a0a0c' : '#3a3a44'});   // black aura embers
+    if(C.t >= C.total){ f.descent = null; f.dkUntil = G.t + 1.6; }
   }
+}
+function drawDescentMarker(X, Y, rad, a, pu, rot){   // the landing spot: a white-gold seal on the floor (the real blast radius), used by the aim preview and by the warning while he is in the sky
+  cx.save(); cx.lineCap = 'round';
+  cx.fillStyle = 'rgba(255,244,200,' + (.1 + .1 * pu) * a + ')';
+  cx.beginPath(); cx.ellipse(X, Y - 3, rad, rad * .2, 0, 0, 7); cx.fill();
+  cx.strokeStyle = 'rgba(40,20,70,' + (.3 * a) + ')'; cx.lineWidth = 5.5; cx.stroke();   // dark under-line so the white seal also reads on a bright sky
+  cx.strokeStyle = 'rgba(255,240,190,' + (.85 * a) + ')'; cx.lineWidth = 2.5; cx.setLineDash([8, 6]); cx.stroke(); cx.setLineDash([]);
+  cx.strokeStyle = 'rgba(255,255,255,' + (.75 * a) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.ellipse(X, Y - 3, rad * .45, rad * .09, 0, 0, 7); cx.stroke();
+  for(let i = 0; i < 12; i++){ const an = rot + i * Math.PI / 6; cx.beginPath(); cx.moveTo(X + Math.cos(an) * rad * .45, Y - 3 + Math.sin(an) * rad * .09); cx.lineTo(X + Math.cos(an) * rad * .62, Y - 3 + Math.sin(an) * rad * .124); cx.stroke(); }
+  cx.fillStyle = 'rgba(255,255,255,' + (.9 * a) + ')'; cx.beginPath(); cx.arc(X, Y - 3, 3.5, 0, 7); cx.fill();
+  cx.restore();
 }
 function drawDescentOmen(){
   G.f.forEach(f => {
     const C = f.descent;
     if(!C || C.t >= C.T_up + C.T_van + C.T_down) return;
-    const pu = .5 + .5 * Math.sin(G.t * 14);
-    const rad = (C.d.radius || 240);
+    const T2 = C.T_up + C.T_van + C.T_down, prog = Math.min(1, C.t / T2), pu = .5 + .5 * Math.sin(G.t * (10 + prog * 14)), a = .55 + .45 * prog;
     cx.save();
-    cx.fillStyle = 'rgba(59,7,100,' + (.15 + .12 * pu) + ')';
-    cx.strokeStyle = 'rgba(168,85,247,' + (.6 + .35 * pu) + ')';
-    cx.lineWidth = 2.5; cx.setLineDash([8, 6]);
-    cx.beginPath(); cx.ellipse(C.tx, C.gy - 3, rad * .8, rad * .22, 0, 0, 7); cx.fill(); cx.stroke();
-    cx.setLineDash([]); cx.restore();
+    if(C.ph !== 'ascend'){   // the light the angel falls along: a pale column from the top of the screen to the seal
+      const w = (C.ph === 'descend' ? 26 : 10 + 6 * pu) * (.7 + .3 * prog), g = cx.createLinearGradient(0, C.gy - 900, 0, C.gy);
+      g.addColorStop(0, 'rgba(255,250,225,0)'); g.addColorStop(1, 'rgba(255,250,225,' + (C.ph === 'descend' ? .55 : .22 + .12 * pu) + ')');
+      cx.fillStyle = g; cx.fillRect(C.tx - w / 2, C.gy - 900, w, 900);
+    }
+    drawDescentMarker(C.tx, C.gy, C.d.radius || 240, a, pu, G.t * .6);
+    cx.restore();
   });
+  drawDfx();
+}
+function drawDfx(){
+  if(!G.dfx) return;
+  G.dfx.forEach(q => {
+    const k = Math.min(1, q.t / q.life);
+    cx.save();
+    if(q.k === 'flash'){
+      const r = q.r * (.6 + .8 * k), g = cx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,' + (1 - k) + ')'); g.addColorStop(.45, 'rgba(255,244,205,' + (.55 * (1 - k)) + ')'); g.addColorStop(1, 'rgba(255,244,205,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(q.x, q.y, r, 0, 7); cx.fill();
+    }else if(q.k === 'blast'){   // BLACK shockwave: a dark disc with a thick black band and thin pale rims (so it reads on a dark floor too) + cracks in the floor
+      const e = 1 - Math.pow(1 - k, 3), Rr = Math.max(8, q.r * e), fade = 1 - k;
+      const g = cx.createRadialGradient(q.x, q.y, Rr * .5, q.x, q.y, Rr);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.8, 'rgba(0,0,0,' + (.34 * fade) + ')'); g.addColorStop(1, 'rgba(3,3,5,' + (.72 * fade) + ')');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(q.x, q.y, Rr, 0, 7); cx.fill();
+      cx.lineCap = 'round';
+      cx.strokeStyle = 'rgba(2,2,4,' + (.95 * fade) + ')'; cx.lineWidth = 4 + 16 * fade; cx.beginPath(); cx.arc(q.x, q.y, Rr, 0, 7); cx.stroke();
+      cx.strokeStyle = 'rgba(200,200,216,' + (.75 * fade) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.arc(q.x, q.y, Rr + 2 + 8 * fade, 0, 7); cx.stroke();
+      cx.strokeStyle = 'rgba(120,120,138,' + (.55 * fade) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(q.x, q.y, Math.max(2, Rr - 3 - 8 * fade), 0, 7); cx.stroke();
+      if(q.cr && q.cr.length && k < .85){   // cracks run along the floor and fade
+        const ca = Math.min(1, (1 - k) * 1.6);
+        q.cr.forEach(c => {
+          const len = c.l * Math.min(1, e * 1.3), seg = 5; cx.beginPath(); cx.moveTo(q.x, q.gy - 1);
+          for(let i = 1; i <= seg; i++){ cx.lineTo(q.x + c.sd * len * i / seg, q.gy - 1 + Math.sin(c.j + i * 2.1) * 3 * (i / seg)); }
+          cx.strokeStyle = 'rgba(0,0,0,' + (.9 * ca) + ')'; cx.lineWidth = c.w; cx.stroke();
+          cx.strokeStyle = 'rgba(170,170,190,' + (.35 * ca) + ')'; cx.lineWidth = .8; cx.stroke();
+        });
+      }
+    }else if(q.k === 'puff'){   // black smoke left behind
+      const r = q.r * (1 + k * 1.1), a = Math.sin(Math.PI * Math.min(1, k * 1.05)) * .6, g = cx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+      g.addColorStop(0, 'rgba(4,4,6,' + a + ')'); g.addColorStop(.6, 'rgba(10,10,14,' + (a * .6) + ')'); g.addColorStop(1, 'rgba(10,10,14,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(q.x, q.y, r, 0, 7); cx.fill();
+    }else if(q.k === 'feather'){   // white feather (angel) / black feather (after the crash)
+      const w = q.c === 'w', s = 7 * q.sz, al = Math.min(1, (1 - k) * 2.4);
+      cx.globalAlpha = al; cx.translate(q.x, q.y); cx.rotate(q.rot); cx.scale(1, .55 + .45 * Math.abs(Math.sin(q.t * 4 + q.sw)));
+      cx.beginPath(); cx.moveTo(-s, 0); cx.quadraticCurveTo(-s * .1, -s * .5, s, 0); cx.quadraticCurveTo(-s * .1, s * .5, -s, 0); cx.closePath();
+      cx.fillStyle = w ? '#ffffff' : '#0a0a0c'; cx.fill(); cx.strokeStyle = w ? 'rgba(150,165,200,.9)' : 'rgba(170,170,184,.8)'; cx.lineWidth = .8; cx.stroke();
+      cx.beginPath(); cx.moveTo(-s, 0); cx.lineTo(s * .9, 0); cx.strokeStyle = w ? 'rgba(170,185,215,.8)' : 'rgba(120,120,134,.8)'; cx.stroke();
+    }
+    cx.restore();
+  });
+  cx.globalAlpha = 1;
 }
 // ---- PALADIN HOLY FX ----
 // Every Paladin visual lives here: additive light, no default rings / squares. G.hfx = [{k, x, y, t, life, ...}]. hfx(o) adds one, stepHfx(dt) ages them (stepFx), drawHfx() draws them.
@@ -3016,7 +3448,7 @@ function onLanded(src, o, A){
   }
   else if(P.kind === 'marks'){                       // FRESH MEAT: every landed hit (basic or skill) = 1 Meat Mark on that enemy. At `marks` marks they are Wounded: bleed `dps` x their max HP per second for `dur` s
     o.mk = (o.mk || 0) + 1;
-    if(o.mk >= P.marks){ o.mk = 0; o.bl = P.dur; o.blDps = o.max * P.dps; }   // already bleeding = the bleed time is refreshed
+    if(o.mk >= P.marks){ o.mk = 0; if(typeof o.bl !== 'object' || o.bl === null) o.bl = P.dur; o.blDps = o.max * P.dps; }   // already bleeding = the bleed time is refreshed
   }
 }
 function bleedTick(f, dt){
@@ -3084,6 +3516,7 @@ function updateShots(dt){
   if(!G.sh) return;
   G.sh.forEach(s => {
     s.age += dt; s.life -= dt;
+    if(s.home) gtHome(s, dt);                                        // Golden Tempest feathers turn toward their target (and every one of them lands: see the inv line below)
     { const tr = Characters.artOf(s.id).shotTrail; if(tr) tr(s, dt, G); }   // art.js shotTrail(s, dt, G) = smoke / sparks behind a flying shot (looks only)
     const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy || 0) * dt / 14)), h = dt / n;   // fast bullets (the sniper shot) move in small steps so they cannot jump over a fighter
     for(let k = 0; k < n; k++){
@@ -3106,6 +3539,7 @@ function updateShots(dt){
       if(s.A.crit) G.pops.push({x:o.x, y:o.y - o.h - 24, txt:'CRITICAL!', life:.9});
       if(s.A.snipe) G.pops.push({x:o.x, y:o.y - o.h - 24, txt:s.A.popTxt || 'DEADEYE!', life:.9});
       hurt(o, {c:s.c, A:s.A, face:Math.abs(s.vx) > 30 ? Math.sign(s.vx) : (Math.sign(o.x - s.x) || 1), src:G.f[s.idx]});
+      if(s.home && o.hp > 0) o.inv = 0;                                 // Golden Tempest: a volley arrives within a fraction of a second, so each feather lands (no 0.15 s hit-immunity between them)
       if(s.A.freeze && !o.dead && o.hp > 0){ freezeFx(o, s.A.freeze); if(s.A.shatter){ iceBurst(s.x, s.y, 22, 20, 380); G.waves.push({x:s.x, y:s.y, r:s.A.shatter, life:.25, max:.25, col:'#bfe8ff', fill:'#5fb4f0'}); } }   // ICE PROJECTILE: shatters on the enemy and freezes them
       if(s.A.slowDur){ o.slowAmt = o.slowT > 0 ? Math.max(o.slowAmt, s.A.slowAmt) : s.A.slowAmt; o.slowT = Math.max(o.slowT || 0, s.A.slowDur); o.slowVoidT = G.t + s.A.slowDur; }   // slow
       if(s.A.expl){ const er = s.A.expl; G.waves.push({x:s.x, y:s.y, r:er * 2.2 + 14, life:.28, max:.28, col:'#8f6bff', fill:'#3a1a8c'}); for(let i = 0; i < 8 + er * .5; i++) G.parts.push({x:s.x, y:s.y, vx:(Math.random() - .5) * 460, vy:(Math.random() - .5) * 460, life:.45, col:i % 2 ? '#8f6bff' : '#0a0614'}); }   // explosion
@@ -3422,7 +3856,7 @@ function stepWisps(dt){   // 5 souls circle him, then each is launched and homes
     if(tg){ const ax = tg.x - w.x, ay = tg.y - tg.h / 2 - w.y, n = Math.hypot(ax, ay) || 1, k = Math.min(1, d.turn * dt); w.vx += (ax / n * d.speed - w.vx) * k; w.vy += (ay / n * d.speed - w.vy) * k; }
     w.x += w.vx * dt; w.y += w.vy * dt;
     const o = G.f.find(q => canHit(src, q) && Math.abs(q.x - w.x) < q.w / 2 + 9 && w.y > q.y - q.h - 9 && w.y < q.y + 9);
-    if(o){ propHit(src, d, d.hit, o, Math.sign(w.vx) || 1); G.wisps.splice(i, 1); for(let k = 0; k < 6; k++) G.parts.push({x:w.x, y:w.y, vx:(Math.random() - .5) * 240, vy:(Math.random() - .5) * 240, life:.3, col:k % 2 ? '#d9c8ff' : '#8c5cff'}); continue; }
+    if(o){ propHit(src, d, d.hit, o, Math.sign(w.vx) || 1); G.wisps.splice(i, 1); for(let k = 0; k < 6; k++) G.parts.push({x:w.x, y:w.y, vx:(Math.random() - .5) * 240, vy:(Math.random() - .5) * 240, life:.3, col:k % 2 ? '#b4b4bc' : '#141418'}); continue; }
     if(w.fl > d.life || w.x < -60 || w.x > W + 60 || w.y > H + 60 || w.y < -200) G.wisps.splice(i, 1);
   }
 }
@@ -3435,10 +3869,12 @@ function drawScythe(s){
   cx.restore();
 }
 function drawWisp(w){
-  if(Math.random() < .5) vfx({k:'d', x:w.x, y:w.y, vx:0, vy:0, r:3, life:.28, col:'190,160,255'});
-  const g = cx.createRadialGradient(w.x, w.y, 0, w.x, w.y, 13); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.35, 'rgba(190,150,255,.8)'); g.addColorStop(1, 'rgba(120,70,220,0)');
-  cx.fillStyle = 'rgba(28,8,56,.75)'; cx.beginPath(); cx.arc(w.x, w.y, 7, 0, 7); cx.fill();   // dark core so the soul reads on bright scenes
-  cx.fillStyle = g; cx.beginPath(); cx.arc(w.x, w.y, 13, 0, 7); cx.fill();
+  if(Math.random() < .45) vfx({k:'d', x:w.x, y:w.y, vx:0, vy:0, r:3, life:.28, col:Math.random() < .5 ? '20,20,24' : '150,150,158'});
+  const ang = w.st === 0 ? Math.atan2(Math.cos(w.a + w.t * 7) * 26, -Math.sin(w.a + w.t * 7) * 36) : Math.atan2(w.vy, w.vx);
+  const na = Characters.artOf('nethros');
+  if(na && na.shot){ na.shot(cx, {x:w.x, y:w.y, r:7, age:w.t, kind:0, vx:1, ang}, G.t); return; }
+  cx.fillStyle = '#010102'; cx.beginPath(); cx.arc(w.x, w.y, 7, 0, 7); cx.fill();
+  cx.strokeStyle = 'rgba(170,170,176,.75)'; cx.lineWidth = 1.3; cx.stroke();
 }
 function stepHeroEntities(dt){ stepScythes(dt); stepWisps(dt); stepCreeperPassive(dt); stepCarts(dt); stepCreepers(dt); stepPortals(dt); stepCreative(dt); stepFinalCmd(dt); }
 
@@ -4109,6 +4545,7 @@ function iceAgeStep(f, o, dt){
   }
   if(I.ph === 'fade'){ if(I.t >= (d.fade || .8)) f.ice = null; return; }
   if(I.t < 1) G.shake = Math.max(G.shake, .08);                                                         // the Snow God's arrival rumbles the arena
+  if(I.ph === 'on'){ const b = stormBolt(G.t); if(b && b.vis > .8 && I.lastSlot !== b.slot){ I.lastSlot = b.slot; G.shake = Math.max(G.shake, .22); } }   // thunder: every lightning strike shakes the screen
   for(const e of foesOf(f)){
     if(e.capturedBy != null || e.inv > .2) continue;
     e.slowAmt = e.slowT > 0 ? Math.max(e.slowAmt, d.slow) : d.slow; e.slowT = .25;
@@ -4250,7 +4687,7 @@ function flyJump(f){   // the JUMP button of a flyer: ground = takeoff flap (cou
   else flyBeat(f);
 }
 function flyStep(f, dt){
-  const d = f.c.fly, F = flyOf(f), ok = f.stun <= 0 && !(f.frz > 0) && !(f.rootT > 0) && !f.aegis && !f.snipe && f.capturedBy == null && !f.rush && !f.wr;
+  const d = f.c.fly, F = flyOf(f), ok = f.stun <= 0 && !(f.frz > 0) && !(f.rootT > 0) && !f.aegis && !f.snipe && f.capturedBy == null && !f.rush && !f.wr && !f.gt;
   if(f.gr && F.left < d.flaps){ F.rc += dt; while(F.rc >= d.recharge && F.left < d.flaps){ F.left++; F.rc -= d.recharge; } }   // standing on a platform recharges ONE wingbeat every fly.recharge s (not instant)
   else F.rc = 0;                                                  // in the air (or already full): no progress is kept
   F.cd = Math.max(0, F.cd - dt); F.buf = Math.max(0, F.buf - dt); F.lift = f.gr ? 0 : Math.max(0, F.lift - dt);
@@ -4261,7 +4698,7 @@ function flyGlide(f, dt){
   const dive = (f.in.ay > .5) || (f.in.aim && f.in.aim.y > .7 && !f.in.held);   // DOWN key, or the stick pushed down = dive
   const up = !dive && ((f.in.ay < -.5) || (f.in.aim && f.in.aim.y < -.7 && !f.in.held));   // UP key = flare: the wings catch the air, the fall slows right down
   const tgt = dive ? d.diveV : up ? (d.flareV ?? d.glideV) : d.glideV;
-  if(f.vy <= tgt || f.bst || f.rush || f.wr || f.fl || f.pq || f.stun > 0 || f.frz > 0 || f.lowG > 0 || f.capturedBy != null || f.onsl || f.descent || f.ls || (f.mp && f.mp.ph === 'cast') || f.sc) return;   // hurt / special moves: normal falling
+  if(f.vy <= tgt || f.bst || f.rush || f.wr || gtFly(f) || f.fl || f.pq || f.stun > 0 || f.frz > 0 || f.lowG > 0 || f.capturedBy != null || f.onsl || f.descent || f.ls || (f.mp && f.mp.ph === 'cast') || f.sc) return;   // hurt / special moves: normal falling
   f.vy = dive ? tgt : Math.max(tgt, f.vy - d.brake * dt);
 }
 function flyCeil(f){ const d = f.c.fly; if(f.y < d.ceil){ f.y = d.ceil; if(f.vy < 0) f.vy = 0; flyOf(f).lift = 0; } }   // top of the arena: no flying out of the top
@@ -4311,7 +4748,7 @@ function bigflapStep(f, dt){
     }
     return;
   }
-  if(f.in.held && !f.bfLock && !(f.bfCd > 0) && f.heldT >= d.after && f.gr && f.stun <= 0 && !(f.frz > 0) && !f.slaughter && !f.hk && !f.rush && !f.sc && f.capturedBy == null && !f.aegis && !f.snipe && (f.atk <= 0 || (!f.A.skill && !f.hitDone))){
+  if(f.in.held && !f.bfLock && !(f.bfCd > 0) && f.heldT >= d.after && f.gr && !f.gt && f.stun <= 0 && !(f.frz > 0) && !f.slaughter && !f.hk && !f.rush && !f.sc && f.capturedBy == null && !f.aegis && !f.snipe && (f.atk <= 0 || (!f.A.skill && !f.hitDone))){
     startSkillA(f, skillA(d, {time:d.charge + (d.maxHold || .7) + 1, cd:.25, root:true, noSlash:true, step:-1, cl:0}));
     f.bf = {t:0, ax:0, ay:-1, aiT:d.minCharge + Math.random() * (d.charge - d.minCharge)}; f.bfLock = true; f.comboT = 0; f.aqB = 0; f.charging = false; f.chg = 0;
     G.rings.push({x:f.x, y:f.y - 4, life:.22});
@@ -4384,6 +4821,8 @@ function stepF(f, o, dt){
   if(f.shk && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) shkEnd(f, true);   // Bear: hit / frozen / caught before the throw = Shicka stays with him
   if(f.shGone){ const sl = f.K.skills.findIndex(q => q && q.kind === 'superjump'); if(sl >= 0 && f.sk[sl].cd.every(c => c <= 0)) shkBack(f); }   // Shicka returns to his backpack when the cooldown finishes
   if(f.pq && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) pqEnd(f);   // Paintquake: a hit / grab before the landing cancels the hop (she falls)
+  if(f.bl && typeof f.bl === 'object' && f.bl.t < f.bl.T0 && (f.stun > 0 || f.frz > 0 || f.capturedBy != null || f.onsl || f.slaughter)) blEnd(f);   // the Savage Leap crouch is cancelled by a hit (once it is in the air it keeps flying)
+  if(f.gt && (f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall || f.frz > 0)) gtEnd(f, false);   // Vaelion Golden Tempest: a freeze / grab ends it (hits do not: he is armored until the exhaustion)
   if(f.wr && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) wrEnd(f, false);   // Vaelion Cyclone Roll: a hit / freeze / grab on him stops the roll (no finisher)
   if(f.mp && f.mp.ph === 'cast' && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)){ if(f.mp.blasted){ f.mp.ph = 'fade'; f.mp.ft = 0; mpEnd(f, false); } else mpEnd(f, true); }   // Masterpiece: a hit before the explosion cancels it
   if(f.flurry && !(f.atk > 0 && f.A && f.A.skill === 'flurry')) f.flurry = null;   // the barrage is over (or he was interrupted / grabbed)
@@ -4395,12 +4834,15 @@ function stepF(f, o, dt){
   if(stepSlaughterhouse(f, dt)){ f.jq = f.dq = f.aq = false; f.skq = null; return; }
   if(f.hk) hookStep(f, o, dt);
   if(f.rush) rushStep(f, o, dt);
+  else if(f.gt){ gtStep(f, o, dt); f.skq = null; }                // Vaelion: Golden Tempest (own movement; the exhaustion at the end is slow walking only)
   else if(f.wr){ wrStep(f, o, dt); }                              // Vaelion: Cyclone Roll (own movement: no steering, no jump / flap, no attacks)
   else if(f.shd){ shadowHookStep(f, o, dt); f.skq = null; }
   else if(f.uent){ caressStep(f, o, dt); f.skq = null; }
   else if(f.ls){ lightStep(f, o, dt); }                          // Lightning Step: ball of lightning (own movement, invulnerable)
   else if(f.mp && f.mp.ph === 'cast'){ mpStep(f, o, dt); f.skq = null; }   // Masterpiece: hop, paint, explode (own movement, no other input)
   else if(f.pq){ pqStep(f, o, dt); }
+  else if(f.bl && typeof f.bl === 'object'){ blStep(f, o, dt); f.skq = null; }                // Pellorin's monster: Savage Leap (own movement, no other input)
+  else if(f.tn){ tnStep(f, o, dt); f.skq = null; }                // Pellorin's monster: The Tantrum (it stands and smashes the enemy)
   else if(f.shk){ shkStep(f, o, dt); }                            // Bear: Super Jump & Shicka Toss (own movement, then he stands still aiming: no other input)                              // Paintquake: stomp, hop, smash (own movement, no other input)
   else if(f.sc){ sacredChargeStep(f, o, dt); }                    // Sacred Charge: no jump, no attacks, no other skills (the joystick only steers)
   else if(f.descent){ fallenDescentStep(f, o, dt); f.skq = null; } // Nethros: Fallen Descent (invulnerable dive & crash)
@@ -4462,19 +4904,19 @@ function stepF(f, o, dt){
 
   const py = f.y;
   if(f.c.fly) flyStep(f, dt);                                                                          // flyer: wingbeat timers + buffered wingbeat
-  f.vy = f.bst ? Math.min(f.vy + f.bst.acc * dt, f.bst.vmax) : f.wr ? f.vy : (f.rush || f.fl || f.pq || shkFly(f) || (f.shd && f.shd.ph >= 1 && f.shd.ph <= 3)) ? 0 : Math.min(f.vy + GRAV * (f.lowG > 0 ? .5 : 1) * (f.c.fly && f.fly.lift > 0 ? f.c.fly.liftG : 1) * dt, 1200);   // a rush is a straight line (no gravity). Belly Stomp (Bear): his own fall speed, it keeps speeding up
+  f.vy = f.bst ? Math.min(f.vy + f.bst.acc * dt, f.bst.vmax) : (f.wr || gtFly(f)) ? f.vy : (f.rush || f.fl || f.pq || (f.bl && typeof f.bl === 'object') || f.tn || shkFly(f) || (f.shd && f.shd.ph >= 1 && f.shd.ph <= 3)) ? 0 : Math.min(f.vy + GRAV * (f.lowG > 0 ? .5 : 1) * (f.c.fly && f.fly.lift > 0 ? f.c.fly.liftG : 1) * dt, 1200);   // a rush is a straight line (no gravity). Belly Stomp (Bear): his own fall speed, it keeps speeding up
   if(f.c.fly) flyGlide(f, dt);                                                                         // flyer: the wings slow a fall into a glide
   f.x += f.vx * dt; f.y += f.vy * dt;
   if(f.c.fly) flyCeil(f);
   const wasG = f.gr;                                                                                       // Bear: was he standing last frame (landing = !wasG && gr)
   f.gr = false;
-  if(f.vy >= 0 && f.drop <= 0 && !f.pq && !shkFly(f)){
+  if(f.vy >= 0 && f.drop <= 0 && !f.pq && !(f.bl && typeof f.bl === 'object' && !f.bl.hit) && !shkFly(f)){
     for(const p of G.P){
       if(f.x + f.w/2 > p.x && f.x - f.w/2 < p.x + p.w && py <= p.y + 1 && f.y >= p.y){ f.y = p.y; f.vy = 0; f.gr = true; f.jumps = 2; if(p.type === 'crumble' && p.cr == null) p.cr = CRUMBLE_T; if(f.fakeFall) fakeFallEnd(f, false); break; }   // (crumble: the 1 s fuse starts when someone lands)
     }
     if(!f.gr && G.sov && G.sov.fakes.length) fakePlatStep(f, py);   // System Override: false platforms (solid only for Errata's team)
   }
-  if(f.vy >= 0 && f.drop > 0 && !f.pq && !shkFly(f)) for(const p of G.P){ if(p.type === 'solid' && f.x + f.w/2 > p.x && f.x - f.w/2 < p.x + p.w && py <= p.y + 1 && f.y >= p.y){ f.y = p.y; f.vy = 0; f.gr = true; f.jumps = 2; break; } }   // a solid top is always standable, even mid-drop
+  if(f.vy >= 0 && f.drop > 0 && !f.pq && !(f.bl && typeof f.bl === 'object' && !f.bl.hit) && !shkFly(f)) for(const p of G.P){ if(p.type === 'solid' && f.x + f.w/2 > p.x && f.x - f.w/2 < p.x + p.w && py <= p.y + 1 && f.y >= p.y){ f.y = p.y; f.vy = 0; f.gr = true; f.jumps = 2; break; } }   // a solid top is always standable, even mid-drop
   solidPush(f, py);                                                  // 'solid' platforms: walls (sides) and ceilings (head bump)
   bearAirStep(f, wasG);                                              // Bear: fall distance + landing shockwave (Bouncy Bear / Belly Stomp)
   if(f.fakeFall && f.y > H + 70) fakeFallEnd(f, true);              // fell out of the arena through a false platform: fall damage, then back in
@@ -5163,7 +5605,7 @@ function think(f, o, dt){
   const puppeteer = !f.fc && !!f.K.basic.string;   // Pellorin: his PUPPET does the hitting (it runs in `follow + dash` px), so he fights at puppet range and never backs away from it
   const sniperK = f.K.hold && f.K.hold.kind === 'sniper', featherK = !!f.K.basic.feather;   // featherK = Vaelion: a ranged basic attack (feathers)
   const shardUser = !f.fc && !!f.K.basic.fan;   // Errata: her shards only reach ~90 px, so she fights close (her long-range skills are zones, not projectiles)
-  const desired = f.fc ? 36 : puppeteer ? 78 : shardUser ? 80 : f.K.basic.chargeShot || sniperK ? 250 : featherK ? 230 : ranged ? 145 : Math.max(48, Math.min(82, (f.K.basic.reach || 46) + 20));
+  const desired = f.fc ? 70 : puppeteer ? 78 : shardUser ? 80 : f.K.basic.chargeShot || sniperK ? 250 : featherK ? 230 : ranged ? 145 : Math.max(48, Math.min(82, (f.K.basic.reach || 46) + 20));
   // SPACING (AI v2): a ranged bot kites in short COMMITTED bursts, then STANDS and shoots for a while (it used to back away on ~70% of every think tick = it never stopped running).
   // It also never backs into an edge: with a cliff behind it, it hops over the enemy instead.
   const awayDir = -dir, hardAI = G.cfg.difficulty === 'Hard';
@@ -5212,9 +5654,9 @@ function think(f, o, dt){
   const verticalOK = ay < 95;
   for(let slot = 0; slot < 3; slot++){
     const d = slotDef(f, slot);
-    if(!d || !SKILLS[d.kind] || f.fc) continue;   // the beast has no skills
+    if(!d || !SKILLS[d.kind] || (f.fc && (slot > 1 || (f.bl && typeof f.bl === 'object') || f.tn))) continue;   // the beast only has its two skills
     const ready = slot < 2
-      ? !!f.sk[slot] && f.sk[slot].cd.some(c => c <= 0)
+      ? (f.fc ? !f.fc.used[slot] : !!f.sk[slot] && f.sk[slot].cd.some(c => c <= 0))
       : f.uc <= 0;
     if(!ready) continue;
 
@@ -5265,6 +5707,13 @@ function think(f, o, dt){
         if(threat || (f.hp < f.max * .3 && ax < 130)){ aimOv = {ax:-dir, ay:0, m:1}; if(stepDest(f, o, d, -dir, 0, 1)) score = threat ? 76 : 64; }
         else if(ax > 360){ aimOv = {ax:dir, ay:clampN(dy / R, -1, 1), m:1}; if(stepDest(f, o, d, aimOv.ax, aimOv.ay, 1)) score = 46; }
         break; }
+      case 'beastleap': {   // the monster jumps on an enemy that is a few jumps away
+        const R = d.range || 380;
+        if(f.gr && ax >= 110 && ax <= R * .95 && ay < 140 && CAN.beastleap(f, o, d, clampN(dx / R, -1, 1), 0, 1)){ score = 72; aimOv = {ax:clampN(dx / R, -1, 1), ay:0, m:1}; }
+        break; }
+      case 'beasttantrum':   // ... and smashes one that is close
+        if(CAN.beasttantrum(f, o, d)) score = 95;
+        break;
       case 'finalcurtain':   // the bot unleashes the beast when the enemy is close enough to be mauled
         if(CAN.finalcurtain(f) && ax < 300 && ay < 150) score = 92;
         break;
@@ -5323,6 +5772,9 @@ function think(f, o, dt){
       case 'sysoverride':   // Errata: a big arena ultimate, use it when the fight is on
         if(!G.sov && ax < 600) score = 80;
         break;
+      case 'goldentempest':   // Vaelion ultimate: when the enemy is in the arena fight
+        if(!f.gt && ax < 640) score = 83;
+        break;
       case 'wingblast':   // Vaelion I: blast the enemy from a middle distance, aimed straight at them (the aim follows where they are, high or low)
         if(ax >= 120 && ax <= (range || 480) * .9 && ay < 260){ score = 76; aimOv = {ax:dx / (Math.hypot(dx, dy) || 1), ay:dy / (Math.hypot(dx, dy) || 1), m:1}; }
         break;
@@ -5353,9 +5805,11 @@ function think(f, o, dt){
       case 'damned':   // Nethros II: summon skeletons if not active or enemy in medium range
         if(f.gr && (!f.skeletons || !f.skeletons.some(s => s.hp > 0)) && ax < 450) score = 78;
         break;
-      case 'fallendescent':   // Nethros Ultimate: dive into enemy
-        if(!f.descent && f.gr && ax < 380) score = 88;
+      case 'fallendescent': {   // Nethros Ultimate: dive onto the enemy (aimed at his column)
+        const R = d.range || 460, ex = o.x - f.x, ey = (o.y - o.h / 2) - (f.y - f.h / 2), en = Math.hypot(ex, ey) || 1;
+        if(!f.descent && f.gr && en < R * .92){ score = 88; aimOv = {ax:ex / en, ay:ey / en, m:en / R}; }
         break;
+      }
       case 'rush':
         if(f.gr && verticalOK && ax >= 105 && ax <= (d.dist || 0) * .88) score = 72;
         break;
@@ -5419,7 +5873,7 @@ function think(f, o, dt){
   if(cs && ax > 130 && ax < 520 && verticalOK && f.atk <= 0 && f.atkCd <= 0 && !f.in.held && Math.random() < (G.cfg.difficulty === 'Hard' ? .8 : .55)){
     f.aq = true; f.in.held = true; f.aiHoldT = G.t + .55 + Math.random() * .6 + (f.fr >= 5 ? .25 : 0); return;
   }
-  const basicReach = f.fc ? 78 : puppeteer ? (f.K.basic.string.follow || 46) + 55 : shardUser ? 88 : sniperK ? 300 : featherK ? 380 : (f.K.basic.reach || 46) + 18;   // puppeteer: the puppet's dash reaches ~follow + 80-105 px   // Caliber: his pistols reach far
+  const basicReach = f.fc ? 112 : puppeteer ? (f.K.basic.string.follow || 46) + 55 : shardUser ? 88 : sniperK ? 300 : featherK ? 380 : (f.K.basic.reach || 46) + 18;   // puppeteer: the puppet's dash reaches ~follow + 80-105 px   // Caliber: his pistols reach far
   if(ax <= basicReach && verticalOK && Math.random() < L.atk) f.aq = true;
 }
 // ---- MIRRORED VIEW (online): whoever spawned on the right sees the world flipped (draw), so the local fighter is always on the LEFT of their own screen. The simulation never knows:
@@ -5644,6 +6098,7 @@ function stepFx(dt){   // purely visual things (particles, damage numbers, rings
   G.rings.forEach(q => q.life -= dt); G.rings = G.rings.filter(q => q.life > 0);
   G.waves.forEach(q => q.life -= dt); G.waves = G.waves.filter(q => q.life > 0);
   stepHfx(dt);   // Paladin holy light
+  stepDfx(dt);   // Nethros Fallen Descent (feathers, black blast, smoke)
   if(G.bolts){ G.bolts.forEach(q => q.life -= dt); G.bolts = G.bolts.filter(q => q.life > 0); }
   G.cuts.forEach(q => q.life -= dt); G.cuts = G.cuts.filter(q => q.life > 0);
   G.slaughterFx.forEach(q => q.age += dt); G.slaughterFx = G.slaughterFx.filter(q => q.age < q.life);
@@ -5885,28 +6340,46 @@ function drawSnowGod(gl){   // THE GOD OF SNOW: a colossal spectral frost deity 
   cx.globalCompositeOperation = 'lighter';
   for(let sd = -1; sd <= 1; sd += 2){
     const ex = X + sd * 19 * u, ey = hy - 8 * u;
-    if(e > .05){ const bg = cx.createLinearGradient(ex, ey, ex + sd * 330 * u, H); bg.addColorStop(0, 'rgba(170,240,255,' + (.2 * e * a) + ')'); bg.addColorStop(1, 'rgba(120,220,255,0)'); cx.fillStyle = bg; cx.beginPath(); cx.moveTo(ex, ey - 5 * u); cx.lineTo(ex + sd * 420 * u, H + 20); cx.lineTo(ex + sd * 220 * u, H + 20); cx.lineTo(ex, ey + 6 * u); cx.closePath(); cx.fill(); }   // light shaft falling over one side of the arena
-    const er = (20 + 28 * e + 110 * gl.flare) * u; g = cx.createRadialGradient(ex, ey, 1, ex, ey, er);
+    const er = (9 + 13 * e + 36 * gl.flare) * u; g = cx.createRadialGradient(ex, ey, 1, ex, ey, er);
     g.addColorStop(0, 'rgba(255,255,255,' + (Math.min(1, e + .1) * .8) + ')'); g.addColorStop(.3, 'rgba(130,240,255,' + (.5 * e * fl) + ')'); g.addColorStop(1, 'rgba(60,200,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(ex, ey, er, 0, 7); cx.fill();
     cx.fillStyle = 'rgba(255,255,255,' + Math.min(1, .25 + e) + ')'; cx.beginPath(); cx.moveTo(ex - sd * 13 * u, ey + 3 * u); cx.quadraticCurveTo(ex, ey - 10 * u, ex + sd * 14 * u, ey - 4 * u); cx.quadraticCurveTo(ex, ey + 6 * u, ex - sd * 13 * u, ey + 3 * u); cx.fill();   // almond eye, slanted stern
-    cx.strokeStyle = 'rgba(230,252,255,' + (.7 * e * fl) + ')'; cx.lineWidth = 1.2 * u; cx.beginPath(); cx.moveTo(ex - (14 + 40 * e) * u, ey); cx.lineTo(ex + (14 + 40 * e) * u, ey); cx.moveTo(ex, ey - (9 + 26 * e) * u); cx.lineTo(ex, ey + (9 + 26 * e) * u); cx.stroke();
   }
   cx.restore();
 }
+function stormBolt(t){   // THUNDERSTORM: one lightning strike every ~1.15 s slot (about 3 in 4 slots), fully deterministic from time. Returns {slot, vis 0..1} while a bolt is lit, else null.
+  const SL = 1.15, slot = Math.floor(t / SL), u = t - slot * SL - iceRnd(slot * 5.7) * .6;
+  if(iceRnd(slot * 3.1) > .75 || u < 0 || u > .34) return null;
+  return {slot, vis:u < .06 ? 1 : u < .11 ? .15 : u < .18 ? .95 : Math.max(0, 1 - (u - .18) / .16)};   // double flicker, then it fades
+}
+function drawBolt(b){
+  const sl = b.slot, x0 = W * (.1 + .8 * iceRnd(sl * 7.3)), yEnd = H * (.55 + .45 * iceRnd(sl * 2.9)), n = 11, pts = [[x0, -10]];
+  for(let i = 1; i <= n; i++) pts.push([pts[i - 1][0] + (iceRnd(sl * 17 + i) - .5) * 80, yEnd * i / n]);
+  const path = (arr) => { cx.beginPath(); arr.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); };
+  const branches = [4, 7].map((bi, k) => { const o = [pts[bi]]; for(let i = 1; i <= 4; i++) o.push([o[i - 1][0] + (k ? -1 : 1) * (14 + 26 * iceRnd(sl * 11 + bi + i)), o[i - 1][1] + 26 + 22 * iceRnd(sl * 13 + bi + i)]); return o; });
+  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.lineCap = 'round';
+  [[11, .22, '120,190,255'], [5, .6, '190,225,255'], [2, 1, '255,255,255']].forEach(([w, al, col]) => {
+    cx.strokeStyle = 'rgba(' + col + ',' + (al * b.vis) + ')'; cx.lineWidth = w; path(pts); cx.stroke(); branches.forEach(br => { cx.lineWidth = w * .55; path(br); cx.stroke(); });
+  });
+  const g = cx.createRadialGradient(pts[n][0], yEnd, 2, pts[n][0], yEnd, 70); g.addColorStop(0, 'rgba(210,235,255,' + (.7 * b.vis) + ')'); g.addColorStop(1, 'rgba(120,190,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(pts[n][0], yEnd, 70, 0, 7); cx.fill();   // flash where it strikes
+  cx.restore();
+}
+function drawIceStormClouds(k, lit){   // a low, heavy, rolling storm ceiling; it lights up from inside when lightning strikes
+  const t = G.t, hh = H * .4;
+  const cg = cx.createLinearGradient(0, 0, 0, hh); cg.addColorStop(0, 'rgba(12,18,38,' + (.92 * k) + ')'); cg.addColorStop(1, 'rgba(30,46,78,0)'); cx.fillStyle = cg; cx.fillRect(-300, -300, W + 600, hh + 300);
+  for(let i = 0; i < 16; i++){
+    const x = ((iceRnd(i) * (W + 400) + t * (16 + 14 * iceRnd(i + 3))) % (W + 400)) - 200, y = H * (.0 + .15 * iceRnd(i + 9)), rx = 120 + 120 * iceRnd(i + 5), ry = 40 + 36 * iceRnd(i + 7);
+    const gg = cx.createRadialGradient(x, y, 4, x, y, rx); gg.addColorStop(0, 'rgba(' + (48 + Math.round(110 * lit)) + ',' + (66 + Math.round(120 * lit)) + ',' + (104 + Math.round(110 * lit)) + ',' + (.7 * k) + ')'); gg.addColorStop(1, 'rgba(30,46,78,0)');
+    cx.fillStyle = gg; cx.beginPath(); cx.ellipse(x, y, rx, ry, 0, 0, 7); cx.fill();
+  }
+}
 function drawIceAgeBack(){
   const {k, f} = iceAgeInfo(); if(k <= 0) return;
-  const t = G.t; cx.save();
-  let g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(70,130,225,' + (.38 * k) + ')'); g.addColorStop(.6, 'rgba(120,190,255,' + (.26 * k) + ')'); g.addColorStop(1, 'rgba(225,245,255,' + (.22 * k) + ')');
+  const t = G.t, bolt = stormBolt(t), lit = bolt ? bolt.vis : 0; cx.save();
+  let g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(14,26,60,' + (.62 * k) + ')'); g.addColorStop(.55, 'rgba(50,85,140,' + (.34 * k) + ')'); g.addColorStop(1, 'rgba(210,230,250,' + (.2 * k) + ')');
   cx.fillStyle = g; cx.fillRect(-300, -300, W + 600, H + 600);
-  cx.globalCompositeOperation = 'lighter';                                         // polar AURORA ribbons
-  [['80,255,215', .09, 0], ['110,160,255', .15, 2.1], ['170,120,255', .21, 4.2]].forEach(([col, yy, ph], j) => {
-    const ag = cx.createLinearGradient(0, H * yy, 0, H * (yy + .3)); ag.addColorStop(0, 'rgba(' + col + ',0)'); ag.addColorStop(.35, 'rgba(' + col + ',' + (.22 * k) + ')'); ag.addColorStop(1, 'rgba(' + col + ',0)');
-    cx.fillStyle = ag; cx.beginPath(); cx.moveTo(-20, H * (yy + .3));
-    for(let x = -20; x <= W + 20; x += 20) cx.lineTo(x, H * yy + Math.sin(x * .011 + t * .5 + ph) * 26 + Math.sin(x * .027 - t * .7 + j) * 9);
-    cx.lineTo(W + 20, H * (yy + .3)); cx.closePath(); cx.fill();
-  });
-  cx.globalCompositeOperation = 'source-over';
+  drawIceStormClouds(k, lit);
   drawSnowGod(godLook(f));
+  if(bolt && k > .5) drawBolt(bolt);
   G.P.forEach((p, pi) => {                                                          // frost crust + icicles on every platform (the freeze spreads out from him)
     const kp = f ? Math.max(0, Math.min(1, k * 1.7 - Math.abs(p.x + p.w / 2 - f.x) / W * .9)) : k; if(kp <= 0) return;
     cx.fillStyle = 'rgba(232,248,255,' + (.9 * kp) + ')'; cx.fillRect(p.x, p.y - 3 * kp, p.w, 4 + 2 * kp);
@@ -5917,30 +6390,55 @@ function drawIceAgeBack(){
   });
   cx.restore();
 }
+// ---- ICE FRAME on the WHOLE browser window: its own fixed overlay canvas (the game canvas is only the arena box, so it cannot reach the screen edges) ----
+let iceFrameCv = null;
+function hideIceFrame(){ if(iceFrameCv) iceFrameCv.style.display = 'none'; }
+function drawIceScreenFrame(k){
+  if(!iceFrameCv){ iceFrameCv = document.createElement('canvas'); iceFrameCv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:30'; document.body.appendChild(iceFrameCv); }
+  const d = Math.min(window.devicePixelRatio || 1, 1.5), SW = window.innerWidth, SH = window.innerHeight;
+  if(iceFrameCv.width !== Math.round(SW * d) || iceFrameCv.height !== Math.round(SH * d)){ iceFrameCv.width = Math.round(SW * d); iceFrameCv.height = Math.round(SH * d); }
+  iceFrameCv.style.display = 'block';
+  const c = iceFrameCv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, SW, SH);
+  const spike = (x, y, w, h, lean, fill) => {
+    c.beginPath(); c.moveTo(x - w, y); c.lineTo(x - w * .25 + lean * .4, y - h * .55); c.lineTo(x + lean, y - h); c.lineTo(x + w * .3 + lean * .4, y - h * .5); c.lineTo(x + w, y); c.closePath();
+    c.fillStyle = fill; c.fill(); c.strokeStyle = '#f2fbff'; c.lineWidth = 1; c.lineJoin = 'round'; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(x - w * .1, y); c.lineTo(x + lean * .9, y - h * .92); c.lineTo(x + w * .45, y); c.closePath(); c.fill();
+  };
+  const ss = Math.max(.8, Math.min(1.6, SH / 495)), eg = (10 + 16 * k) * ss, nx = Math.ceil(SW / 34), ny = Math.ceil(SH / 34), fill = 'rgba(215,244,255,' + (.85 * k) + ')';
+  for(let i = 0; i < nx; i++){ const x = (i + .5) / nx * SW, hh = (eg * (.5 + iceRnd(i + 3)) + 8 * ss) * k; spike(x, -2, (7 + iceRnd(i) * 5) * ss, -hh, (iceRnd(i + 9) - .5) * 8, fill); spike(x + 9, SH + 2, (7 + iceRnd(i + 2) * 5) * ss, hh * .8, (iceRnd(i + 4) - .5) * 8, fill); }
+  for(let i = 0; i < ny; i++){ const y = (i + .5) / ny * SH, hh = (eg * (.4 + iceRnd(i + 31)) + 6 * ss) * k * .8;
+    c.save(); c.translate(-2, y); c.rotate(-Math.PI / 2); spike(0, 0, (6 + iceRnd(i) * 4) * ss, -hh, 0, fill); c.restore();
+    c.save(); c.translate(SW + 2, y); c.rotate(Math.PI / 2); spike(0, 0, (6 + iceRnd(i + 5) * 4) * ss, -hh, 0, fill); c.restore(); }
+}
 function drawIceAgeFront(){
-  const {k, f} = iceAgeInfo(); if(k <= 0) return;
-  const t = G.t, I = f && f.ice; cx.save();
-  const v = cx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .72); v.addColorStop(0, 'rgba(200,235,255,0)'); v.addColorStop(1, 'rgba(170,215,255,' + (.46 * k) + ')');
+  const {k, f} = iceAgeInfo(); if(k <= 0){ hideIceFrame(); return; }
+  const t = G.t, I = f && f.ice, bolt = stormBolt(t); cx.save();
+  const v = cx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .72); v.addColorStop(0, 'rgba(120,160,215,0)'); v.addColorStop(1, 'rgba(70,105,165,' + (.5 * k) + ')');
   cx.fillStyle = v; cx.fillRect(-300, -300, W + 600, H + 600);
-  const eg = 10 + 16 * k;                                                           // FROZEN FRAME: ice crystals grow in from every edge of the screen
-  for(let i = 0; i < 26; i++){ const x = (i + .5) / 26 * W, hh = (eg * (.5 + iceRnd(i + 3)) + 8) * k; iceSpike(x, -2, 7 + iceRnd(i) * 5, -hh, (iceRnd(i + 9) - .5) * 8, 'rgba(215,244,255,' + (.8 * k) + ')'); iceSpike(x + 9, H + 2, 7 + iceRnd(i + 2) * 5, hh * .8, (iceRnd(i + 4) - .5) * 8, 'rgba(215,244,255,' + (.8 * k) + ')'); }
-  for(let i = 0; i < 14; i++){ const y = (i + .5) / 14 * H, hh = (eg * (.4 + iceRnd(i + 31)) + 6) * k * .8; cx.save(); cx.translate(-2, y); cx.rotate(-Math.PI / 2); iceSpike(0, 0, 6 + iceRnd(i) * 4, -hh, 0, 'rgba(215,244,255,' + (.75 * k) + ')'); cx.restore(); cx.save(); cx.translate(W + 2, y); cx.rotate(Math.PI / 2); iceSpike(0, 0, 6 + iceRnd(i + 5) * 4, -hh, 0, 'rgba(215,244,255,' + (.75 * k) + ')'); cx.restore(); }
-  const gust = .65 + .35 * Math.sin(t * .8) + .25 * Math.sin(t * 2.3);                // BLIZZARD: long wind streaks + driven snow that surges in gusts
-  cx.lineCap = 'round'; cx.lineWidth = 1.4;
-  for(let i = 0; i < 34; i++){ const sp = 520 + 340 * iceRnd(i), x = ((iceRnd(i * 3) * (W + 500) + t * sp * gust) % (W + 500)) - 250, y = iceRnd(i + 50) * H + Math.sin(t * 1.3 + i) * 10, L = 70 + 150 * iceRnd(i + 9);
-    cx.strokeStyle = 'rgba(244,252,255,' + (k * (.1 + .3 * iceRnd(i + 20)) * Math.min(1, gust + .2)) + ')'; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - L, y - L * .16); cx.stroke(); }
-  cx.fillStyle = '#ffffff';
-  for(let i = 0; i < 170; i++){
-    const sp = 150 + 220 * iceRnd(i * 3), fall = 40 + 90 * iceRnd(i * 5), x = ((iceRnd(i) * (W + 120) + t * sp * gust) % (W + 120)) - 60, y = ((iceRnd(i + 50) * H + t * fall + Math.sin(t * 2 + i) * 14) % (H + 20)) - 10, sz = 1.4 + 2.6 * iceRnd(i * 5);
-    cx.globalAlpha = k * (.4 + .5 * iceRnd(i * 7)); if(i % 11 === 0) iceMini(x, y, 3 + 2 * iceRnd(i), t * 2 + i, k * .9); else cx.fillRect(x, y, sz, sz);
+  drawIceScreenFrame(k);   // the frozen frame lives on its own full-window overlay canvas (the game canvas is only the arena box)
+  // ---- THUNDERSTORM: wind-driven sleet slamming in at a slant, thick fast bits, rolling fog banks, violent gusts (no gentle falling snow) ----
+  const gust = .8 + .25 * Math.sin(t * .9) + .4 * Math.max(0, Math.sin(t * .37 + 1)) + .15 * Math.sin(t * 3.1);
+  cx.lineCap = 'round';
+  for(let j = 0; j < 3; j++){                                                        // fog banks tearing across the arena
+    const fx = ((t * (300 + 110 * j) * gust + j * 420) % (W + 700)) - 350, fy = H * (.22 + .24 * j), fg = cx.createLinearGradient(fx, 0, fx + 700, 0);
+    fg.addColorStop(0, 'rgba(225,238,255,0)'); fg.addColorStop(.5, 'rgba(225,238,255,' + (.16 * k) + ')'); fg.addColorStop(1, 'rgba(225,238,255,0)'); cx.fillStyle = fg; cx.fillRect(fx, fy, 700, 90);
   }
-  cx.globalAlpha = 1;
-  if(f) foesOf(f).forEach(e => {                                                     // FROST on every enemy: a cold glow, ice growing from the feet, snowflakes circling
+  const WR = W + 500, HR = H + 300;
+  for(let i = 0; i < 130; i++){                                                      // long driving streaks
+    const sp = 950 + 850 * iceRnd(i), L = 40 + 100 * iceRnd(i + 9), x = (((iceRnd(i * 3) * WR - t * sp * .86 * gust) % WR) + WR) % WR - 160, y = (((iceRnd(i + 50) * HR + t * sp * .5 * gust) % HR) + HR) % HR - 100;
+    cx.strokeStyle = 'rgba(238,247,255,' + (k * (.16 + .42 * iceRnd(i + 20))) + ')'; cx.lineWidth = .9 + 1.5 * iceRnd(i + 4); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + L * .86, y - L * .5); cx.stroke();
+  }
+  for(let i = 0; i < 90; i++){                                                       // fat fast sleet / hail chunks
+    const sp = 1100 + 700 * iceRnd(i + 200), x = (((iceRnd(i * 7) * WR - t * sp * .86 * gust) % WR) + WR) % WR - 160, y = (((iceRnd(i + 70) * HR + t * sp * .5 * gust) % HR) + HR) % HR - 100, L = 9 + 12 * iceRnd(i + 3);
+    cx.strokeStyle = 'rgba(255,255,255,' + (k * (.45 + .45 * iceRnd(i + 11))) + ')'; cx.lineWidth = 2.4 + 1.6 * iceRnd(i + 6); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + L * .86, y - L * .5); cx.stroke();
+  }
+  cx.fillStyle = 'rgba(235,245,255,' + (.1 * k * Math.max(0, Math.sin(t * .37 + 1))) + ')'; cx.fillRect(-300, -300, W + 600, H + 600);   // the strongest gusts nearly white-out the arena
+  if(f) foesOf(f).forEach(e => {                                                     // FROST on every enemy: a cold glow and ice growing from the feet
     if(e.dead || e.capturedBy != null) return; const kk = k, cxm = e.y - e.h / 2;
     const gg = cx.createRadialGradient(e.x, cxm, 4, e.x, cxm, e.h * .95); gg.addColorStop(0, 'rgba(190,235,255,' + (.28 * kk) + ')'); gg.addColorStop(1, 'rgba(150,215,250,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(e.x, cxm, e.h * .95, 0, 7); cx.fill();
     for(let i = 0; i < 5; i++) iceSpike(e.x + (i - 2) * 7, e.y + 1, 2.6, (8 + 9 * iceRnd(i + e.idx * 7)) * kk, (i - 2) * 1.6, 'rgba(205,242,255,' + (.9 * kk) + ')');
-    for(let i = 0; i < 4; i++){ const a = t * 2.4 + i * 1.571 + e.idx, rr = e.h * .55; iceMini(e.x + Math.cos(a) * rr, cxm + Math.sin(a) * rr * .8, 2.6, t * 3 + i, .8 * kk); }
   });
+  if(bolt){ cx.fillStyle = 'rgba(205,228,255,' + (.3 * bolt.vis * k) + ')'; cx.fillRect(-300, -300, W + 600, H + 600); }   // lightning lights up the whole arena
   if(I && I.ph === 'on' && I.t < .3){ cx.fillStyle = 'rgba(244,252,255,' + (.55 * (1 - I.t / .3)) + ')'; cx.fillRect(-300, -300, W + 600, H + 600); }   // the awakening flash
   cx.restore();
 }
@@ -6088,7 +6586,8 @@ function draw(){
   cx.save(); cx.translate(view.ox + (Math.random() - .5) * sk, view.oy + (Math.random() - .5) * sk); cx.scale(view.s, view.s);
   if(G._vm){ cx.translate(W, 0); cx.scale(-1, 1); flipText(true); }
   if(JUICE.on){ const cs = CAMJ.shake * 40; if(cs > .05) cx.translate((Math.random() - .5) * cs, (Math.random() - .5) * cs); if(Math.abs(CAMJ.z - 1) > .0005){ cx.translate(W / 2, H / 2); cx.scale(CAMJ.z, CAMJ.z); cx.translate(-W / 2, -H / 2); } }   // JUICE: camera punch on hits, shake on heavy landings
-  if(G.cine){ const cf = G.f[G.cine.idx], zk = cineK(); if(cf){ const tx = W / 2 + (cf.x - W / 2) * zk, ty = H / 2 + (cf.y - cf.h / 2 - H / 2) * zk; cx.translate(W / 2, H / 2); cx.scale(1 + .6 * zk, 1 + .6 * zk); cx.translate(-tx, -ty); } }   // ULTIMATE CUTSCENE: the camera slides onto the caster and zooms in   // MIRRORED VIEW: the whole WORLD is flipped; text inside it is counter-flipped (flipText), the HUD below is drawn after the restore
+  if(G.cine){ const cf = G.f[G.cine.idx], zk = cineK(); if(cf){ const dsc = cf.descent, fx = dsc && dsc.ph !== 'ascend' ? dsc.tx : cf.x, fy = dsc ? (dsc.ph === 'ascend' ? Math.max(cf.y - cf.h / 2, H * .3) : dsc.gy - 50) : cf.y - cf.h / 2;   // (Nethros' dive: the camera watches the arena / the landing spot, not the sky)
+    const tx = W / 2 + (fx - W / 2) * zk, ty = H / 2 + (fy - H / 2) * zk; cx.translate(W / 2, H / 2); cx.scale(1 + .6 * zk, 1 + .6 * zk); cx.translate(-tx, -ty); } }   // ULTIMATE CUTSCENE: the camera slides onto the caster and zooms in   // MIRRORED VIEW: the whole WORLD is flipped; text inside it is counter-flipped (flipText), the HUD below is drawn after the restore
   (G.sov && G.sov.fakes.length ? G.P.concat(G.sov.fakes) : G.P).forEach((p0, pi) => {   // false platforms are drawn EXACTLY like real ones
     const p = G.sov && G.sov.swapT > 0 ? sovJit(p0) : p0;
     if(p.type === 'solid'){   // SOLID pillar: a stone block (walls, ceiling, stops bullets)
@@ -6165,7 +6664,7 @@ function draw(){
     f.shadows.forEach(q => { const ca = Characters.artOf(f.c.id).clone; if(!ca) return; cx.save(); ca(cx, {x:q.x, y:q.y, face:q.face, a:Math.min(1, q.age / .25), k:0, slash:false, seed:q.seed, still:true}, G.t); cx.restore(); });
   });
   G.f.forEach(f => { const a = Characters.artOf(f.c.id); if(a.fxBack){ cx.save(); a.fxBack(cx, f, G.t, G); cx.restore(); } });   // per-hero effects under the bodies (rifts, afterimages, the back of the giant hand)
-  (G.carts || []).forEach(drawCart); (G.scythes || []).forEach(drawScythe); (G.wisps || []).forEach(drawWisp); (G.portals || []).forEach(drawPortal); (G.cm || []).forEach(drawCM);   // Herobrine's rail + cart, nether portals, Creative Mode props (under the fighters)
+  (G.carts || []).forEach(drawCart); (G.scythes || []).forEach(drawScythe); (G.wisps || []).forEach(w => { if(w.st === 0 && Math.sin(w.a + w.t * 7) <= 0) drawWisp(w); }); (G.portals || []).forEach(drawPortal); (G.cm || []).forEach(drawCM);   // Herobrine's rail + cart, nether portals, Creative Mode props (under the fighters)
   if(G.net) G.f.forEach(f => {   // ONLINE: a colored ring under every fighter's feet (blue = you, red = the opponent)
     if(f.dead) return; const mine = f.idx === G.me, col = mine ? '58,160,255' : '255,77,94', pu = .75 + .25 * Math.sin(G.t * 5);
     cx.save(); cx.fillStyle = 'rgba(' + col + ',' + (.18 * pu) + ')'; cx.strokeStyle = 'rgba(' + col + ',.95)'; cx.lineWidth = 3;
@@ -6250,6 +6749,7 @@ function draw(){
     }
     cx.restore();
   });
+  (G.wisps || []).forEach(w => { if(w.st !== 0 || Math.sin(w.a + w.t * 7) > 0) drawWisp(w); });
   (G.sh || []).forEach(s => {   // projectiles: the character's art.js shot() draws it, else a plain glowing ball
     cx.save(); const sa = Characters.artOf(s.id).shot;
     if(JUICE.on){ const spd = Math.hypot(s.vx || 0, s.vy || 0), pt = clampN((s.age ?? s.t ?? 1) / .14, 0, 1), pop = 1 + Math.sin(pt * Math.PI) * .3 * (1 - pt * .3), st = 1 + clampN(spd / 1800, 0, .3), an = Math.atan2(s.vy || 0, s.vx || 0); cx.translate(s.x, s.y); if(spd > 60) cx.rotate(an); cx.scale(pop * st, pop / Math.sqrt(st)); if(spd > 60) cx.rotate(-an); cx.translate(-s.x, -s.y); }   // JUICE: shots stretch along their flight and pop out when fired
@@ -6269,13 +6769,13 @@ function draw(){
       cx.save(); cx.strokeStyle = 'rgba(180,170,255,.9)'; cx.lineWidth = 3; cx.setLineDash([7, 6]); cx.beginPath(); cx.moveTo(af.x, af.y - 26); cx.lineTo(q.x, q.y - 26); cx.stroke(); cx.setLineDash([]);
       cx.beginPath(); cx.ellipse(q.x, q.y - 26, 20, 34, 0, 0, 7); cx.stroke(); cx.restore();
     }
-  }else if(ad && (ad.kind === 'singularity' || ad.kind === 'shadowstep' || ad.kind === 'wintergrasp' || ad.kind === 'crystalcoffin' || ad.kind === 'grandentrance' || ad.kind === 'dimimpale' || ad.kind === 'shatteredgravity' || ad.kind === 'skyfall' || ad.kind === 'bulletrain') && !am.cancel){   // ground-targeted: a marker on the ground spot (grey X = no valid spot)
+  }else if(ad && (ad.kind === 'singularity' || ad.kind === 'shadowstep' || ad.kind === 'wintergrasp' || ad.kind === 'crystalcoffin' || ad.kind === 'grandentrance' || ad.kind === 'beastleap' || ad.kind === 'dimimpale' || ad.kind === 'shatteredgravity' || ad.kind === 'skyfall' || ad.kind === 'bulletrain') && !am.cancel){   // ground-targeted: a marker on the ground spot (grey X = no valid spot)
     const o2 = foeOf(af), ax = am.drag ? am.ax : af.face, ay = am.drag ? am.ay : 0, mg = am.drag ? am.m : null;
     const sp = ad.kind === 'shadowstep' ? stepDest(af, o2, ad, ax, ay, mg) : groundAim(af, o2, ad, ax, ay, mg);
     cx.save(); cx.lineWidth = 3;
     if(sp){
       const rx = ad.kind === 'shadowstep' ? 20 : (ad.halfW || ad.blastR || ad.radius), ice = ad.kind === 'wintergrasp' || ad.kind === 'crystalcoffin', pu = .6 + .4 * Math.sin(G.t * 10);
-      const zap = ad.kind === 'skyfall', gold = ad.kind === 'grandentrance', rain = ad.kind === 'bulletrain'; cx.strokeStyle = zap ? 'rgba(120,240,255,.95)' : rain ? 'rgba(255,160,60,.95)' : ice ? 'rgba(160,230,255,.95)' : gold ? 'rgba(255,212,121,.95)' : 'rgba(143,107,255,.9)'; cx.fillStyle = zap ? 'rgba(0,229,255,' + (.22 * pu) + ')' : rain ? 'rgba(255,100,30,' + (.25 * pu) + ')' : ice ? 'rgba(95,180,240,' + (.3 * pu) + ')' : gold ? 'rgba(194,59,91,' + (.3 * pu) + ')' : 'rgba(58,26,140,' + (.25 * pu) + ')'; cx.setLineDash([7, 6]); cx.beginPath(); cx.moveTo(af.x, af.y - af.h / 2); cx.lineTo(sp.x, sp.y - 4); cx.stroke(); cx.setLineDash([]);
+      const zap = ad.kind === 'skyfall', gold = ad.kind === 'grandentrance' || ad.kind === 'beastleap', rain = ad.kind === 'bulletrain'; cx.strokeStyle = zap ? 'rgba(120,240,255,.95)' : rain ? 'rgba(255,160,60,.95)' : ice ? 'rgba(160,230,255,.95)' : gold ? 'rgba(255,212,121,.95)' : 'rgba(143,107,255,.9)'; cx.fillStyle = zap ? 'rgba(0,229,255,' + (.22 * pu) + ')' : rain ? 'rgba(255,100,30,' + (.25 * pu) + ')' : ice ? 'rgba(95,180,240,' + (.3 * pu) + ')' : gold ? 'rgba(194,59,91,' + (.3 * pu) + ')' : 'rgba(58,26,140,' + (.25 * pu) + ')'; cx.setLineDash([7, 6]); cx.beginPath(); cx.moveTo(af.x, af.y - af.h / 2); cx.lineTo(sp.x, sp.y - 4); cx.stroke(); cx.setLineDash([]);
       cx.beginPath(); cx.ellipse(sp.x, sp.y - 2, rx, rx * .28, 0, 0, 7); cx.fill(); cx.stroke();
       if(rain){   // Bullet Rain: show rain-drops pattern to signal the dense shrapnel width
         cx.save(); cx.globalAlpha = .55 * pu; cx.fillStyle = 'rgba(255,160,60,1)';
@@ -6310,6 +6810,17 @@ function draw(){
     }else{
       const R = ad.range || 430, bx = af.x + ax * (mg == null ? .8 : Math.max(.25, mg)) * R, by = af.y - af.h / 2;
       cx.strokeStyle = 'rgba(190,190,200,.8)'; cx.beginPath(); cx.moveTo(bx - 9, by - 9); cx.lineTo(bx + 9, by + 9); cx.moveTo(bx + 9, by - 9); cx.lineTo(bx - 9, by + 9); cx.stroke();
+    }
+    cx.restore();
+  }else if(ad && ad.kind === 'fallendescent' && !am.cancel){   // Fallen Descent: the white-gold landing seal where he will crash (grey X = a pit, nothing to land on)
+    const o2 = foeOf(af), ax = am.drag ? am.ax : af.face, ay = am.drag ? am.ay : 0, mg = am.drag ? am.m : null, g = descentAim(af, o2, ad, ax, ay, mg), pu = .6 + .4 * Math.sin(G.t * 10);
+    cx.save();
+    if(g){
+      drawDescentMarker(g.x, g.y, ad.radius, 1, pu, G.t * .6);
+      cx.strokeStyle = 'rgba(255,244,200,.7)'; cx.lineWidth = 2; cx.setLineDash([3, 8]); cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(af.x, af.y - af.h); cx.lineTo(af.x, af.y - af.h - 90); cx.lineTo(g.x, g.y - 90); cx.lineTo(g.x, g.y - 8); cx.stroke(); cx.setLineDash([]);
+    }else{
+      const R = ad.range || 460, tx = clampN(af.x + ax * (mg == null ? .6 : clampN(mg, 0, 1)) * R, 30, W - 30), by = af.y - 6;
+      cx.strokeStyle = 'rgba(190,190,200,.8)'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(tx - 9, by - 9); cx.lineTo(tx + 9, by + 9); cx.moveTo(tx + 9, by - 9); cx.lineTo(tx - 9, by + 9); cx.stroke();
     }
     cx.restore();
   }else if(ad && ad.aim && !am.cancel){   // aim preview while dragging a skill button: a dashed line the way the skill will go
@@ -6391,7 +6902,8 @@ function syncBtns(){
   [0, 1, 2].forEach(i => {
     const b = skBtns[i], d = slotDef(f, i);
     let n = '', cd = false, frac = 0;
-    if(d){
+    if(d && f.fc && i < 2){ cd = !!f.fc.used[i]; frac = cd ? 1 : 0; n = cd ? 'USED' : ''; }   // the monster's skills: once per transformation, no cooldown timer
+    else if(d){
       const t = i < 2 ? f.sk[i].cd : [f.uc], ready = t.filter(c => c <= 0).length, left = t.filter(c => c > 0), tot = d.recharge || d.cd || 5;
       cd = ready === 0;
       if(left.length) frac = Math.min(1, Math.min(...left) / tot);   // the charge that comes back first
@@ -6451,12 +6963,12 @@ addEventListener('keydown', e => {
 
 // ---- SKILL INFO: the (i) button above the ultimate opens a side panel (overlay, not a modal). The match is frozen while it is open and continues when you close it.
 //      Each row: name, type, cooldown, damage (shown for THIS opponent: same formula as a hit, ~ = rounded) and the text. Text = `desc` in the character's skills.js (optional), `type` overrides the type label.
-const KIND_TYPE = {dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Projectile - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Aimed hook', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - ground trap', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
+const KIND_TYPE = {dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', beastleap:'Held aim - Leap + Shockwave', beasttantrum:'Grab - Smash left and right', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Projectile - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Aimed hook', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - ground trap', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', goldentempest:'Arena - Ultimate', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
 const dmgNum = (f, o, m) => Math.round((10 + f.c.hp / 40) * 2.2 * (1 - armOf(o) / 50) * m);
 function infoRows(){
   const f = G.f[G.me], o = foeOf(f), K = f.K, rows = [], B = K.basic;
   const cdTxt = d => d.charges > 1 ? d.charges + ' charges, ' + d.recharge + 's each' : d.cd != null ? d.cd + 's' : '-';
-  const dmgTxt = d => d.kind === 'wingroll' ? '~' + dmgNum(f, o, d.dmg * Math.ceil(d.dur / (d.rehit || .16)) + d.finDmg) + ' total (hits + finisher)' : d.kind === 'flurry' ? '~' + dmgNum(f, o, d.dmg * Math.round(d.duration / d.tick) + d.finDmg) + ' total (' + Math.round(d.duration / d.tick) + ' punches + finisher)' : d.kind === 'superjump' ? '~' + dmgNum(f, o, d.shot.dmg) : d.kind === 'goo' ? 'Purple ~' + Math.round(o.max * d.dps * d.dotDur) + ' over ' + d.dotDur + 's / Green -' + Math.round(d.slow * 100) + '% speed' : d.kind === 'finalcurtain' ? d.combo.map(c => c.fixed).join(' / ') + ' (beast, ' + d.combo.reduce((a, c) => a + c.fixed, 0) + ' total)' : d.kind === 'damned' ? '~' + dmgNum(f, o, .5) + ' / ~' + dmgNum(f, o, .7) + ' / ~' + dmgNum(f, o, 1.3) + ' (3 skeletons)' : d.kind === 'caress' ? '~' + dmgNum(f, o, d.strokes * d.tickDmg + d.finishDmg + d.slamDmg) + ' total' : d.kind === 'shadowstep' ? '-' : d.kind === 'skyfall' || d.kind === 'stormofruin' ? '~' + dmgNum(f, o, d.dmg) + ' / strike' : d.kind === 'lightningstep' ? '~' + dmgNum(f, o, d.dmg) + ' / hit' : d.tickDmg ? '~' + dmgNum(f, o, Math.floor((d.frenzy || 1.5) / (d.tick || .09)) * d.tickDmg + d.finishDmg) + ' total' : d.hits ? '~' + dmgNum(f, o, d.hits.reduce((a, h) => a + h.dmg, 0)) + ' total' : d.dps ? '~' + Math.round(o.max * d.dps) + '/s' : d.dmg ? '~' + dmgNum(f, o, d.dmg) : '-';
+  const dmgTxt = d => d.kind === 'goldentempest' ? '~' + dmgNum(f, o, d.fdmg * d.feathers * d.flights + d.exdmg) + ' total (feathers + final dive)' : d.kind === 'wingroll' ? '~' + dmgNum(f, o, d.dmg * Math.ceil(d.dur / (d.rehit || .16)) + d.finDmg) + ' total (hits + finisher)' : d.kind === 'flurry' ? '~' + dmgNum(f, o, d.dmg * Math.round(d.duration / d.tick) + d.finDmg) + ' total (' + Math.round(d.duration / d.tick) + ' punches + finisher)' : d.kind === 'superjump' ? '~' + dmgNum(f, o, d.shot.dmg) : d.kind === 'goo' ? 'Purple ~' + Math.round(o.max * d.dps * d.dotDur) + ' over ' + d.dotDur + 's / Green -' + Math.round(d.slow * 100) + '% speed' : d.kind === 'finalcurtain' ? d.combo.map(c => c.fixed).join(' / ') + ' (beast, ' + d.combo.reduce((a, c) => a + c.fixed, 0) + ' total)' : d.kind === 'damned' ? '~' + dmgNum(f, o, .5) + ' / ~' + dmgNum(f, o, .7) + ' / ~' + dmgNum(f, o, 1.3) + ' (3 skeletons)' : d.kind === 'caress' ? '~' + dmgNum(f, o, d.strokes * d.tickDmg + d.finishDmg + d.slamDmg) + ' total' : d.kind === 'shadowstep' ? '-' : d.kind === 'skyfall' || d.kind === 'stormofruin' ? '~' + dmgNum(f, o, d.dmg) + ' / strike' : d.kind === 'lightningstep' ? '~' + dmgNum(f, o, d.dmg) + ' / hit' : d.tickDmg ? '~' + dmgNum(f, o, Math.floor((d.frenzy || 1.5) / (d.tick || .09)) * d.tickDmg + d.finishDmg) + ' total' : d.hits ? '~' + dmgNum(f, o, d.hits.reduce((a, h) => a + h.dmg, 0)) + ' total' : d.dps ? '~' + Math.round(o.max * d.dps) + '/s' : d.dmg ? '~' + dmgNum(f, o, d.dmg) : '-';
   rows.push({tag:'ATK', name:'Basic attack', type:B.combo ? B.combo.length + '-hit combo' : 'Basic attack', cd:'-', dmg:B.combo ? '~' + B.combo.map(c => dmgNum(f, o, c.dmg ?? B.dmg)).join(' / ') : '~' + dmgNum(f, o, B.dmg), desc:B.desc});
   if(K.passive) rows.push({tag:'PAS', name:K.passive.name, type:K.passive.type || 'Passive', cd:K.passive.cd ? K.passive.cd + 's' : '-', dmg:K.passive.dps ? '~' + Math.round(o.max * K.passive.dps) + '/s bleed' : '-', desc:K.passive.desc});
   if(B.unleash) rows.push({tag:'HOLD', name:B.unleash.name, type:'Held key - charge', cd:'-', dmg:'~' + dmgNum(f, o, B.unleash.base * 1.25) + ' - ~' + dmgNum(f, o, B.unleash.base * 2), desc:B.unleash.desc});
@@ -6465,6 +6977,7 @@ function infoRows(){
   if(K.hold) rows.push({tag:'HOLD', name:K.hold.name, type:K.hold.type || KIND_TYPE[K.hold.kind] || 'Held key', cd:K.hold.cd != null ? K.hold.cd + 's' : '-', dmg:K.hold.kind === 'stomp' ? '~' + dmgNum(f, o, K.hold.dmg + K.hold.dmgPx * 300) + ' (300 px fall)' : K.hold.kind === 'bigflap' ? '~' + dmgNum(f, o, K.hold.dmg) : K.hold.kind === 'furnace' ? '~' + dmgNum(f, o, K.hold.dmg) + ' blast + lava trail' : K.hold.shot ? '~' + dmgNum(f, o, K.hold.shot.dmg) : K.hold.dps ? '~' + Math.round(o.max * K.hold.dps) + '/s each' : '-', desc:K.hold.desc});
   K.skills.forEach((d, i) => d && d.name && rows.push({tag:i ? 'II' : 'I', name:d.name, type:d.type || KIND_TYPE[d.kind] || (d.aim ? 'Aimed skill' : 'Skill'), cd:cdTxt(d), dmg:dmgTxt(d), desc:d.desc}));
   const u = K.ultimate; if(u && u.name) rows.push({tag:'ULT', name:u.name, type:u.type || KIND_TYPE[u.kind] || 'Ultimate', cd:cdTxt(u), dmg:dmgTxt(u), desc:u.desc});
+  if(u && u.beastSkills) u.beastSkills.forEach((d, i) => rows.push({tag:'M' + (i + 1), name:d.name, type:'Monster skill ' + (i ? 'II' : 'I') + ' - once per transformation', cd:'1x', dmg:d.kind === 'beasttantrum' ? d.hits.join(' / ') + ' (' + d.hits.reduce((a, b) => a + b, 0) + ' total)' : String(d.fixed), desc:d.desc}));   // Pellorin: the monster's own two skills
   return rows;
 }
 function openInfo(){

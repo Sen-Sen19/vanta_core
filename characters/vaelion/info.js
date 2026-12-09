@@ -8,5 +8,5 @@
 //   GLIDE = elytra style: he flies forward in a pitched-forward pose, you steer with LEFT / RIGHT, UP slows the fall, DOWN dives (art.js airPose)
 //   airSpd  = air speed multiplier   airAcc / airDec = air acceleration / deceleration (px/s^2), lower = floatier
 //   ceil    = highest feet position (px from the top of the arena), so he cannot fly out of the top
-Characters.add({id:'vaelion', name:'VAELION', role:'Aerial', color:'#f2cf6a', tag:'The Ascendant Seraph', hp:190, arm:4, spd:5.2, ult:'TBD',
+Characters.add({id:'vaelion', name:'VAELION', role:'Aerial', color:'#f2cf6a', tag:'The Ascendant Seraph', hp:190, arm:4, spd:5.2, ult:'Golden Tempest',
   fly:{flaps:3, recharge:.5, jumpV:780, beatV:700, liftT:.16, liftG:.22, cd:.22, buf:.12, brake:4600, glideV:95, flareV:35, diveV:760, airSpd:1.5, airAcc:2400, airDec:160, ceil:64}});

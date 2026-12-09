@@ -52,22 +52,35 @@ Characters.skills('pellorin', {
       desc:'Drag to aim at a spot on the ground (a ring shows where). He commands the puppet to leap there and crash down with a stomp: everyone in the impact radius takes damage and is knocked back away from the impact. No other effects. The leap takes a moment, so enemies can run out of the ring.'}
   ],
   ultimate: {name:'THE FINAL CURTAIN', kind:'finalcurtain', type:'Transformation - Ultimate', aim:false, cd:60,
-    // THE FINAL CURTAIN: the puppet swells into a monster where it stands and YOU steer it (it becomes your body: move, jump, ATK). Pellorin rises, strings cut, and dances above the arena, untouchable.
-    //   duration = seconds of beast (starts at the cast), hp = the beast's own fixed pool (his real HP is not touched), w / h = the beast's hit box (px), speed = move speed x Pellorin's.
-    //   rise = how long he takes to float up (look only), descend = how long his safe descent takes after it ends (he cannot be hit meanwhile),
-    //   recoverEnd / recoverBreak = seconds he cannot act after the beast ran out of time / was destroyed (hp 0 or knocked out of the arena).
-    //   NO skills, NO super armor: its hits and the hits it takes follow the normal hit / stun / knockback rules.
+    // THE FINAL CURTAIN: Pellorin pulls the strings so hard that HE and the puppet become ONE. He is sewn into the chest of a huge, bloodthirsty, mindless MONSTER and YOU steer it (it is your body: move, jump, ATK, two skills).
+    //   He does NOT float or dance above any more: he is inside the monster. When it ends he is spat out where the monster stood.
+    //   duration = seconds of beast (starts at the cast, 10 s), hp = the beast's own fixed pool (his real HP is not touched), w / h = the beast's hit box (px, the normal fighter is 30 x 52), speed = move speed x Pellorin's.
+    //   grow = seconds the monster takes to swell to full size (look only). descend = seconds he cannot be hit after he is spat out. recoverEnd / recoverBreak = seconds he cannot act after the beast ran out of time / was destroyed (hp 0 or knocked out of the arena).
+    //   NO super armor: its hits and the hits it takes follow the normal hit / stun / knockback rules.
     //   combo = the 5-hit basic combo (press ATK again to keep going). fixed = flat damage (armor is not used; the Show Must Go On +20% still counts). kbx / kby / stunx = knockback and stun:
     //   hits 1-4 have NO knockback (kbx 0) but a stun long enough to chain into the next hit, hit 5 = very strong (the same as a full MONSTROUS UNLEASHING).
     //   time / cd = swing length, reach = hit box length, hitFrom / hitTo = hit window (seconds LEFT in the swing), hop / lunge = the leap, lungeP = when in the swing the leap starts.
     //   TUNE HERE: cd (how often), duration, hp, the fixed numbers, stunx (how well the combo chains), w / h (size).
-    duration:12, hp:600, w:40, h:58, speed:1, rise:.45, descend:.45, recoverEnd:.75, recoverBreak:1.5,
+    duration:10, hp:800, w:78, h:122, speed:.9, grow:.6, descend:.5, recoverEnd:.75, recoverBreak:1.5,
     combo:[
-      {name:'Leaping Stomp',       time:.60, cd:.60, fixed:35, kbx:0,    kby:0,  stunx:2,   reach:60, hitFrom:.27, hitTo:.09, hop:330, lunge:150, lungeP:.25, hitstop:.04, shake:1.2},
-      {name:'Double-Handed Smash', time:.65, cd:.65, fixed:45, kbx:0,    kby:0,  stunx:2,   reach:64, hitFrom:.30, hitTo:.14, lunge:90,  lungeP:.30, hitstop:.06, shake:1.6},
-      {name:'Left-Hand Punch',     time:.45, cd:.45, fixed:30, kbx:0,    kby:0,  stunx:2,   reach:60, hitFrom:.26, hitTo:.10, lunge:140, lungeP:.30, hitstop:.03, shake:.8},
-      {name:'Right-Hand Punch',    time:.45, cd:.45, fixed:35, kbx:0,    kby:0,  stunx:2,   reach:60, hitFrom:.26, hitTo:.10, lunge:140, lungeP:.30, hitstop:.03, shake:.8},
-      {name:'Leaping Smash',       time:.85, cd:.85, fixed:65, kbx:1.25, kby:.6, stunx:1.8, reach:72, hitFrom:.34, hitTo:.12, hop:380, lunge:190, lungeP:.30, hitstop:.12, shake:3}
+      {name:'Maul Stomp',          time:.62, cd:.62, fixed:35, kbx:0,    kby:0,  stunx:2,   reach:104, hitFrom:.28, hitTo:.09, hop:300, lunge:170, lungeP:.25, hitstop:.04, shake:1.6},
+      {name:'Double-Handed Smash', time:.68, cd:.68, fixed:45, kbx:0,    kby:0,  stunx:2,   reach:108, hitFrom:.31, hitTo:.14, lunge:100, lungeP:.30, hitstop:.06, shake:2.0},
+      {name:'Left Claw Rake',      time:.46, cd:.46, fixed:30, kbx:0,    kby:0,  stunx:2,   reach:104, hitFrom:.26, hitTo:.10, lunge:150, lungeP:.30, hitstop:.03, shake:1.0},
+      {name:'Right Claw Rake',     time:.46, cd:.46, fixed:35, kbx:0,    kby:0,  stunx:2,   reach:104, hitFrom:.26, hitTo:.10, lunge:150, lungeP:.30, hitstop:.03, shake:1.0},
+      {name:'Crushing Leap',       time:.88, cd:.88, fixed:65, kbx:1.25, kby:.6, stunx:1.8, reach:120, hitFrom:.34, hitTo:.12, hop:340, lunge:210, lungeP:.30, hitstop:.12, shake:3.5}
     ],
-    desc:'He unleashes the monster. His strings drop away and he floats above the arena, dancing and untouchable, while YOU control the beast for 12 seconds: move, jump and press ATK for its 5-hit combo (35 / 45 / 30 / 35 / 65, only the last hit has very strong knockback). No skills, no super armor. The beast has its own 600 HP, shown on the health bar. It ends when the time runs out (he lands and recovers for 0.75 s) or the beast is destroyed (1.5 s recovery).'}
+    // THE MONSTER'S TWO SKILLS. While the beast lives, buttons I and II become these. EACH CAN BE USED ONLY ONCE PER TRANSFORMATION (the button greys out). They do not touch Pellorin's own cooldowns.
+    //   They only use flat damage (`fixed`), like the combo. TUNE HERE: fixed / hits (damage), range, radius, kbx / kby (knockback), wind / fly / land (timing), grab (how close an enemy must be).
+    beastSkills:[
+      // SKILL I - SAVAGE LEAP (hold the button + drag to aim a ground spot, let go = it jumps there). `wind` s crouch (a hit cancels it), then it flies an arc, then the landing = a shockwave:
+      //   everyone inside `radius` px takes `fixed` damage and is thrown away from the impact (kbx / kby). Enemies high in the air at the landing are not hit.
+      {name:'SAVAGE LEAP', kind:'beastleap', aim:true, type:'Held aim - Leap + Shockwave', range:380, wind:.32, land:.4, radius:175, fixed:48, kbx:1.5, kby:.9, stunx:1.4, shake:3.5, hitstop:.1, failTxt:'NO GROUND',
+        desc:'Hold the button and drag to aim where the monster lands, then let go: it crouches, leaps and crashes down. The landing is a big shockwave that damages and throws back everyone close to the impact.'},
+      // SKILL II - THE TANTRUM: it grabs the enemy by the FEET (must be inside `grab` px), lifts, then smashes him into the ground LEFT and RIGHT (like the Hulk does to Loki).
+      //   `slams` = how many smashes (keep it even so the last one ends in front of it), `hits` = damage of each smash (the last is the big one and THROWS him away: finKbx / finKby), `reach` = grab time, `lift` = time to pick him up, `slamT` = swing time of each smash, `hold` = short pause on the ground.
+      //   A hit that stuns the monster drops the enemy (the skill is still spent).
+      {name:'THE TANTRUM', kind:'beasttantrum', aim:false, type:'Grab - Smash left and right', grab:150, reach:.34, lift:.28, slams:4, slamT:.42, hold:.1, recover:.35, hits:[20, 20, 20, 40], finKbx:1.3, finKby:.6, stunx:.9, failTxt:'TOO FAR',
+        desc:'It grabs a close enemy by the feet, lifts him and slams him into the ground on one side, then the other, again and again. The last smash throws him away. It needs the enemy to be close.'}
+    ],
+    desc:'Pellorin pulls his strings so hard that he and the puppet become one. He is sewn into the chest of a HUGE, mindless monster and YOU control it for 10 seconds: move, jump, ATK for its 5-hit combo (35 / 45 / 30 / 35 / 65, only the last hit has very strong knockback). It also gets two skills, each usable ONCE per transformation: I = Savage Leap (hold and aim, let go = it jumps and the landing is a shockwave), II = The Tantrum (it grabs an enemy by the feet and smashes him left and right into the ground). The monster has its own 800 HP, shown on the health bar. When the time runs out Pellorin is spat out (he recovers for 0.75 s). If the monster is destroyed he recovers for 1.5 s.'}
 });

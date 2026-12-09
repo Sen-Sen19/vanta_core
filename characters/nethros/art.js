@@ -19,13 +19,32 @@
 // FALLEN DESCENT (ultimate): while f.descent.ph is ascend / vanish / descend he is a WHITE ANGEL (S._ang = 1: white palette, glowing face, halo, two feathered wings, white plume instead of smoke).
 //   At the crash (ph 'recover') he is the black reaper again: black wings fall apart, a BLACK AURA (flames + smoke) burns around him, and f.dkUntil lets it fade out after the move. Wings: wing(). Aura: darkAura().
 (() => {
-  let nethSmoke = null;
+  let nethSmoke = null, nethBillow = null;
   const getSmoke = () => {
     if(!nethSmoke){ nethSmoke = document.createElement('canvas'); nethSmoke.width = nethSmoke.height = 64;
       const c2 = nethSmoke.getContext('2d'), g = c2.createRadialGradient(32, 32, 0, 32, 32, 32);
       g.addColorStop(0, 'rgba(5,5,6,1)'); g.addColorStop(.45, 'rgba(8,8,9,.55)'); g.addColorStop(1, 'rgba(8,8,9,0)');
       c2.fillStyle = g; c2.fillRect(0, 0, 64, 64); }
     return nethSmoke;
+  };
+  const getBillowSmoke = () => {
+    if(!nethBillow){ nethBillow = document.createElement('canvas'); nethBillow.width = nethBillow.height = 96;
+      const c2 = nethBillow.getContext('2d');
+      const puffs = [
+        [48, 48, 30, 'rgba(4,4,5,.92)', 'rgba(8,8,10,.45)'],
+        [34, 42, 22, 'rgba(6,6,8,.82)', 'rgba(12,12,14,.35)'],
+        [61, 44, 21, 'rgba(5,5,7,.85)', 'rgba(10,10,12,.38)'],
+        [45, 32, 20, 'rgba(10,10,13,.75)', 'rgba(18,18,22,.3)'],
+        [52, 60, 22, 'rgba(3,3,4,.88)', 'rgba(8,8,10,.4)'],
+        [38, 56, 17, 'rgba(22,22,26,.42)', 'rgba(58,58,64,.12)']
+      ];
+      puffs.forEach(([px, py, pr, col0, col1]) => {
+        const g = c2.createRadialGradient(px, py, pr * .08, px, py, pr);
+        g.addColorStop(0, col0); g.addColorStop(.52, col1); g.addColorStop(1, 'rgba(6,6,8,0)');
+        c2.fillStyle = g; c2.beginPath(); c2.arc(px, py, pr, 0, 7); c2.fill();
+      });
+    }
+    return nethBillow;
   };
   const FLOAT = 1, SMOKE = 1;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -520,45 +539,86 @@ const g = K ? fade('#ffffff', '#f3f6fc', 'rgb(236,241,250)') : fade('#1a1a1d', '
       line(pt(1.06, -7), pt(.6, -8.6), .6, DEEP, .7); line(pt(1.06, -1.8), pt(.58, -2.6), -.5, DEEP, .7); line(pt(1.06, 2.8), pt(.58, 3.4), .5, DEEP, .7); line(pt(1.06, 7), pt(.62, 8.4), -.6, DEEP, .7);
     },
 
-    fxBack(cx, f, t){
+    fxBack(cx, f, t, G){
       const R = f.rit; if(!R) return;
       const x = f.x, y = f.y - f.h / 2, r = R.r, al = R.a == null ? 1 : R.a;
       const dt = R.lt == null ? 0 : Math.min(.05, Math.max(0, t - R.lt)); R.lt = t;
-      const P = R.sm || (R.sm = []), floor = f.gr ? f.y : Infinity;
-      const rate = 26 + 120 * (r / 190) * (r / 190);
+      const P = R.sm || (R.sm = []), plats = (G && G.P) || [];
+      const pl = f.gr ? plats.find(p => f.x >= p.x - 4 && f.x <= p.x + p.w + 4 && Math.abs(p.y - f.y) < 10) : null;
+      const rate = 42 + 125 * (r / 190);
       R.acc = (R.acc || 0) + dt * rate;
       while(R.acc >= 1){ R.acc--;
-        const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r * .92, px = Math.cos(a) * d, py = Math.sin(a) * d * .85 - r * .06;
-        if(y + py > floor - 6) continue;
-        P.push({x:px, y:py, vx:(Math.random() - .5) * 18, vy:-14 - Math.random() * 30, life:0, max:1.6 + Math.random() * 1.4, sz:(.16 + Math.random() * .16) * r + 8, rot:Math.random() * 6.283, vr:(Math.random() - .5) * .8, sd:Math.random() * 9});
+        const a = Math.random() * 6.283, d = Math.pow(Math.random(), .72) * r * .8;
+        const onPlat = pl && Math.random() < .34;
+        let px, py, vx, vy;
+        if(onPlat){
+          const x0 = Math.max(pl.x + 6, x - r * .88), x1 = Math.min(pl.x + pl.w - 6, x + r * .88);
+          px = x1 > x0 ? x0 + Math.random() * (x1 - x0) : x;
+          py = pl.y - 6 - Math.random() * 14;
+          const out = Math.sign(px - x) || (Math.random() < .5 ? 1 : -1);
+          vx = out * (16 + Math.random() * 32) + (Math.random() - .5) * 18;
+          vy = -14 - Math.random() * 34;
+        } else {
+          px = x + Math.cos(a) * d;
+          py = y + Math.sin(a) * d * .88;
+          if(pl && px >= pl.x && px <= pl.x + pl.w && py > pl.y - 8){ py = pl.y - 8 - Math.random() * 12; }
+          const spd = 14 + Math.random() * 28;
+          vx = Math.cos(a) * spd + (f.vx || 0) * .2;
+          vy = Math.sin(a) * spd - (pl ? 20 : 10) + (f.vy || 0) * .12;
+        }
+        P.push({
+          x:px, y:py, vx, vy,
+          life:0, max:1.0 + Math.random() * 1.1,
+          sz:12 + Math.random() * (10 + r * .13),
+          rot:Math.random() * 6.283, vr:(Math.random() - .5) * 1.8,
+          sd:Math.random() * 9, wisp:Math.random() < .32
+        });
       }
       for(let i = P.length - 1; i >= 0; i--){
         const q = P[i]; q.life += dt; if(q.life >= q.max){ P.splice(i, 1); continue; }
-        q.x += (q.vx + Math.sin(t * 1.3 + q.sd) * 14) * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+        q.vx += Math.sin(t * 2.4 + q.sd + q.life * 3.2) * 28 * dt;
+        q.vy -= 18 * dt;
+        q.vx *= Math.max(0, 1 - dt * .65);
+        q.vy *= Math.max(0, 1 - dt * .45);
+        q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+        for(let j = 0; j < plats.length; j++){
+          const p = plats[j];
+          if(p.type === 'solid' && q.x > p.x - 4 && q.x < p.x + p.w + 4 && q.y > p.y - 4 && q.y < p.y + p.h){
+            const dTop = q.y - (p.y - 4), dL = q.x - (p.x - 4), dR = (p.x + p.w + 4) - q.x;
+            if(dTop <= dL && dTop <= dR && dTop < 18){ q.y = p.y - 4; if(q.vy > 0) q.vy = -10; }
+            else if(dL < dR){ q.x = p.x - 4; q.vx = Math.min(q.vx, -12); }
+            else { q.x = p.x + p.w + 4; q.vx = Math.max(q.vx, 12); }
+          }
+        }
+        if(pl && q.x >= pl.x && q.x <= pl.x + pl.w && q.y > pl.y - 6 && q.y < pl.y + 18 && q.vy > -10){
+          q.y = pl.y - 6; q.vy = -8 - Math.random() * 14; q.vx += (Math.sign(q.x - x) || 1) * 20 * dt;
+        }
       }
-      const spr = getSmoke();
+      const spr = getBillowSmoke();
       cx.save();
-      if(f.gr){ cx.beginPath(); cx.rect(x - r * 2, y - r * 2, r * 4, floor - (y - r * 2)); cx.clip(); }
-      const hz = cx.createRadialGradient(x, y, r * .2, x, y, r);
-      hz.addColorStop(0, 'rgba(3,3,4,' + (.05 * al) + ')'); hz.addColorStop(.6, 'rgba(3,3,4,' + (.16 * al) + ')');
-      hz.addColorStop(.9, 'rgba(3,3,4,' + (.3 * al) + ')'); hz.addColorStop(1, 'rgba(3,3,4,0)');
-      cx.fillStyle = hz; cx.fillRect(x - r, y - r, r * 2, r * 2);
       P.forEach(q => {
-        const k = q.life / q.max, d = Math.hypot(q.x, q.y) / r;
-        const a = Math.sin(Math.PI * k) * .36 * al * (.3 + .7 * Math.min(1, d / .8)) * Math.max(0, 1 - Math.pow(Math.max(0, d - .8) / .2, 2));
+        const k = q.life / q.max, fade = Math.min(1, k / .18) * Math.pow(1 - k, .85);
+        const dist = Math.hypot(q.x - x, q.y - y) / Math.max(30, r);
+        const edgeFade = dist > 1.15 ? Math.max(0, 1 - (dist - 1.15) / .5) : 1;
+        const a = fade * (q.wisp ? .42 : .64) * al * edgeFade;
         if(a <= .01) return;
-        const s = q.sz * (1 + k * .8);
-        cx.globalAlpha = Math.min(1, a); cx.save(); cx.translate(x + q.x, y + q.y); cx.rotate(q.rot); cx.drawImage(spr, -s, -s, s * 2, s * 2); cx.restore();
+        const s = q.sz * (.65 + k * .95);
+        cx.globalAlpha = Math.min(.84, a);
+        cx.save(); cx.translate(q.x, q.y); cx.rotate(q.rot);
+        if(q.wisp) cx.scale(1.38, .62);
+        cx.drawImage(spr, -s, -s, s * 2, s * 2);
+        cx.restore();
       });
       cx.globalAlpha = 1; cx.restore();
-      if(f.gr){
-        const ry = Math.max(3, r * .075), tk = 28, spin = t * .22;
-        cx.save(); cx.lineCap = 'round';
-        cx.strokeStyle = 'rgba(175,175,184,' + (.38 * al) + ')'; cx.lineWidth = 1.3; cx.beginPath(); cx.ellipse(x, floor, r, ry, 0, 0, 7); cx.stroke();
-        cx.strokeStyle = 'rgba(120,120,128,' + (.22 * al) + ')'; cx.lineWidth = .9; cx.beginPath(); cx.ellipse(x, floor, r * .86, ry * .86, 0, 0, 7); cx.stroke();
+      if(pl){
+        const floor = pl.y, ry = Math.max(3, r * .075), tk = 28, spin = t * .22;
+        cx.save(); cx.beginPath(); cx.rect(pl.x, floor - ry - 6, pl.w, (ry + 6) * 2); cx.clip();
+        cx.lineCap = 'round';
+        cx.strokeStyle = 'rgba(155,155,164,' + (.26 * al) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(x, floor, r, ry, 0, 0, 7); cx.stroke();
+        cx.strokeStyle = 'rgba(105,105,114,' + (.15 * al) + ')'; cx.lineWidth = .8; cx.beginPath(); cx.ellipse(x, floor, r * .86, ry * .86, 0, 0, 7); cx.stroke();
         for(let i = 0; i < tk; i++){
           const a = spin + i * 6.2832 / tk, long = i % 4 === 0, ca = Math.cos(a), sa = Math.sin(a);
-          cx.strokeStyle = 'rgba(175,175,184,' + ((long ? .45 : .24) * al) + ')'; cx.lineWidth = long ? 1.4 : .9;
+          cx.strokeStyle = 'rgba(155,155,164,' + ((long ? .3 : .16) * al) + ')'; cx.lineWidth = long ? 1.3 : .8;
           cx.beginPath(); cx.moveTo(x + ca * r, floor + sa * ry); cx.lineTo(x + ca * r * (long ? .8 : .9), floor + sa * ry * (long ? .8 : .9)); cx.stroke();
         }
         cx.restore();
@@ -600,7 +660,7 @@ const g = K ? fade('#ffffff', '#f3f6fc', 'rgb(236,241,250)') : fade('#1a1a1d', '
 
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y, r = s.r * (1 + Math.sin(s.age * 16) * .06), big = s.kind >= 2;
-      cx.save(); cx.translate(x, y); cx.scale(d, 1); cx.translate(-x, -y);
+      cx.save(); cx.translate(x, y); if(s.ang != null) cx.rotate(s.ang); else cx.scale(d, 1); cx.translate(-x, -y);
       for(let i = 0; i < 12; i++){
         const k = i / 12, px = x - k * r * (big ? 8 : 6.5), py = y + Math.sin(s.age * 14 + i * .9) * r * .55 * k, pr = r * (.95 - .6 * k), a = .6 * (1 - k);
         cx.fillStyle = 'rgba(22,22,26,' + a + ')'; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill();

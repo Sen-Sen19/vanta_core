@@ -2,7 +2,7 @@
 // He stays planted (root) while casting. Press ATK again to keep the combo going: 1 small soul, 2 small soul, 3 BIG soul (knocks up, longer stun).
 // shot = {p, hand, r, speed, life}: p = swing progress when the soul leaves the hands (MUST match C in art.js = .5), hand 'B' = both hands,
 //   r = size px, speed = px/s, life = seconds it flies (speed x life = range).
-// No hold-to-charge yet (no chargeP / chargeShot). Skill I = SPECTRAL SCYTHE, skill II = SOUL SWARM, ultimate = FALLEN DESCENT (balance numbers: see balance.js).
+// No hold-to-charge yet (no chargeP / chargeShot). Skill I = SPECTRAL SCYTHE, skill II = SOUL SWARM, ultimate = FALLEN DESCENT, an AIMED angel dive (balance numbers: see balance.js).
 // TUNE HERE: dmg (main balance knob), speed + life (range), r (hit size), cd (fire rate).
 Characters.skills('nethros', {
   basic: {time:.6, cd:.6, root:true, noSlash:true, hitFrom:0, hitTo:0, dmg:.8, kbx:.3, kby:.2, stunx:1.2, shake:.4, hitstop:0,
@@ -40,11 +40,12 @@ Characters.skills('nethros', {
       hit:{dmg:.35, kbx:.25, kby:.15, stunx:.6, shake:.3, hitstop:.02},
       type:'Homing souls', desc:'He calls 5 souls that circle him for a moment and then race out one after another, curving after the nearest enemy wherever it goes. Each soul that connects deals damage and a small flinch. Hard to dodge, but weak on its own: they all need to land.'}
   ],
-  // ULTIMATE - FALLEN DESCENT: Nethros launches himself extremely high above the arena, becoming completely invulnerable.
-  // He disappears briefly into the dark heavens before descending like a fallen angel at blinding speed, crashing into the ground.
-  // The impact creates a massive circular dark shockwave expanding outward in all directions, dealing heavy damage and knocking enemies back.
-  // Fully benefits from Death's Embrace.
-  ultimate: {name:'FALLEN DESCENT', kind:'fallendescent', aim:false, cd:42, failCd:15, time:1.8, ascend:.4, vanish:.35, descend:.4, recover:.45, radius:240, dmg:3.4, kbx:1.4, kby:1.0, stunx:1.5, shake:3, hitstop:.12,
-    type:'Sky Dive - Dark Shockwave',
-    desc:"He launches himself high above the arena, completely invulnerable. He vanishes briefly before descending like a dark fallen angel at extreme speed, crashing into the ground. A massive circular dark shockwave erupts outward in all directions, dealing heavy damage with strong knockback. Fully benefits from Death's Embrace."}
+  // ULTIMATE - FALLEN DESCENT (aim:true): AIM where he lands (PC: mouse, then click / phone: drag the button, a tap = at the enemy). `range` = how far sideways you can aim (px).
+  //   He turns into a WHITE ANGEL (wings spread), shoots up out of the arena (ascend s) and is invulnerable the whole dive. While he is up there (ascend + vanish) you can still slide the landing spot
+  //   with LEFT / RIGHT (`steer` px/s). Then he falls as a white angel (descend s) and crashes: the angel falls, the black REAPER stands up in a BLACK aura (recover s) and a BLACK shockwave
+  //   (radius px) hurts everyone inside. Fully benefits from Death's Embrace. A pit under the aimed spot = no cast (failTxt).
+  //   TUNE HERE: range, steer, ascend / vanish / descend / recover (phase times; time = their sum), radius, dmg, kbx / kby / stunx, cd.
+  ultimate: {name:'FALLEN DESCENT', kind:'fallendescent', aim:true, range:460, steer:280, failTxt:'NO GROUND THERE', cd:42, failCd:15, time:2.22, ascend:.5, vanish:.55, descend:.32, recover:.85, radius:240, dmg:3.4, kbx:1.4, kby:1.0, stunx:1.5, shake:3, hitstop:.12,
+    type:'Aimed dive - Black Shockwave',
+    desc:"AIM where he lands. He turns into a white angel with spread wings and shoots up out of the arena, completely invulnerable (you can still slide the landing spot with left / right while he is in the sky). He falls like a white angel, and when he hits the ground the angel falls apart: the black reaper rises again in a black aura, and a massive black shockwave erupts in every direction with heavy damage and strong knockback. Fully benefits from Death's Embrace."}
 });

@@ -16,6 +16,8 @@
 //   Do not change outline / outlineW / thigh.w / shin.w.
 // ATTACK = DARK SOUL: skills.js basic: {hitFrom:0, hitTo:0, shot:{p:.5, hand:'B', ...}}  <- shot.p MUST equal C below (.5).
 // SETTINGS: FLOAT = bob amount (0 = none)   SMOKE = how much smoke (0 = none, 1 = default, 2 = a lot)
+// FALLEN DESCENT (ultimate): while f.descent.ph is ascend / vanish / descend he is a WHITE ANGEL (S._ang = 1: white palette, glowing face, halo, two feathered wings, white plume instead of smoke).
+//   At the crash (ph 'recover') he is the black reaper again: black wings fall apart, a BLACK AURA (flames + smoke) burns around him, and f.dkUntil lets it fade out after the move. Wings: wing(). Aura: darkAura().
 (() => {
   let nethSmoke = null;
   const getSmoke = () => {
@@ -53,7 +55,60 @@
     if(stroke){ cx.strokeStyle = stroke; cx.lineWidth = lw || 1; cx.lineJoin = 'round'; cx.stroke(); }
   }
 
-  const EDGE = 'rgba(150,150,156,.4)', INK = 'rgba(2,2,3,.92)', FOLD = 'rgba(140,140,146,.26)', DEEP = 'rgba(0,0,0,.6)';
+  let EDGE = 'rgba(150,150,156,.4)', INK = 'rgba(2,2,3,.92)', FOLD = 'rgba(140,140,146,.26)', DEEP = 'rgba(0,0,0,.6)', RIB0 = '28,28,32', RIB1 = '40,40,45';
+  // setPal(1) = the white ANGEL palette (Fallen Descent), setPal(0) = the black reaper. Called at the start of behind() / torso() / front() so two Nethros in one match cannot mix them up.
+  const setPal = a => { if(a){ EDGE = 'rgba(255,232,150,.9)'; INK = 'rgba(118,132,172,.85)'; FOLD = 'rgba(150,165,205,.45)'; DEEP = 'rgba(135,150,190,.5)'; RIB0 = '255,255,255'; RIB1 = '236,241,250'; }
+                        else { EDGE = 'rgba(150,150,156,.4)'; INK = 'rgba(2,2,3,.92)'; FOLD = 'rgba(140,140,146,.26)'; DEEP = 'rgba(0,0,0,.6)'; RIB0 = '28,28,32'; RIB1 = '40,40,45'; } };
+
+  // ---- ANGEL WINGS (Fallen Descent) ----
+  // One wing = a bowed bone from the shoulder (bx, by) out along angle `an` for `len` px, hung with two rows of feathers on the side `sd` (+1 / -1). u = how far it is unfurled (0..1), pal = colours.
+  // fray (0..1) = the wing is falling apart (black, ragged: some feathers are shorter / missing). Drawn from behind().
+  function wing(cx, bx, by, an, len, sd, u, t, ph, pal, fray){
+    const L = len * (.22 + .78 * u), N = 9;
+    cx.save(); cx.translate(bx, by); cx.rotate(an); cx.scale(1, sd); cx.lineJoin = 'round'; cx.lineCap = 'round';
+    for(let row = 0; row < 2; row++){
+      for(let i = N - 1; i >= 0; i--){
+        const sp = (i + .5) / N, bow = -.4 * L * sp * (1 - sp), px = L * (.05 + .9 * sp), py = bow;
+        const miss = fray > 0 && ((i * 7 + row * 3) % 5) / 5 < fray * .9;
+        const phi = (1.28 - 1.16 * Math.pow(sp, .8)) + Math.sin(t * 2.3 + i * .55 + ph) * (.035 + .05 * (1 - u)) + (row ? .06 : 0) + fray * .35 * sp;
+        const ln = L * (row ? .3 : .52) * (.5 + .5 * Math.sin(Math.PI * Math.min(1, sp * .85 + .13))) * (miss ? .45 : 1) * (1 - fray * .25 * (i % 3) / 2), w = L * (row ? .07 : .085);
+        if(ln < 2) continue;
+        cx.save(); cx.translate(px, py); cx.rotate(phi);
+        cx.beginPath(); cx.moveTo(0, -w * .5); cx.quadraticCurveTo(ln * .62, -w * 1.05, ln, 0); cx.quadraticCurveTo(ln * .62, w * 1.05, 0, w * .5); cx.closePath();
+        const g = cx.createLinearGradient(0, 0, ln, 0); g.addColorStop(0, pal.a); g.addColorStop(1, pal.b);
+        cx.fillStyle = g; cx.fill(); cx.strokeStyle = pal.edge; cx.lineWidth = .7; cx.stroke();
+        cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(ln * .9, 0); cx.strokeStyle = pal.quill; cx.lineWidth = .5; cx.stroke();
+        cx.restore();
+      }
+    }
+    // leading edge (the bone) + shoulder bulge
+    cx.beginPath(); cx.moveTo(0, 0); cx.quadraticCurveTo(L * .5, -L * .2, L, 0);
+    cx.strokeStyle = pal.edge; cx.lineWidth = 3.4; cx.stroke(); cx.strokeStyle = pal.a; cx.lineWidth = 2; cx.stroke();
+    cx.beginPath(); cx.ellipse(L * .05, 0, L * .12, L * .075, 0, 0, 7); cx.fillStyle = pal.a; cx.fill(); cx.strokeStyle = pal.edge; cx.lineWidth = .7; cx.stroke();
+    cx.restore();
+  }
+  const WING_WHITE = {a:'#ffffff', b:'#d6dfef', edge:'rgba(135,150,190,.8)', quill:'rgba(150,165,205,.6)'};
+  const WING_BLACK = {a:'#2b2b31', b:'#050506', edge:'rgba(170,170,184,.6)', quill:'rgba(120,120,134,.5)'};
+
+  // ---- BLACK AURA (after the crash): black flames + smoke rising off the reaper. k = strength 1..0 ----
+  function darkAura(cx, px, py, t, k){
+    if(k <= .01) return;
+    const spr = getSmoke();
+    const g = cx.createRadialGradient(px, py - 14, 3, px, py - 14, 62); g.addColorStop(0, 'rgba(0,0,0,' + (.6 * k) + ')'); g.addColorStop(.5, 'rgba(8,8,12,' + (.34 * k) + ')'); g.addColorStop(.85, 'rgba(120,105,170,' + (.16 * k) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = g; cx.fillRect(px - 70, py - 80, 140, 140);
+    for(let i = 0; i < 13; i++){
+      const bx = px + (i - 6) * 3.3 + Math.sin(t * 3 + i) * 1.2, by = py + 8 - (i % 3) * 2, fl = .5 + .5 * Math.sin(t * 9 + i * 1.7), h = (16 + 22 * fl + (i % 4) * 4) * k * (1 - Math.abs(i - 6) / 11), w = 2.8 + (i % 3) * .8, sw = Math.sin(t * 5 + i * 2.1) * 3;
+      if(h < 2) continue;
+      cx.beginPath(); cx.moveTo(bx - w, by); cx.quadraticCurveTo(bx - w * 1.3 + sw * .4, by - h * .5, bx + sw, by - h); cx.quadraticCurveTo(bx + w * 1.3 + sw * .4, by - h * .5, bx + w, by); cx.closePath();
+      cx.fillStyle = 'rgba(3,3,5,' + (.92 * k) + ')'; cx.fill(); cx.strokeStyle = 'rgba(160,150,205,' + (.35 * k) + ')'; cx.lineWidth = 3.2; cx.stroke(); cx.strokeStyle = 'rgba(215,210,240,' + (.8 * k) + ')'; cx.lineWidth = .9; cx.stroke();   // pale violet rim so the black flames read on dark maps
+    }
+    for(let i = 0; i < 9; i++){
+      const kk = (t * .75 + i / 9) % 1, sz = 9 + kk * 15;
+      cx.globalAlpha = Math.min(1, (1 - kk) * .75 * k); cx.drawImage(spr, px + Math.sin(i * 2.3 + t * 1.4) * 12 - sz, py - 4 - kk * 56 - sz, sz * 2, sz * 2);
+    }
+    cx.globalAlpha = 1;
+  }
+
 
   function hemPts(bx, by, tips, tr, t, sway, k){
     tips = tips.map(([d, l]) => [d, l * (k || 1.05)]);
@@ -73,7 +128,7 @@
       const f = k / n, cxp = x + Math.sin(ph + t * .8 + f * 3.2) * (.8 + f * 3.4) - tr * f * f * .6, w = 1.5 * (1 - f * .9) + .15;
       Lp.push([cxp - w, y + len * f]); Rp.push([cxp + w, y + len * f]);
     }
-    const g = cx.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(28,28,32,' + a0 + ')'); g.addColorStop(1, 'rgba(40,40,45,0)');
+    const g = cx.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(' + RIB0 + ',' + a0 + ')'); g.addColorStop(1, 'rgba(' + RIB1 + ',0)');
     poly(cx, Lp.concat(Rp.reverse()), g, null);
   }
 
@@ -116,7 +171,7 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
     const s = {x:A.s.x + (S.pel.x - A.s.x) * ROOT_K, y:A.s.y + (S.pel.y - A.s.y) * ROOT_K}, h = A.hand;
     // elbow exactly on the shoulder->hand line = perfectly straight sleeve
     A = {s, el:{x:(s.x + h.x) / 2, y:(s.y + h.y) / 2}, hand:h};
-    sleeve(cx, A, white, t, tr, near ? '#2e2e32' : '#242427', near ? '#161618' : '#121214');
+    if(S._ang) sleeve(cx, A, white, t, tr, '#ffffff', near ? '#dde4f2' : '#d2dbed'); else sleeve(cx, A, white, t, tr, near ? '#2e2e32' : '#242427', near ? '#161618' : '#121214');
   };
 
   Characters.art('nethros', {
@@ -146,18 +201,19 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         legs(tg, HOVER + 3);
         return;
       }
-      if(A.skill === 'fallendescent'){
+      if(A.skill === 'fallendescent'){   // launch: arms thrown up and open (the wings unfurl) -> sky -> FALL: arms spread wide like an angel -> LAND: a crouch that slowly rises (the black reaper)
         const f0 = A.f0 || .22, f1 = A.f1 || .42, f2 = A.f2 || .64;
         if(p < f0){
-          tg.aN = -.9; tg.eN = .12; tg.aF = -1.1; tg.eF = .12; tg.lean = .35; tg.head = .25; legs(tg, HOVER + 4);
+          const k = clamp(p / f0, 0, 1);
+          tg.aN = lerp(.6, 2.5, k); tg.eN = .1; tg.aF = lerp(-.6, -2.4, k); tg.eF = -.1; tg.lean = -.12; tg.head = -.3; legs(tg, HOVER + 4);
         } else if(p < f1){
-          tg.aN = -.5; tg.eN = .2; tg.aF = -.5; tg.eF = .2; tg.lean = 0; tg.head = 0; legs(tg, HOVER);
+          tg.aN = 2.3; tg.eN = .1; tg.aF = -2.2; tg.eF = -.1; tg.lean = -.1; tg.head = -.25; legs(tg, HOVER + 3);
         } else if(p < f2){
-          tg.aN = 1.6; tg.eN = .1; tg.aF = 1.4; tg.eF = .1; tg.lean = .45; tg.head = .28; legs(tg, HOVER - 2);
+          tg.aN = 1.85; tg.eN = .05; tg.aF = -1.85; tg.eF = -.05; tg.lean = .22; tg.head = .08; legs(tg, HOVER - 3);
         } else {
           const rec = clamp((p - f2) / (1 - f2), 0, 1);
-          tg.aN = .4 + rec * .4; tg.eN = .6 - rec * .2; tg.aF = .2 + rec * .4; tg.eF = .7 - rec * .2;
-          tg.lean = .25 - rec * .15; tg.head = .1 - rec * .2; legs(tg, HOVER - 6 + rec * 6);
+          tg.aN = lerp(1.1, .45, rec); tg.eN = lerp(.95, .5, rec); tg.aF = lerp(.7, .2, rec); tg.eF = lerp(.9, .6, rec);
+          tg.lean = lerp(.55, .2, rec); tg.head = lerp(.45, .1, rec); legs(tg, HOVER - 8 + rec * 8);
         }
         return;
       }
@@ -191,6 +247,10 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
       const px = S.pel.x, py = S.pel.y, trail = clamp(f.vx * f.face * .05, -6, 12);
       const span = SPAN + clamp(-(f.vy || 0) * .012, -5, 5);
       S._trail = trail;
+      const D = f.descent, ph = D ? D.ph : '', ANG = ph === 'ascend' || ph === 'vanish' || ph === 'descend';
+      const rec = ph === 'recover' ? clamp((D.t - (D.T_up + D.T_van + D.T_down)) / D.T_rec, 0, 1) : -1;
+      const lk = rec >= 0 ? 1 - rec * .45 : (f.dkUntil && !D ? clamp((f.dkUntil - G.t) / 1.6, 0, 1) * .55 : 0);   // black aura strength
+      S._ang = ANG ? 1 : 0; setPal(ANG);
 
       if(f.gr){
         for(let i = 0; i < 7; i++){
@@ -201,13 +261,33 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         }
       }
 
+      const drawWings = () => {   // ANGEL: golden-white glow + two white wings (flying: drawn outside the floor clip). After the crash: the BLACK wings falling apart (inside the clip, they cannot sink into the floor)
+        if(ANG){
+          const ag = cx.createRadialGradient(S.sh.x - 5, S.sh.y + 6, 4, S.sh.x - 5, S.sh.y + 6, 96);
+          ag.addColorStop(0, 'rgba(255,250,225,.85)'); ag.addColorStop(.45, 'rgba(255,238,170,.32)'); ag.addColorStop(1, 'rgba(255,238,170,0)');
+          cx.fillStyle = ag; cx.beginPath(); cx.arc(S.sh.x - 5, S.sh.y + 6, 96, 0, 7); cx.fill();
+        }
+        const un = ANG ? (ph === 'ascend' ? clamp(D.t / (D.T_up * .75), 0, 1) : 1) : 1, fr = ANG ? 0 : rec, al = ANG ? 1 : Math.max(0, 1 - rec * 1.15);
+        if(al <= .02) return;
+        const fl = ANG ? Math.sin(t * (ph === 'ascend' ? 12 : 3.2)) * (ph === 'ascend' ? .16 : .05) : 0, drop = ANG ? 0 : rec * .9, pal = ANG ? WING_WHITE : WING_BLACK;
+        cx.save(); cx.globalAlpha = al;
+        wing(cx, S.sh.x - 3, S.sh.y + 3, -2.45 + fl + drop, 78, -1, un, t, 0, pal, fr);     // back wing: up and back, the big one
+        wing(cx, S.sh.x + 1, S.sh.y + 3, -.8 - fl * .8 - drop, 62, 1, un, t, 2, pal, fr);    // front wing: up and forward
+        cx.restore();
+      };
+      if(ANG) drawWings();
+
       cx.save(); cx.beginPath(); cx.rect(-400, -800, 800, 800.5); cx.clip();
 
-      const au = cx.createRadialGradient(px - 1, py - 14, 4, px - 1, py - 14, 36);
-      au.addColorStop(0, 'rgba(0,0,0,.16)'); au.addColorStop(1, 'rgba(0,0,0,0)');
-      cx.fillStyle = au; cx.fillRect(px - 42, py - 54, 84, 84);
+      if(!ANG){
+        const au = cx.createRadialGradient(px - 1, py - 14, 4, px - 1, py - 14, 36);
+        au.addColorStop(0, 'rgba(0,0,0,.16)'); au.addColorStop(1, 'rgba(0,0,0,0)');
+        cx.fillStyle = au; cx.fillRect(px - 42, py - 54, 84, 84);
+      }
+      if(!ANG && rec >= 0) drawWings();
+      if(lk > 0) darkAura(cx, px, py, t, lk);   // BLACK AURA (the reaper after the crash, fading out afterwards)
 
-      if(SMOKE > 0){
+      if(SMOKE > 0 && !ANG){
         const g = cx.createLinearGradient(0, py, 0, py + span);
         g.addColorStop(0, 'rgba(4,4,5,.98)'); g.addColorStop(.6, 'rgba(6,6,8,.8)'); g.addColorStop(1, 'rgba(6,6,8,.4)');
         const sw = Math.sin(t * 1.2) * 1.2;
@@ -231,9 +311,15 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         }
       }
 
+      if(ANG){   // white plume instead of the black smoke: his lower body is light
+        const sp = Math.max(8, Math.min(SPAN + 4, -py - 2));
+        const pg = cx.createLinearGradient(0, py - 4, 0, py + sp); pg.addColorStop(0, 'rgba(255,255,255,.95)'); pg.addColorStop(.6, 'rgba(245,248,255,.6)'); pg.addColorStop(1, 'rgba(245,248,255,0)');
+        cx.beginPath(); cx.moveTo(px - 6, py - 5); cx.quadraticCurveTo(px - 8 - trail * .15, py + sp * .45, px - 3 - trail * .8, py + sp); cx.lineTo(px + 3 - trail * .8, py + sp); cx.quadraticCurveTo(px + 7 - trail * .15, py + sp * .45, px + 6, py - 5); cx.closePath(); cx.fillStyle = pg; cx.fill();
+        for(let i = 0; i < 12; i++){ const kk = (t * (.5 + (i % 3) * .1) + i / 12) % 1, r = 3 + Math.sin(Math.PI * kk) * 3.2; cx.fillStyle = 'rgba(255,255,255,' + (.7 * (1 - kk)) + ')'; cx.beginPath(); cx.arc(px + Math.sin(t * 2 + i * 2.1) * (2 + kk * 5) - trail * kk * kk, Math.min(py + kk * sp, -r - .5), r, 0, 7); cx.fill(); }
+      }
       for(let i = 0; i < 14; i++){
         const k = (t * (.1 + (i % 4) * .025) + i * .137) % 1, x = px + Math.sin(i * 12.9 + t * .35) * (13 + (i % 5) * 3) - trail * k, y = py - 52 + k * 78;
-        cx.fillStyle = 'rgba(170,170,176,' + (.5 * Math.sin(Math.PI * k)) + ')'; cx.fillRect(x, y, 1 + (i % 3) * .3, 1 + (i % 3) * .3);
+        cx.fillStyle = 'rgba(' + (ANG ? '255,236,170' : '170,170,176') + ',' + (.5 * Math.sin(Math.PI * k)) + ')'; cx.fillRect(x, y, 1 + (i % 3) * .3, 1 + (i % 3) * .3);
       }
 
       // BACK CLOAK
@@ -242,7 +328,8 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         const sx = S.sh.x, sy = S.sh.y, hx = S.head.x, hy = S.head.y, by = py + 1, F = c => white ? '#fff' : c;
             const hem = hemPts(px - 2, by, [[-18, 20], [-15, 25], [-12, 21], [-9, 26], [-6, 22], [-3, 26], [0, 21], [3, 25], [6, 21], [9, 20]], trail, t, 1.1, 1.7);
         const g = cx.createLinearGradient(0, sy, 0, by + 24), wf = clamp((py - sy) / (by + 24 - sy), .2, .85);
-        g.addColorStop(0, '#29292d'); g.addColorStop(wf * .55, '#18181b'); g.addColorStop(wf, '#101012'); g.addColorStop(wf + (1 - wf) * .65, 'rgba(10,10,12,.75)'); g.addColorStop(1, 'rgba(10,10,12,0)');
+        if(ANG){ g.addColorStop(0, '#ffffff'); g.addColorStop(wf * .55, '#eef2fa'); g.addColorStop(wf, '#dfe6f3'); g.addColorStop(wf + (1 - wf) * .65, 'rgba(228,234,246,.75)'); g.addColorStop(1, 'rgba(228,234,246,0)'); }
+        else{ g.addColorStop(0, '#29292d'); g.addColorStop(wf * .55, '#18181b'); g.addColorStop(wf, '#101012'); g.addColorStop(wf + (1 - wf) * .65, 'rgba(10,10,12,.75)'); g.addColorStop(1, 'rgba(10,10,12,0)'); }
         const gi = cx.createLinearGradient(0, sy, 0, by + 24); gi.addColorStop(0, INK); gi.addColorStop(wf, INK); gi.addColorStop(1, 'rgba(2,2,3,0)');
         const back = [[sx + 3, sy - 2.5], [hx - 4, hy + 3], [sx - 10, sy], [px - 10 - trail * .3, py - 6], [px - 12 - trail * .5, by + 6]].concat(hem, [[px + 6, by + 6], [sx + 7, sy + 11]]);
         poly(cx, back, F(g), white ? null : gi, .6);
@@ -258,31 +345,11 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
       }
       cx.restore();
 
-      if(f.descent && f.descent.ph === 'descend'){
-        cx.save();
-        const wx = S.sh.x - 4, wy = S.sh.y - 6;
-        for(let side = -1; side <= 1; side += 2){
-          cx.beginPath();
-          cx.moveTo(wx, wy);
-          cx.quadraticCurveTo(wx + side * 44, wy - 38, wx + side * 58, wy - 18);
-          cx.quadraticCurveTo(wx + side * 48, wy + 12, wx + side * 22, wy + 26);
-          cx.quadraticCurveTo(wx + side * 12, wy + 16, wx, wy);
-          cx.fillStyle = 'rgba(8,8,10,.9)'; cx.fill();
-          cx.strokeStyle = 'rgba(150,150,156,.7)'; cx.lineWidth = 1.3; cx.stroke();
-          for(let k = 0; k < 5; k++){
-            cx.beginPath();
-            cx.moveTo(wx + side * (18 + k * 7), wy - 10 + k * 6);
-            cx.lineTo(wx + side * (32 + k * 6), wy - 4 + k * 8);
-            cx.strokeStyle = 'rgba(120,120,126,.55)'; cx.lineWidth = 1.1; cx.stroke();
-          }
-        }
-        cx.restore();
-      }
     },
 
     // ---- ON TOP. Order: far arm (attacks only) -> HOOD -> near arm -> dark energy ----
     front(cx, f, t, S, P){
-      const white = f.flash > 0, tr = S._trail || 0;
+      const white = f.flash > 0, tr = S._trail || 0, K = !!S._ang; setPal(K);
       f.handW = {N:{x:f.x + f.face * S.aN.hand.x, y:f.y + S.aN.hand.y}, F:{x:f.x + f.face * S.aF.hand.x, y:f.y + S.aF.hand.y}};
 
       // 1) (the rear arm is drawn in torso(), behind the robe, in every pose)
@@ -316,8 +383,8 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
       else {
         cx.fillStyle = 'rgba(0,0,0,.4)'; cx.beginPath(); cx.ellipse(-1.4, 12.2, 9.6, 2.6, 0, 0, 7); cx.fill();
         hoodPath();
-        const hg = cx.createLinearGradient(-10, -10, 8, 12);hg.addColorStop(0, '#1d1d21'); hg.addColorStop(.5, '#0f0f11'); hg.addColorStop(1, '#050506');
-        cx.fillStyle = hg; cx.fill(); cx.strokeStyle = INK; cx.lineWidth = 1.1; cx.lineJoin = 'round'; cx.stroke(); cx.strokeStyle = 'rgba(140,140,146,.34)'; cx.lineWidth = .6; cx.stroke();
+        const hg = cx.createLinearGradient(-10, -10, 8, 12); if(K){ hg.addColorStop(0, '#ffffff'); hg.addColorStop(.5, '#f1f4fb'); hg.addColorStop(1, '#d6dfef'); } else{ hg.addColorStop(0, '#1d1d21'); hg.addColorStop(.5, '#0f0f11'); hg.addColorStop(1, '#050506'); }
+        cx.fillStyle = hg; cx.fill(); cx.strokeStyle = INK; cx.lineWidth = 1.1; cx.lineJoin = 'round'; cx.stroke(); cx.strokeStyle = K ? 'rgba(255,226,140,.9)' : 'rgba(140,140,146,.34)'; cx.lineWidth = .6; cx.stroke();
         cx.lineCap = 'round';
         cx.strokeStyle = DEEP; cx.lineWidth = .9;
         cx.beginPath(); cx.moveTo(-1.8, -8.6); cx.bezierCurveTo(-7, -5.6, -9, 2, -8, 11.4); cx.stroke();
@@ -328,7 +395,10 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         cx.beginPath(); cx.moveTo(-3.4, -9.8); cx.bezierCurveTo(-8, -6.4, -10, -.6, -9.2, 6.4); cx.stroke();
         cx.beginPath(); cx.moveTo(1, -9.8); cx.bezierCurveTo(5.6, -9.2, 8.6, -6.6, 9.4, -3); cx.stroke();
         cx.beginPath(); cx.moveTo(-6.6, 7.6); cx.bezierCurveTo(-6.8, 9.6, -6.4, 11.2, -5.6, 12.2); cx.stroke();
-        facePath(); cx.fillStyle = '#000'; cx.fill();
+        facePath();
+        if(K){ const fg = cx.createRadialGradient(3, -1, 0, 3, -1, 11); fg.addColorStop(0, '#fffef0'); fg.addColorStop(.55, '#ffeeb0'); fg.addColorStop(1, '#f2c45a'); cx.fillStyle = fg; }   // the angel's hood is filled with light, not with the void
+        else cx.fillStyle = '#000';
+        cx.fill();
         cx.save(); facePath(); cx.clip();
         for(let i = 0; i < 4; i++){
           const x = 3 + Math.sin(t * .45 + i * 1.9) * 3.4, y = -2 + Math.cos(t * .38 + i * 2.6) * 4.6, r = 3.6 + (i % 2) * 1.4;
@@ -336,10 +406,17 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
           cx.fillStyle = sg; cx.fillRect(x - r, y - r, r * 2, r * 2);
         }
         cx.restore();
-        facePath(); cx.strokeStyle = 'rgba(0,0,0,.9)'; cx.lineWidth = 1.2; cx.lineJoin = 'round'; cx.stroke();
+        facePath(); cx.strokeStyle = K ? 'rgba(214,160,60,.85)' : 'rgba(0,0,0,.9)'; cx.lineWidth = 1.2; cx.lineJoin = 'round'; cx.stroke();
         cx.strokeStyle = 'rgba(120,120,126,.34)'; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(4.4, -11.6); cx.bezierCurveTo(8, -9, 9.2, -3.4, 8.6, 2); cx.stroke();
       }
       cx.restore();
+      if(K){   // HALO above the hood (follows the head tilt, floats a little)
+        const hx = h.x + Math.sin(ang) * 21, hy = h.y - Math.cos(ang) * 21 + Math.sin(t * 3) * .8;
+        cx.save(); cx.translate(hx, hy); cx.rotate(ang);
+        cx.strokeStyle = 'rgba(255,230,140,.3)'; cx.lineWidth = 5; cx.beginPath(); cx.ellipse(0, 0, 8.6, 2.7, 0, 0, 7); cx.stroke();
+        cx.strokeStyle = '#ffe28a'; cx.lineWidth = 1.8; cx.stroke(); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = .7; cx.stroke();
+        cx.restore();
+      }
       // 3) near arm ON TOP of the hood
       arm(cx, S.aF, white, t, tr, true, S);   // FRONT arm = skeleton aF, on top of the body + hood
 
@@ -347,7 +424,11 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
 
       // 4) DARK ENERGY (both hands only)
       const hs = [S.aN.hand, S.aF.hand];
-      if(f.atk > 0 && A.time && A.skill !== 'ritual'){
+      if(K){   // angel: golden sparks around the open hands instead of dark energy
+        hs.forEach((hd, hi) => { for(let i = 0; i < 4; i++){ const kk = (t * .9 + i / 4 + hi * .35) % 1; cx.fillStyle = 'rgba(255,238,170,' + (.9 * (1 - kk)) + ')'; cx.beginPath(); cx.arc(hd.x + Math.sin(t * 3 + i * 2 + hi) * 3, hd.y + 2 - kk * 12, 1 + (1 - kk) * 1.1, 0, 7); cx.fill(); } });
+        return;
+      }
+      if(f.atk > 0 && A.time && A.skill !== 'ritual' && A.skill !== 'fallendescent'){
         if(p < C){
           const k = clamp(p / C, 0, 1);
           hs.forEach((hd, hi) => {
@@ -391,6 +472,7 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         cx.strokeStyle = col; cx.lineWidth = lw || .6; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p0[0], p0[1]);
         cx.quadraticCurveTo((p0[0] + p1[0]) / 2 + bend, (p0[1] + p1[1]) / 2, p1[0], p1[1]); cx.stroke();
       };
+      const K = !!S._ang; setPal(K);
       if(!S._farFront) arm(cx, S.aN, white, tt, tr, false, S);   // REAR arm = skeleton aN, behind the robe
 
       const c0 = pt(-.05, 0), by = a.y + 2, gy0 = b.y, gy1 = a.y + 36, wf = clamp((a.y - gy0) / (gy1 - gy0), .2, .88);
@@ -409,13 +491,13 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
 
       cx.save(); cx.beginPath(); cx.rect(-400, -800, 800, 800.5); cx.clip();
 
-      poly(cx, [[c0[0] - 6, a.y], [c0[0] + 6, a.y]].concat(under.slice().reverse()), fade('#0a0a0b', '#0a0a0b', 'rgb(8,8,9)'), null);
+      poly(cx, [[c0[0] - 6, a.y], [c0[0] + 6, a.y]].concat(under.slice().reverse()), (K ? fade('#e4e9f5', '#e4e9f5', 'rgb(232,237,248)') : fade('#0a0a0b', '#0a0a0b', 'rgb(8,8,9)')), null);
 
-const g = fade('#1a1a1d', '#0e0e10', 'rgb(10,10,12)');
+const g = K ? fade('#ffffff', '#f3f6fc', 'rgb(236,241,250)') : fade('#1a1a1d', '#0e0e10', 'rgb(10,10,12)');
       robePath(); cx.fillStyle = g; cx.fill();
       const gs = cx.createLinearGradient(0, gy0, 0, gy1); gs.addColorStop(0, INK); gs.addColorStop(wf, INK); gs.addColorStop(1, 'rgba(2,2,3,0)');
       cx.strokeStyle = gs; cx.lineWidth = .7; cx.lineJoin = 'round'; cx.stroke();
-      const ge = cx.createLinearGradient(0, gy0, 0, gy1); ge.addColorStop(0, 'rgba(150,150,156,.4)'); ge.addColorStop(wf, 'rgba(150,150,156,.3)'); ge.addColorStop(1, 'rgba(150,150,156,0)');
+      const ge = cx.createLinearGradient(0, gy0, 0, gy1); { const EG = K ? '255,226,140' : '150,150,156'; ge.addColorStop(0, 'rgba(' + EG + ',' + (K ? .9 : .4) + ')'); ge.addColorStop(wf, 'rgba(' + EG + ',' + (K ? .7 : .3) + ')'); ge.addColorStop(1, 'rgba(' + EG + ',0)'); }
       cx.strokeStyle = ge; cx.lineWidth = .55; cx.beginPath(); hem.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.stroke();
       for(let i = 0; i < 6; i++){
         const q = hem[1 + i * 2] || hem[hem.length - 2], w0 = -5.4 + i * 2.2;
@@ -425,15 +507,15 @@ const g = fade('#1a1a1d', '#0e0e10', 'rgb(10,10,12)');
       for(let i = 0; i < under.length; i += 2) ribbon(cx, under[i][0], under[i][1] - 1, 10 + (i % 3) * 2.5, i * 1.3 + 2, tt, tr, .35);
       for(let i = 0; i < hem.length; i += 4) ribbon(cx, hem[i][0], hem[i][1] - 1, 8 + (i % 3) * 2, i * 2.1, tt, tr, .28);
 
-      poly(cx, drape, fade('#323236', '#232326', 'rgb(20,20,23)'), null);
+      poly(cx, drape, K ? fade('#ffffff', '#f0f4fb', 'rgb(232,238,248)') : fade('#323236', '#232326', 'rgb(20,20,23)'), null);
       cx.strokeStyle = gs; cx.lineWidth = .6; cx.beginPath(); drape.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.stroke();
   
       cx.strokeStyle = ge; cx.lineWidth = .5; cx.beginPath(); drape.slice(2, drape.length - 1).forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.stroke();
       cx.restore();
 
-      const cg = cx.createLinearGradient(b.x, b.y, a.x, a.y + 6); cg.addColorStop(0, '#2b2b2f'); cg.addColorStop(1, '#151517');
+      const cg = cx.createLinearGradient(b.x, b.y, a.x, a.y + 6); if(K){ cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#dfe6f3'); } else{ cg.addColorStop(0, '#2b2b2f'); cg.addColorStop(1, '#151517'); }
       poly(cx, cape, cg, INK, .7);
-      cx.strokeStyle = EDGE; cx.lineWidth = .6; cx.lineCap = 'round';
+      cx.strokeStyle = K ? 'rgba(255,226,140,.95)' : EDGE; cx.lineWidth = .6; cx.lineCap = 'round';
       [[0, 3], [15, 18]].forEach(([i0, i1]) => { cx.beginPath(); cape.slice(i0, i1).forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.stroke(); });
       line(pt(1.06, -7), pt(.6, -8.6), .6, DEEP, .7); line(pt(1.06, -1.8), pt(.58, -2.6), -.5, DEEP, .7); line(pt(1.06, 2.8), pt(.58, 3.4), .5, DEEP, .7); line(pt(1.06, 7), pt(.62, 8.4), -.6, DEEP, .7);
     },

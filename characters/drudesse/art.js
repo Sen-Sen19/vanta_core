@@ -7,7 +7,7 @@
 //   her real bare legs are drawn by dangleLegs() in behind(): relaxed, toes pointed down, they sway and trail behind when she glides.
 // Hooks used: body (sizes), colors, pose() = floating stance, attack() = default punch arms (no leg steps), foot() = hidden, behind() = aura + train + mantle + hair, torso() = off-shoulder bodice + vine belt,
 //   front() = skirt + arm + sleeves + face + hair cap + crown + circlet + Forest Blossom.
-// Poses for attacks / springs are NOT changed (default punch poses) because she has no skills yet.
+// ATTACK: 4-hit combo poses in attack(), effects in comboFx(), timing / damage in skills.js.
 (() => {
   // ---------- SETTINGS (easy to tweak) ----------
   const AURA_ON = true;       // soft particles + runes around her
@@ -15,6 +15,8 @@
   const HAIR_LEN = 1;         // 1 = default, 1.3 = longer hair, 0.8 = shorter
   const BLOSSOM_X = -15, BLOSSOM_Y = -9;   // Forest Blossom spot relative to her shoulder (x: + forward, - behind; y: - up)
   const VEIL_ON = true;       // sheer face veil over her nose, mouth and chin
+  const BOUNCE = 1;           // how much her hair swings (0 = none, 1.5 = looser)
+  const VOLUME = 1.15;        // hair fullness (1 = sleek)
   const HR = 7.2;             // head radius (must match body.head.r below)
   const LIFT = 8;             // FLOAT HEIGHT: px her feet hang above the ground (0 = standing height). Bigger = higher. Her visible height grows by the same amount.
   const BOB  = 1.3;           // up-down bobbing while she floats (0 = none)
@@ -156,6 +158,39 @@
     }
   }
 
+  // ---------- HAIR PHYSICS: every lock is a chain of soft points. The root stays on her head, motion travels down to the tips like real hair ----------
+  function swing(f, t, key, pts){
+    const all = f.drH || (f.drH = {}), n = pts.length;
+    const s = all[key] || (all[key] = {t, pvx:f.vx || 0, pvy:f.vy || 0, patk:0, o:pts.map(() => ({x:0, y:0, vx:0, vy:0}))});
+    const dt = clamp(t - s.t, 0, .05); s.t = t;
+    if(dt > 0){                                                   // dt 0 = hit-stop: hair freezes too
+      let ix = -((f.vx || 0) - s.pvx) * (f.face || 1), iy = -((f.vy || 0) - s.pvy) * .6;
+      if((f.atk || 0) > s.patk + 1e-4){ ix -= 130; iy -= 60; }
+      s.pvx = f.vx || 0; s.pvy = f.vy || 0; s.patk = f.atk || 0;
+      for(let i = 1; i < n; i++){ const k = i / (n - 1); s.o[i].vx += ix * .24 * k * BOUNCE; s.o[i].vy += iy * .18 * k * BOUNCE; }
+      const h = dt / 3;
+      for(let step = 0; step < 3; step++) for(let i = 1; i < n; i++){
+        const o = s.o[i], a = s.o[i - 1], b = s.o[Math.min(n - 1, i + 1)], K = 120 - 80 * i / (n - 1);   // stiff near the root, loose at the tips
+        o.vx += (-K * o.x + 220 * (a.x + b.x - 2 * o.x) - 5 * o.vx) * h; o.vy += (-K * o.y + 220 * (a.y + b.y - 2 * o.y) - 6 * o.vy) * h;
+        o.x = clamp(o.x + o.vx * h, -14, 14); o.y = clamp(o.y + o.vy * h, -9, 9);
+      }
+    }
+    return pts.map((q, i) => ({x:q.x + s.o[i].x, y:q.y + s.o[i].y}));
+  }
+  function strands(cx, e, n, from){                              // fine individual hairs inside a lock: this is what makes it read as hair, not a solid shape
+    cx.lineCap = 'round';
+    [[.18, 'rgba(225,255,225,.4)'], [.34, 'rgba(8,60,35,.45)'], [.52, 'rgba(190,245,200,.28)'], [.68, 'rgba(8,60,35,.35)'], [.84, 'rgba(240,225,150,.35)']].forEach((r, j) => {
+      cx.strokeStyle = r[1]; cx.lineWidth = .35; cx.beginPath();
+      for(let i = from + j % 3; i < n - 1; i++){ const q = {x:e.L[i].x + (e.R[i].x - e.L[i].x) * r[0], y:e.L[i].y + (e.R[i].y - e.L[i].y) * r[0]}; i === from + j % 3 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); }
+      cx.stroke();
+    });
+  }
+  function wisp(cx, pts, side){                                  // a loose flyaway hair beside a lock
+    cx.strokeStyle = HAIR_B; cx.lineWidth = .45; cx.lineCap = 'round'; cx.beginPath();
+    for(let i = 3; i < pts.length; i++){ const k = i / (pts.length - 1), x = pts[i].x + side * Math.sin(k * 3.1) * 4.2, y = pts[i].y + k * 1.5; i === 3 ? cx.moveTo(pts[i].x, pts[i].y) : cx.lineTo(x, y); }
+    cx.stroke();
+  }
+
   // ---------- WAVY HAIR HELPERS ----------
   // A "ribbon" = a tapered, filled strand along a list of spine points (so hair is a smooth shape with a real outline, not a chain of blobs).
   function ribbon(cx, pts, wf, fill, out, outOnly){
@@ -204,14 +239,15 @@
       const p0 = {x:hd.x + st.ox, y:hd.y + st.oy};
       const p1 = {x:sh.x + st.dx - M.sp * 32 * (.6 + st.len / 60) + Math.sin(t * 1.3 + si * 1.1) * 2.6, y:sh.y + st.len * HAIR_LEN - M.lift * .8 + Math.sin(t * 1.1 + si) * .8};
       const c = {x:p0.x - 7 - si * .6 - M.sp * 12, y:p0.y + 5 + (si % 2) * 2};
-      const pts = waveSpine(p0, c, p1, N, st.amp * (1 + Math.abs(M.sp) * .8), st.fr, st.ph, t * (1 + Math.abs(M.sp) * .9));
-      const wf = k => st.w * (.42 + .58 * Math.sin(Math.min(1, k * 1.15 + .12) * 1.5708 + .2)) * (1 - Math.pow(k, 2.6) * .68) * (1 + .1 * Math.sin(k * st.fr * 6.2832 + st.ph));   // full at the head, a soft taper to a fine tip
+      const pts = swing(NOWT.f, t, 'b' + si, waveSpine(p0, c, p1, N, st.amp * (1 + Math.abs(M.sp) * .4), st.fr, st.ph, t));
+      const wf = k => VOLUME * st.w * (.42 + .58 * Math.sin(Math.min(1, k * 1.15 + .12) * 1.5708 + .2)) * (1 - Math.pow(k, 1.9) * .86);   // full at the head, tapering to fine soft tips
       return {st, si, p0, p1, pts, wf};
     });
-    built.forEach(o => ribbon(cx, o.pts, o.wf, null, OW * 2.6, true));                         // 1) one merged dark outline behind the whole mass of hair (no heavy lines between the waves)
+    built.forEach(o => ribbon(cx, o.pts, o.wf, null, OW * 1.5, true));                         // 1) one merged dark outline behind the whole mass of hair (no heavy lines between the waves)
     built.forEach(({st, si, p0, p1, pts, wf}) => {
       const e = ribbon(cx, pts, wf, hairFill(cx, p0, p1, st.dark, W), .55);                      // 2) the colored waves on top, separated only by a thin soft line
       if(W) return;
+      strands(cx, e, pts.length, 2); if(si % 2 === 0) wisp(cx, pts, si === 2 ? 1 : -1);
       cx.lineCap = 'round';                                                       // silky highlight that follows the wave
       cx.strokeStyle = 'rgba(205,255,220,' + (.3 - st.dark * .4) + ')'; cx.lineWidth = .8; cx.beginPath();
       for(let i = 2; i < N - 3; i++){ const q = {x:(pts[i].x * 2 + e.L[i].x) / 3, y:(pts[i].y * 2 + e.L[i].y) / 3}; i === 2 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } cx.stroke();
@@ -399,16 +435,39 @@
       {rx:-.4,  ry:4.4, ex:3.0,  ey:hy - sh.y + 1,  amp:1.6, fr:1.65, ph:4.2, w:3.2, dark:0}
     ].map((o, si) => {
       const b = {x:hd.x + o.rx, y:hd.y + o.ry}, e = {x:sh.x + o.ex - M.sp * 14 + Math.sin(t * 1.5 + si) * 1.3, y:sh.y + o.ey - M.lift * .4 + Math.sin(t * 1.2 + si) * .5}, c = {x:b.x + 3.2, y:(b.y + e.y) / 2 - 3};
-      return {o, b, e, pts:waveSpine(b, c, e, N, o.amp * (1 + Math.abs(M.sp)), o.fr, o.ph, t * (1 + Math.abs(M.sp) * .9)), wf:k => o.w * (.55 + .45 * Math.sin(Math.min(1, k * 1.2 + .1) * 1.5708 + .2)) * (1 - Math.pow(k, 2.6) * .66) * (1 + .1 * Math.sin(k * 9 + o.ph))};
+      return {o, b, e, pts:swing(NOWT.f, t, 'f' + si, waveSpine(b, c, e, N, o.amp * (1 + Math.abs(M.sp) * .4), o.fr, o.ph, t)), wf:k => VOLUME * o.w * (.55 + .45 * Math.sin(Math.min(1, k * 1.2 + .1) * 1.5708 + .2)) * (1 - Math.pow(k, 1.9) * .84)};
     });
-    L.forEach(l => ribbon(cx, l.pts, l.wf, null, OW * 2.4, true));
+    L.forEach(l => ribbon(cx, l.pts, l.wf, null, OW * 1.4, true));
     L.forEach(l => {
       const e2 = ribbon(cx, l.pts, l.wf, hairFill(cx, l.b, l.e, l.o.dark, W), .55);
       if(W) return;
+      strands(cx, e2, l.pts.length, 2);
       cx.strokeStyle = 'rgba(205,255,220,.38)'; cx.lineWidth = .7; cx.lineCap = 'round'; cx.beginPath();
       for(let i = 2; i < N - 2; i++){ const q = {x:(l.pts[i].x * 2 + e2.L[i].x) / 3, y:(l.pts[i].y * 2 + e2.L[i].y) / 3}; i === 2 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } cx.stroke();
     });
     if(!W){ const q = L[1].pts[7]; flower(cx, q.x + .8, q.y, 1.3, IVORY, GOLD_L); const q2 = L[0].pts[10]; leaf(cx, q2.x, q2.y, q2.x - 3, q2.y + 2.4, 1, '#3fae6a', .6); }
+  }
+
+  function comboFx(cx, f, S){                          // nature magic that follows each combo hit
+    const A = f.A; if(!(f.atk > 0) || !A || A.step == null || f.stun > 0) return;
+    const p = clamp(1 - f.atk / A.time, 0, 1), st = A.step, from = st === 3 ? .48 : .34;
+    const k = (p - from) / (.9 - from); if(k <= 0 || k >= 1) return;
+    const h = st === 1 ? S.aF.hand : S.aN.hand;
+    cx.save(); cx.globalAlpha = 1 - k * k;
+    if(st < 3){                                           // crescent of petals (1), leaves (2) or a rising green arc (3)
+      const x = st === 2 ? S.sh.x + 4 : h.x - 4, y = st === 2 ? S.sh.y + 2 : h.y, r = (st === 2 ? 17 : 11) + k * 6;
+      const a0 = st === 2 ? 1.2 : -1.1, a1 = st === 2 ? -1.4 : 1.1;
+      cx.strokeStyle = st === 0 ? '#ffa6c8' : EMER; cx.lineWidth = 2.6 * (1 - k) + .4; cx.lineCap = 'round';
+      cx.beginPath(); cx.arc(x, y, r, a0, a1, a1 < a0); cx.stroke();
+      for(let i = 0; i < 5; i++){ const a = a0 + (a1 - a0) * i / 4, qx = x + Math.cos(a) * (r + 2), qy = y + Math.sin(a) * (r + 2);
+        leaf(cx, qx, qy, qx + Math.cos(a + .7) * 5, qy + Math.sin(a + .7) * 5, 1.7, st === 0 ? '#ffd9e8' : '#3fae6a', .4); }
+    } else {                                              // finisher: a big lotus blooms in front of her hands + flying petals
+      const x = h.x + 9, y = h.y;
+      lotus(cx, x, y, 1.2 + k * 1.5, k * 1.4, false);
+      for(let i = 0; i < 9; i++){ const a = i * .698, r = 10 + k * 22, qx = x + Math.cos(a) * r, qy = y + Math.sin(a) * r;
+        leaf(cx, qx, qy, qx + Math.cos(a) * 5, qy + Math.sin(a) * 5, 1.8, i % 2 ? '#ffa6c8' : GOLD_L, .4); }
+    }
+    cx.restore();
   }
 
   // ---------- THE ART ----------
@@ -419,8 +478,6 @@
     colors: {shirt:GREEN, limb:'rgba(0,0,0,0)', far:'rgba(0,0,0,0)', head:SKIN, dark:GREEN_D, hand:'rgba(0,0,0,0)', legs:'rgba(0,0,0,0)', legsFar:'rgba(0,0,0,0)'},
 
     foot(){},
-    farFront: () => false,
-
     // floating stance: no walking steps and no arm pumping. Arms rest softly and trail a little behind when she glides; the waist bobs gently.
     pose(tg, f, t, run){
       const b = Math.sin(t * 1.6), fw = clamp((f.vx || 0) * (f.face || 1) / 170, -1, 1);
@@ -429,21 +486,36 @@
       tg.aF = -.1 - b * .04 - fw * .4;  tg.eF = .3 + Math.abs(fw) * .2;
       holdLegs(tg, HOVER + Math.sin(t * 1.9) * BOB);
     },
-    // default punch arms (she has no skills yet), but the hidden legs never step so she keeps hovering
+    // 4-HIT COMBO poses (skills.js combo). p = 0 -> 1 across one swing. The hidden legs never step, so she keeps hovering.
     attack(tg, p, A, K){
-      tg.aN = K(p, [[0,.2], [.18,-.55], [.4,1.45], [.7,1.5], [1,.3]]); tg.eN = K(p, [[0,.9], [.18,2.1], [.4,.25], [.7,.2], [1,1.1]]);
-      tg.lean = K(p, [[0,.05], [.18,-.18], [.4,.38], [.7,.3], [1,.1]]); tg.head = -tg.lean * .4;
-      tg.aF = K(p, [[0,.5], [.2,.8], [.45,.35], [1,.6]]); tg.eF = K(p, [[0,1.7], [.2,2.0], [.45,2.1], [1,1.8]]);
+      const st = A.step || 0;
+      if(st < 2){                                            // 1 + 2: flowing palm strikes, near hand then far hand
+        const h = st ? 'F' : 'N', o = st ? 'N' : 'F';
+        tg['a' + h] = K(p, [[0,.2], [.22,-.7], [.45,1.55], [.7,1.5], [1,.3]]); tg['e' + h] = K(p, [[0,.7], [.22,1.9], [.45,.1], [.7,.15], [1,.6]]);
+        tg['a' + o] = K(p, [[0,.2], [.45,-.8], [.7,-.7], [1,0]]); tg['e' + o] = .4;
+        tg.lean = K(p, [[0,0], [.22,-.14], [.45,.24], [.7,.18], [1,0]]);
+      } else if(st === 2){                                   // 3: rising vine, sweeps from low behind to high in front
+        tg.aN = K(p, [[0,0], [.25,-1.1], [.5,1.9], [.72,2.7], [1,.8]]); tg.eN = K(p, [[0,.5], [.25,.5], [.5,.15], [1,.5]]);
+        tg.aF = K(p, [[0,0], [.25,.6], [.55,-1], [1,-.2]]); tg.eF = .4;
+        tg.lean = K(p, [[0,0], [.25,.22], [.55,-.12], [1,0]]);
+      } else {                                               // 4: blossom burst, gathers both hands back, then pushes them out together
+        tg.aN = K(p, [[0,.3], [.3,-.9], [.4,-.9], [.55,1.55], [.8,1.5], [1,.3]]); tg.eN = K(p, [[0,.8], [.4,2], [.55,.1], [.8,.15], [1,.6]]);
+        tg.aF = K(p, [[0,.2], [.3,-1.1], [.4,-1.1], [.55,1.35], [.8,1.3], [1,0]]); tg.eF = K(p, [[0,.8], [.4,1.8], [.55,.15], [.8,.2], [1,.5]]);
+        tg.lean = K(p, [[0,0], [.4,-.25], [.55,.32], [.8,.22], [1,0]]);
+      }
+      tg.head = -tg.lean * .4;
       holdLegs(tg, HOVER);
     },
+    farFront: () => false,
 
     // everything that sits behind her body
     behind(cx, f, t, S, P){
-      NOWT.t = t; const W = f.flash > 0, M = motion(f, t); NOWT.M = M;
+      NOWT.t = t; NOWT.f = f; const W = f.flash > 0, M = motion(f, t); NOWT.M = M;
+      const dts = clamp(t - (f.drT ?? t), 0, .05); f.drT = t; f.drSp = (f.drSp || 0) + (M.sp - (f.drSp || 0)) * Math.min(1, dts * 5);
       if(f.gr && AURA_ON && !W){ const a = .14 + .05 * Math.sin(t * 2); cx.fillStyle = 'rgba(70,225,150,' + a + ')'; cx.beginPath(); cx.ellipse(S.pel.x - 1, -.5, 15, 3, 0, 0, 7); cx.fill();   // soft glow on the ground under her
         cx.strokeStyle = 'rgba(240,210,110,' + a * 1.4 + ')'; cx.lineWidth = .8; cx.beginPath(); cx.ellipse(S.pel.x - 1, -.5, 11 + Math.sin(t * 2) * 1.2, 2.2, 0, 0, 7); cx.stroke(); }
       if(AURA_ON && !W) aura(cx, t, S, W);
-      train(cx, t, S, M, W); mantle(cx, t, S, M, W); hair(cx, t, S, M, W); dangleLegs(cx, t, f, S, M, W);
+      train(cx, t, S, M, W); mantle(cx, t, S, M, W); hair(cx, t, S, {...M, sp:f.drSp}, W); dangleLegs(cx, t, f, S, M, W);
     },
 
     // off-shoulder bodice (skin shoulders + collarbones) + vine belt with emerald. Replaces the default torso.
@@ -479,7 +551,7 @@
     front(cx, f, t, S, P){
       NOWT.t = t; const W = f.flash > 0, M = motion(f, t);
       skirt(cx, t, S, M, W);
-      frontLock(cx, t, S, M, W);
+      NOWT.f = f; frontLock(cx, t, S, {...M, sp:f.drSp || 0}, W);
       // near arm is redrawn here so the skirt does not cover the hand (bare arm under the translucent sleeve)
       const A = S.aN, col = W ? '#fff' : SKIN;
       Body.capsule(cx, A.s, A.el, 3.4 + OW * 2, OUT); Body.capsule(cx, A.el, A.hand, 3.1 + OW * 2, OUT);
@@ -488,6 +560,7 @@
       sleeve(cx, A, M, W, false);
       head(cx, t, S, f, W);
       blossom(cx, t, S, M, W);
+      comboFx(cx, f, S);
     }
   });
 })();

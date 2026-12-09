@@ -3667,19 +3667,28 @@ function stepIceZones(dt){
   G.iceZ = G.iceZ.filter(z => !z.done);
 }
 const inZone = (o, z, halfW, up) => Math.abs(o.x - z.x) < halfW + o.w / 2 && o.y > z.gy - up && o.y - o.h < z.gy + 6;   // feet inside the column above the marked ground (a high jump gets over low spikes)
-function graspStep(z){   // WINTER'S GRASP: the ground freezes for d.warn s (the warning), then spikes erupt: damage + launch for d.air s + 1 Frost stack per enemy hit
-  const d = z.d, f = z.src;
+function graspStep(z){   // WINTER'S GRASP: a snow vortex + frozen ground warn for d.warn s, then fangs erupt (damage + launch for d.air s + 1 Frost stack per enemy hit). A SNOWDRIFT (d.field s) then slows everyone standing in it (d.fieldSlow).
+  const d = z.d, f = z.src, fieldT = d.field || 0;
   if(!z.fired && z.t >= d.warn){
-    z.fired = true; G.shake = Math.max(G.shake, .26); G.hs = Math.max(G.hs || 0, .05);
-    iceBurst(z.x, z.gy, 26, d.halfW * 2, 420); G.waves.push({x:z.x, y:z.gy - 4, r:d.halfW * 1.3, life:.3, max:.3, col:'#bfe8ff', fill:'#5fb4f0'});
+    z.fired = true; G.shake = Math.max(G.shake, .3); G.hs = Math.max(G.hs || 0, .06);
+    iceBurst(z.x, z.gy, 34, d.halfW * 2, 460); G.waves.push({x:z.x, y:z.gy - 4, r:d.halfW * 1.3, life:.3, max:.3, col:'#bfe8ff', fill:'#5fb4f0'}); G.waves.push({x:z.x, y:z.gy - 4, r:d.halfW * 2.1, life:.45, max:.45, col:'#e8f8ff', fill:'#9fe4ff'});
+    for(let i = 0; i < 26; i++) G.parts.push({x:z.x + (Math.random() - .5) * d.halfW * 2, y:z.gy - 4, vx:(Math.random() - .5) * 200, vy:-120 - Math.random() * 260, life:.7 + Math.random() * .5, col:'#f4fbff'});   // snow plume
     foesOf(f).forEach(o => {
       if(o.inv > 0 || o.capturedBy != null || o.slam || !inZone(o, z, d.halfW, d.height)) return;
-      const A = skillA(d, {hid:z.hid, kbx:0, kby:0, stunx:d.air / KB.stun, shake:2.2, hitstop:.07});
+      const A = skillA(d, {hid:z.hid, kbx:0, kby:0, stunx:d.air / KB.stun, shake:2.4, hitstop:.08});
       hurt(o, {c:f.c, A, face:Math.sign(o.x - z.x) || f.face, src:f});
       if(o.hp > 0 && !o.dead){ o.vy = -GRAV * .25 * d.air; o.lowG = d.air; o.gr = false; o.stun = Math.max(o.stun, d.air); }   // half gravity: up and down again in d.air s
     });
   }
-  if(z.t >= d.warn + (d.linger || .7)) z.done = true;
+  if(z.fired && fieldT > 0 && z.t < d.warn + fieldT){                                                   // SNOWDRIFT: slows every enemy standing in the frozen patch
+    const sl = d.fieldSlow || .4;
+    foesOf(f).forEach(o => {
+      if(o.capturedBy != null || o.inv > .2 || o.dead || !inZone(o, z, d.halfW * 1.05, 46)) return;
+      o.slowAmt = o.slowT > 0 ? Math.max(o.slowAmt, sl) : sl; o.slowT = Math.max(o.slowT || 0, .25);
+    });
+    if(Math.random() < .35) G.parts.push({x:z.x + (Math.random() - .5) * d.halfW * 2, y:z.gy - 3, vx:(Math.random() - .5) * 60, vy:-50 - Math.random() * 60, life:.5, col:'#f4fbff'});
+  }
+  if(z.t >= d.warn + Math.max(d.linger || .7, fieldT)) z.done = true;
 }
 function coffinStep(z){  // CRYSTAL COFFIN: after d.form s every enemy inside d.radius is walled in and immobilized for d.trap s. Then the ice shatters: fragment damage to everyone near a coffin.
   const d = z.d, f = z.src;
@@ -3693,11 +3702,18 @@ function coffinStep(z){  // CRYSTAL COFFIN: after d.form s every enemy inside d.
     });
     if(!z.pris.length){ z.done = true; iceBurst(z.x, z.gy, 8, d.radius, 160); }                  // nobody inside: it just crumbles
   }
+  if(z.formed && !z.shat && d.stormR){                                                                  // BLIZZARD around the coffins: slows every enemy near them while the prisons stand
+    foesOf(f).forEach(o => {
+      if(o.capturedBy != null || o.inv > .2 || o.dead || Math.abs(o.x - z.x) > d.stormR || Math.abs(o.y - z.gy) > 120) return;
+      o.slowAmt = o.slowT > 0 ? Math.max(o.slowAmt, d.stormSlow || .4) : (d.stormSlow || .4); o.slowT = Math.max(o.slowT || 0, .25);
+    });
+  }
   if(z.formed && !z.shat && z.t >= d.form + d.trap){
     z.shat = true; z.shatT = z.t;
     const live = z.pris.filter(p => p.o.rootT > 0 && !p.o.dead);                              // a coffin whose prisoner was KO'd earlier is already gone
     G.shake = Math.max(G.shake, .3); G.hs = Math.max(G.hs || 0, .05);
-    live.forEach(p => { const o = p.o; o.rootT = 0; iceBurst(o.x, o.y - o.h / 2, 30, 36, 460); G.waves.push({x:o.x, y:o.y - o.h / 2, r:d.shardR, life:.3, max:.3, col:'#bfe8ff', fill:'#5fb4f0'}); });
+    live.forEach(p => { const o = p.o; o.rootT = 0; iceBurst(o.x, o.y - o.h / 2, 38, 40, 520); G.waves.push({x:o.x, y:o.y - o.h / 2, r:d.shardR, life:.3, max:.3, col:'#bfe8ff', fill:'#5fb4f0'}); G.waves.push({x:o.x, y:o.y - o.h / 2, r:d.shardR * 1.5, life:.45, max:.45, col:'#e8f8ff', fill:'#9fe4ff'});
+      for(let i = 0; i < 22; i++) G.parts.push({x:o.x + (Math.random() - .5) * 30, y:o.y - Math.random() * o.h, vx:(Math.random() - .5) * 420, vy:-Math.random() * 260, life:.7 + Math.random() * .5, col:'#f4fbff'}); });   // snow bursts out of every coffin
     const hid = ++HID;
     foesOf(f).forEach(o => {
       if(o.inv > 0 || o.capturedBy != null) return;
@@ -4081,14 +4097,18 @@ function iceAgeStep(f, o, dt){
       G.pops.push({x:f.x, y:f.y - f.h - 22, txt:'INTERRUPTED', life:.8}); iceBurst(f.x, f.y - f.h / 2, 16, 30, 300);
       return;
     }
+    if(Math.random() < dt * 26){ const sx = Math.random() * W; G.parts.push({x:sx, y:-10, vx:-40 + Math.random() * 80, vy:60 + Math.random() * 120, life:1, col:'#f4fbff'}); }   // the first snow starts to fall while he calls the cold
     if(Math.random() < dt * 40){ const px = f.x + (Math.random() - .5) * 240, py = f.y - Math.random() * 120; G.parts.push({x:px, y:py, vx:(f.x - px) * 2.6, vy:(f.y - f.h / 2 - py) * 2.6 - 40, life:.35, col:ICE_COL[Math.floor(Math.random() * 4)]}); }   // frost gathers toward him
     if(I.t >= d.cast){
       I.ph = 'on'; I.t = 0; G.shake = Math.max(G.shake, .4); G.hs = Math.max(G.hs || 0, .08);
+      G.pops.push({x:f.x, y:f.y - f.h - 56, txt:'GOD OF SNOW', life:1.3});
+      for(let i = 0; i < 40; i++) G.parts.push({x:Math.random() * W, y:Math.random() * H * .5, vx:(Math.random() - .5) * 260, vy:-20 + Math.random() * 120, life:.8 + Math.random() * .7, col:i % 3 ? '#f4fbff' : '#9fe4ff'});
       G.waves.push({x:f.x, y:f.y - 20, r:W * 1.15, life:.7, max:.7, col:'#e8f8ff', fill:'#9fe4ff'}); G.pops.push({x:f.x, y:f.y - f.h - 30, txt:'ICE AGE', life:1});
     }
     return;
   }
   if(I.ph === 'fade'){ if(I.t >= (d.fade || .8)) f.ice = null; return; }
+  if(I.t < 1) G.shake = Math.max(G.shake, .08);                                                         // the Snow God's arrival rumbles the arena
   for(const e of foesOf(f)){
     if(e.capturedBy != null || e.inv > .2) continue;
     e.slowAmt = e.slowT > 0 ? Math.max(e.slowAmt, d.slow) : d.slow; e.slowT = .25;
@@ -5699,79 +5719,230 @@ function drawErrZones(){
     cx.restore();
   });
 }
+function iceMini(x, y, r, rot, al){   // tiny six-armed snowflake (three crossing lines)
+  cx.strokeStyle = 'rgba(244,251,255,' + al + ')'; cx.lineWidth = .8; cx.lineCap = 'round'; cx.beginPath();
+  for(let i = 0; i < 3; i++){ const a = rot + i * Math.PI / 3; cx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  cx.stroke();
+}
+function snowSwirl(x, gy, R, h, n, t, spd, al, seed){   // a column of snow spiralling up (wide at the top, tight at the bottom), every flake a pure function of time
+  cx.fillStyle = '#fff';
+  for(let i = 0; i < n; i++){
+    const ph = (t * spd + i / n + iceRnd(i + seed) * .3) % 1, an = i * 2.399 + t * (2.5 + 5 * (1 - ph)), r = R * (.25 + .75 * ph) * (.7 + .3 * iceRnd(i * 3 + seed)),
+      px = x + Math.cos(an) * r, py = gy - ph * h + Math.sin(an) * r * .26, sz = 1.4 + 2.2 * iceRnd(i * 7 + seed);
+    cx.globalAlpha = Math.max(0, al * Math.sin(Math.PI * ph) * (.45 + .55 * iceRnd(i * 5 + seed))); cx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+  }
+  cx.globalAlpha = 1;
+}
+function windRings(x, gy, R, h, t, al, n){   // translucent wind rings stacked into a funnel
+  cx.lineWidth = 1.4; cx.setLineDash([12, 9]);
+  for(let j = 0; j < n; j++){ const ph = (j + ((t * .5) % 1)) / n, rr = R * (.3 + .7 * ph), yy = gy - ph * h; cx.strokeStyle = 'rgba(225,246,255,' + (al * (1 - ph * .6)) + ')'; cx.lineDashOffset = -t * 70 * (j % 2 ? 1 : -1); cx.beginPath(); cx.ellipse(x, yy, rr, rr * .26, 0, 0, 7); cx.stroke(); }
+  cx.setLineDash([]);
+}
 function drawIceZones(){
   G.iceZ.forEach(z => {
     const d = z.d, t = z.t, gy = z.gy;
     cx.save();
     if(z.kind === 'grasp'){
-      if(t < d.warn){                       // WARNING: frost creeps over the marked ground, cracks spread, small crystals sprout, the flicker speeds up
+      const HH = d.height * 1.9;
+      if(t < d.warn){                       // WARNING: a snow VORTEX gathers over the marked ground, frost creeps over it, cracks spread, crystals sprout, the flicker speeds up
         const k = Math.min(1, t / d.warn), rx = d.halfW * (.35 + .65 * Math.min(1, k * 1.6)), fl = .55 + .45 * Math.sin(t * (10 + 26 * k));
         const g = cx.createRadialGradient(z.x, gy - 2, 2, z.x, gy - 2, rx);
-        g.addColorStop(0, 'rgba(232,248,255,' + (.55 * fl) + ')'); g.addColorStop(1, 'rgba(95,180,240,' + (.22 + .2 * k) + ')');
+        g.addColorStop(0, 'rgba(232,248,255,' + (.6 * fl) + ')'); g.addColorStop(1, 'rgba(95,180,240,' + (.24 + .2 * k) + ')');
         cx.fillStyle = g; cx.beginPath(); cx.ellipse(z.x, gy - 2, rx, rx * .26, 0, 0, 7); cx.fill();
         cx.strokeStyle = 'rgba(210,242,255,' + (.7 * fl + .2) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(z.x, gy - 2, d.halfW, d.halfW * .26, 0, 0, 7); cx.stroke();
         cx.lineWidth = 1.2; cx.strokeStyle = 'rgba(240,252,255,.8)';
-        for(let i = 0; i < 9; i++){ const a = i / 9 * 6.283 + iceRnd(i + z.hid) * .5, L = rx * (.35 + .6 * k) * (.6 + iceRnd(i * 3 + z.hid) * .5); cx.beginPath(); cx.moveTo(z.x, gy - 2); cx.lineTo(z.x + Math.cos(a) * L * .5 + (iceRnd(i) - .5) * 6, gy - 2 + Math.sin(a) * L * .13); cx.lineTo(z.x + Math.cos(a) * L, gy - 2 + Math.sin(a) * L * .26); cx.stroke(); }
-        const n = Math.floor(k * 9);
-        for(let i = 0; i < n; i++){ const sx = z.x + (iceRnd(i * 7 + z.hid) * 2 - 1) * d.halfW * .85, sh = 5 + 9 * k * (.5 + iceRnd(i * 5 + z.hid)); iceSpike(sx, gy - 1, 2.4, sh, (iceRnd(i) - .5) * 4, 'rgba(190,232,255,.9)'); }
-      }else{                                // ERUPTION: spikes shoot up fast, hold, then sink / crumble
-        const u = t - d.warn, rise = Math.min(1, u / .12), fall = Math.max(0, (u - (d.linger || .7) + .25) / .25), hk = rise * (1 - fall);
-        const n = 9;
-        for(let i = 0; i < n; i++){
-          const sx = z.x + ((i + .5) / n * 2 - 1) * d.halfW * .98, sh = d.height * (.55 + .5 * iceRnd(i * 11 + z.hid)) * hk * (1 - Math.abs(sx - z.x) / (d.halfW * 1.6)), sw = 6 + 5 * iceRnd(i * 3 + z.hid);
-          if(sh > 1) iceSpike(sx, gy + 1, sw, sh, (iceRnd(i * 17 + z.hid) - .5) * 10, i % 2 ? 'rgba(170,224,255,.96)' : 'rgba(210,242,255,.96)');
+        for(let i = 0; i < 10; i++){ const a = i / 10 * 6.283 + iceRnd(i + z.hid) * .5, L = rx * (.35 + .6 * k) * (.6 + iceRnd(i * 3 + z.hid) * .5); cx.beginPath(); cx.moveTo(z.x, gy - 2); cx.lineTo(z.x + Math.cos(a) * L * .5 + (iceRnd(i) - .5) * 6, gy - 2 + Math.sin(a) * L * .13); cx.lineTo(z.x + Math.cos(a) * L, gy - 2 + Math.sin(a) * L * .26); cx.stroke(); }
+        const n = Math.floor(k * 10);
+        for(let i = 0; i < n; i++){ const sx = z.x + (iceRnd(i * 7 + z.hid) * 2 - 1) * d.halfW * .85, sh = 5 + 12 * k * (.5 + iceRnd(i * 5 + z.hid)); iceSpike(sx, gy - 1, 2.6, sh, (iceRnd(i) - .5) * 4, 'rgba(190,232,255,.9)'); }
+        windRings(z.x, gy - 2, d.halfW * (.5 + .6 * k), HH * (.4 + .6 * k), t, .5 * k + .15, 5);
+        snowSwirl(z.x, gy - 2, d.halfW * (.55 + .5 * k), HH * (.45 + .55 * k), 46, t, .8 + k, .95 * Math.min(1, k * 2), z.hid);
+      }else{                                // ERUPTION: three rolling waves of fangs, a white flash, a ground ring and a snow plume; then a SNOWDRIFT stays
+        const u = t - d.warn, lg = d.linger || .7, fieldT = d.field || 0, n = 13, mid = (n - 1) / 2;
+        if(u < .18){ cx.fillStyle = 'rgba(244,252,255,' + (.65 * (1 - u / .18)) + ')'; cx.beginPath(); cx.ellipse(z.x, gy - 4, d.halfW * (1 + u * 4), d.halfW * (.4 + u * 1.5), 0, 0, 7); cx.fill(); }
+        if(u < .45){ const k = u / .45; cx.strokeStyle = 'rgba(232,248,255,' + (.9 * (1 - k)) + ')'; cx.lineWidth = 3 * (1 - k) + 1; cx.beginPath(); cx.ellipse(z.x, gy - 2, d.halfW * (.6 + k * 2.2), d.halfW * (.16 + k * .55), 0, 0, 7); cx.stroke(); }
+        if(fieldT && t < d.warn + fieldT){      // the SNOWDRIFT: a pale mound on the ground, wind streaks blowing over it, glints
+          const fa = Math.min(1, u / .3) * Math.min(1, (d.warn + fieldT - t) / .7);
+          const g = cx.createLinearGradient(0, gy - 24, 0, gy + 3); g.addColorStop(0, 'rgba(244,252,255,' + (.35 * fa) + ')'); g.addColorStop(1, 'rgba(236,250,255,' + (.97 * fa) + ')');
+          cx.fillStyle = 'rgba(190,232,255,' + (.16 * fa) + ')'; cx.beginPath(); cx.ellipse(z.x, gy - 2, d.halfW * 1.1, d.halfW * .3, 0, 0, 7); cx.fill();
+          cx.fillStyle = g; cx.beginPath(); cx.moveTo(z.x - d.halfW * 1.05, gy + 2);
+          for(let i = 0; i <= 12; i++){ const q = i / 12, xx = z.x + (q * 2 - 1) * d.halfW * 1.05; cx.lineTo(xx, gy + 1 - (6 + 17 * Math.sin(Math.PI * q) * (.7 + .3 * iceRnd(i + z.hid))) * fa); }
+          cx.lineTo(z.x + d.halfW * 1.05, gy + 2); cx.closePath(); cx.fill();
+          cx.lineWidth = 1.2; for(let i = 0; i < 7; i++){ const ph = (t * .9 + iceRnd(i + z.hid)) % 1, xx = z.x - d.halfW + ph * d.halfW * 2.2, yy = gy - 3 - iceRnd(i * 3 + z.hid) * 14; cx.strokeStyle = 'rgba(244,252,255,' + (.7 * fa * Math.sin(Math.PI * ph)) + ')'; cx.beginPath(); cx.moveTo(xx, yy); cx.lineTo(xx - 22, yy + 2); cx.stroke(); }
+          cx.fillStyle = '#fff'; for(let i = 0; i < 12; i++){ const ph = (t * .6 + iceRnd(i + 40 + z.hid)) % 1; cx.globalAlpha = fa * Math.sin(Math.PI * ph); cx.fillRect(z.x + (iceRnd(i * 3 + z.hid) * 2 - 1) * d.halfW + ph * 18, gy - 4 - ph * 22, 2, 2); } cx.globalAlpha = 1;
         }
+        const spikes = (row, fill, sc, dy) => {
+          for(let i = 0; i < n; i++){
+            const dn = Math.abs(i - mid) / mid, delay = dn * .15 + (row ? .04 : 0), rise = Math.min(1, Math.max(0, (u - delay) / .09)), fall = Math.max(0, (u - delay - lg + .3) / .3), hk = rise * (1 - fall);
+            const sx = z.x + ((i + .5 + (row ? .5 : 0)) / n * 2 - 1) * d.halfW * (row ? .9 : .98), crown = dn < .2 ? 1.45 : 1 - dn * .45;
+            const sh = d.height * (.55 + .5 * iceRnd(i * 11 + z.hid + row * 5)) * hk * crown * sc, sw = (5 + 5 * iceRnd(i * 3 + z.hid)) * (dn < .2 ? 1.5 : 1);
+            if(sh > 1) iceSpike(sx, gy + 1 + dy, sw, sh, (iceRnd(i * 17 + z.hid) - .5) * 10, fill);
+          }
+        };
+        spikes(1, 'rgba(140,205,250,.94)', .62, -3);                                       // back row (smaller, darker, a bit higher on the screen = depth)
+        spikes(0, 'rgba(218,246,255,.97)', 1, 0);                                          // front row
+        if(u < 1.1){ cx.fillStyle = '#f4fbff'; for(let i = 0; i < 38; i++){                // SNOW PLUME thrown up by the eruption
+          const v0 = 200 + 300 * iceRnd(i + z.hid), xx = z.x + (iceRnd(i * 3 + z.hid) - .5) * d.halfW * 2 + (iceRnd(i * 5 + z.hid) - .5) * u * 190, yy = gy - (v0 * u - 330 * u * u);
+          if(yy > gy) continue; cx.globalAlpha = Math.max(0, 1 - u / 1.1) * .9; const sz = 1.6 + 2.6 * iceRnd(i * 7 + z.hid); cx.fillRect(xx, yy, sz, sz); } cx.globalAlpha = 1; }
       }
     }else{
-      const R = d.radius;
-      if(t < d.form){                       // FORMING: a ring on the ground, crystals start pushing up
+      const R = d.radius, SR = d.stormR || 0;
+      if(t < d.form){                       // FORMING: a rune ring on the ground, crystals push up, snow rushes inward
         const k = t / d.form;
         cx.strokeStyle = 'rgba(190,235,255,' + (.35 + .5 * k) + ')'; cx.lineWidth = 2; cx.setLineDash([6, 5]); cx.beginPath(); cx.ellipse(z.x, gy - 2, R, R * .26, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
-        for(let i = 0; i < 7; i++){ const sx = z.x + (iceRnd(i * 5 + z.hid) * 2 - 1) * R * .9; iceSpike(sx, gy - 1, 2.2, 4 + 20 * k * (.5 + iceRnd(i + z.hid)), 0, 'rgba(190,232,255,.85)'); }
+        cx.strokeStyle = 'rgba(232,248,255,' + (.35 + .45 * k) + ')'; cx.lineWidth = 1.2; cx.beginPath();                      // hexagram rune turning on the ground
+        for(let i = 0; i <= 6; i++){ const a = t * 3 + i * Math.PI / 3, px = z.x + Math.cos(a) * R * .85, py = gy - 2 + Math.sin(a) * R * .22; i ? cx.lineTo(px, py) : cx.moveTo(px, py); } cx.stroke();
+        for(let i = 0; i < 8; i++){ const sx = z.x + (iceRnd(i * 5 + z.hid) * 2 - 1) * R * .9; iceSpike(sx, gy - 1, 2.2, 4 + 22 * k * (.5 + iceRnd(i + z.hid)), 0, 'rgba(190,232,255,.85)'); }
+        snowSwirl(z.x, gy - 2, R * 1.5, 70, 26, t, 1.2, .9 * k, z.hid);
       }
-      (z.pris || []).forEach(p => {         // THE COFFIN: a faceted crystal prism around the prisoner, more cracked the closer it is to shattering
+      if(z.formed && !z.shat && SR){        // BLIZZARD: a wide howling storm around the coffins (this is the area that slows enemies)
+        const fa = Math.min(1, (t - d.form) / .3) * Math.min(1, (d.form + d.trap - t) / .25 + .35);
+        cx.fillStyle = 'rgba(190,232,255,' + (.1 * fa) + ')'; cx.beginPath(); cx.ellipse(z.x, gy - 2, SR, SR * .24, 0, 0, 7); cx.fill();
+        cx.strokeStyle = 'rgba(225,246,255,' + (.45 * fa) + ')'; cx.lineWidth = 1.6; cx.setLineDash([14, 10]); cx.lineDashOffset = -t * 60; cx.beginPath(); cx.ellipse(z.x, gy - 2, SR, SR * .24, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+        windRings(z.x, gy - 2, SR, 135, t, .34 * fa, 4);
+        snowSwirl(z.x, gy - 2, SR, 150, 80, t, .6, .9 * fa, z.hid + 7);
+      }
+      (z.pris || []).forEach(p => {         // THE COFFIN: a tall faceted crystal tower with a glowing core around the prisoner; shakes and cracks as it is about to shatter
         const o = p.o; if(z.shat || o.dead || !(o.rootT > 0)) return;
-        const life = 1 - o.rootT / d.trap, x = o.x, y = o.y, h = o.h + 12, w = 24, fadeIn = Math.min(1, (z.t - d.form) / .15 + .2);
+        const life = 1 - o.rootT / d.trap, jit = life > .7 ? Math.sin(G.t * 70) * (life - .7) * 5 : 0, x = o.x + jit, y = o.y, h = o.h + 16, w = 25, fadeIn = Math.min(1, (z.t - d.form) / .15 + .2);
         cx.globalAlpha = Math.min(1, fadeIn);
-        cx.fillStyle = 'rgba(150,215,250,.3)'; cx.strokeStyle = 'rgba(232,248,255,.95)'; cx.lineWidth = 2; cx.lineJoin = 'round';
-        cx.beginPath(); cx.moveTo(x - w, y + 2); cx.lineTo(x - w - 3, y - h * .55); cx.lineTo(x - w * .5, y - h); cx.lineTo(x, y - h - 8); cx.lineTo(x + w * .5, y - h); cx.lineTo(x + w + 3, y - h * .55); cx.lineTo(x + w, y + 2); cx.closePath(); cx.fill(); cx.stroke();
-        cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(x - w * .45, y - h * .1); cx.lineTo(x - w * .3, y - h * .9); cx.moveTo(x + w * .25, y - h * .15); cx.lineTo(x + w * .4, y - h * .8); cx.stroke();
-        const cr = Math.floor(life * 6); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 1;
-        for(let i = 0; i < cr; i++){ const cy0 = y - h * (.15 + iceRnd(i * 3 + 1) * .7); cx.beginPath(); cx.moveTo(x - w + iceRnd(i) * w * 2, cy0); cx.lineTo(x - w + iceRnd(i + 9) * w * 2, cy0 - 8 - iceRnd(i + 4) * 10); cx.stroke(); }   // cracks
-        for(let i = 0; i < 4; i++) iceSpike(x - w + 6 + i * (w * 2 - 12) / 3, y + 1, 4, 14 + iceRnd(i + z.hid) * 12, (i - 1.5) * 2, 'rgba(190,232,255,.95)');   // spikes at the foot
+        const body = () => { cx.beginPath(); cx.moveTo(x - w, y + 2); cx.lineTo(x - w - 4, y - h * .55); cx.lineTo(x - w * .5, y - h); cx.lineTo(x, y - h - 12); cx.lineTo(x + w * .5, y - h); cx.lineTo(x + w + 4, y - h * .55); cx.lineTo(x + w, y + 2); cx.closePath(); };
+        const gl = cx.createLinearGradient(x - w, 0, x + w, 0); gl.addColorStop(0, 'rgba(120,200,250,.42)'); gl.addColorStop(.45, 'rgba(235,250,255,.3)'); gl.addColorStop(1, 'rgba(70,150,230,.45)');
+        cx.shadowColor = '#9fe4ff'; cx.shadowBlur = 8 + 14 * life;
+        body(); cx.fillStyle = gl; cx.fill(); cx.strokeStyle = 'rgba(240,252,255,.97)'; cx.lineWidth = 2.2; cx.lineJoin = 'round'; cx.stroke(); cx.shadowBlur = 0;
+        cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(x - w * .45, y - h * .1); cx.lineTo(x - w * .3, y - h * .9); cx.moveTo(x + w * .25, y - h * .15); cx.lineTo(x + w * .4, y - h * .8); cx.moveTo(x, y - h - 12); cx.lineTo(x, y); cx.stroke();   // facet lines
+        cx.fillStyle = 'rgba(255,255,255,' + (.1 + .3 * life * (.6 + .4 * Math.sin(G.t * (10 + 30 * life)))) + ')'; body(); cx.fill();                                              // the core glows brighter as it nears shattering
+        const cr = Math.floor(life * 8); cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.lineWidth = 1.1;
+        for(let i = 0; i < cr; i++){ const cy0 = y - h * (.12 + iceRnd(i * 3 + 1) * .76); cx.beginPath(); cx.moveTo(x - w + iceRnd(i) * w * 2, cy0); cx.lineTo(x - w + iceRnd(i + 9) * w * 2, cy0 - 8 - iceRnd(i + 4) * 12); cx.lineTo(x - w + iceRnd(i + 17) * w * 2, cy0 - 18 - iceRnd(i + 6) * 10); cx.stroke(); }   // cracks
+        for(let i = 0; i < 5; i++) iceSpike(x - w + 6 + i * (w * 2 - 12) / 4, y + 1, 4, 14 + iceRnd(i + z.hid) * 14, (i - 2) * 2, 'rgba(190,232,255,.96)');   // fangs at the foot
+        cx.fillStyle = 'rgba(226,246,255,.45)'; cx.beginPath(); cx.ellipse(x, y, w + 12, 4.5, 0, 0, 7); cx.fill();                                                                   // frost mist at the base
+        for(let i = 0; i < 6; i++){ const a = G.t * 3 + i * 1.047, rr = w + 8; iceMini(x + Math.cos(a) * rr, y - h * (.2 + .6 * ((i * .37 + G.t * .4) % 1)) , 2.8, G.t * 2 + i, .9); }   // snowflakes orbiting the tower
         cx.globalAlpha = 1;
       });
+      if(z.shat){                            // SHATTER: a snow burst + shock ring where every coffin broke
+        const u = z.t - z.shatT;
+        if(u < .5) (z.pris || []).forEach(p => { const o = p.o, k = u / .5; if(o.dead && u > .2) return;
+          cx.strokeStyle = 'rgba(240,252,255,' + (.8 * (1 - k)) + ')'; cx.lineWidth = 3 * (1 - k) + 1; cx.beginPath(); cx.ellipse(o.x, o.y - o.h / 2, d.shardR * (.3 + k * 1.1), d.shardR * (.3 + k * 1.1) * .8, 0, 0, 7); cx.stroke();
+          cx.fillStyle = 'rgba(244,252,255,' + (.5 * (1 - k)) + ')'; cx.beginPath(); cx.arc(o.x, o.y - o.h / 2, 10 + k * 40, 0, 7); cx.fill(); });
+      }
     }
     cx.restore();
   });
 }
-// the Ice Age: BACK layer = tint + frost on the platforms (under the fighters), FRONT layer = snowfall + frozen vignette (over them)
+// the Ice Age: BACK layer = tint + aurora + the GOD OF SNOW + frost on the platforms (under the fighters), FRONT layer = blizzard + frozen frame + frost on the enemies (over them)
 const iceK = f => { const I = f.ice; if(!I) return 0; const d = I.d; return I.ph === 'cast' ? Math.min(.45, I.t / d.cast * .45) : I.ph === 'on' ? Math.min(1, .45 + I.t / .6) : Math.max(0, 1 - I.t / (d.fade || .8)); };
-function iceAgeK(){ let k = 0; G.f.forEach(f => { k = Math.max(k, iceK(f)); }); return k; }
-function drawIceAgeBack(){
-  const k = iceAgeK(); if(k <= 0) return;
+function iceAgeInfo(){ let k = 0, best = null; G.f.forEach(f => { const kk = iceK(f); if(kk > k){ k = kk; best = f; } }); return {k, f:best}; }
+function iceAgeK(){ return iceAgeInfo().k; }
+function godLook(f){   // how visible the Snow God is (a), how bright his eyes are (eye) and the awakening flash (flare)
+  const I = f && f.ice; if(!I) return {a:0, eye:0, flare:0}; const d = I.d;
+  if(I.ph === 'cast'){ const c = Math.max(0, I.t / d.cast - .3) / .7; return {a:.42 * c * c, eye:.25 + .5 * c, flare:0}; }
+  if(I.ph === 'on') return {a:.42 + .58 * Math.min(1, I.t / .9), eye:1, flare:Math.max(0, 1 - I.t / .9)};
+  const q = Math.max(0, 1 - I.t / (d.fade || .8)); return {a:q, eye:q, flare:0};
+}
+function godShard(x, y, len, w, ang, fill){   // a long kite-shaped ice blade standing on (x, y), pointing along ang
+  const c = Math.cos(ang), s2 = Math.sin(ang), px = -s2, py = c;
+  cx.beginPath(); cx.moveTo(x + px * w, y + py * w); cx.lineTo(x + c * len, y + s2 * len); cx.lineTo(x - px * w, y - py * w); cx.lineTo(x - c * w, y - s2 * w); cx.closePath(); cx.fillStyle = fill; cx.fill();
+  cx.beginPath(); cx.moveTo(x + px * w, y + py * w); cx.lineTo(x + c * len, y + s2 * len); cx.lineTo(x, y); cx.closePath(); cx.fillStyle = 'rgba(255,255,255,.35)'; cx.fill();
+}
+function drawSnowGod(gl){   // THE GOD OF SNOW: a colossal spectral frost deity rising behind the frozen arena, arms spread, calling the storm. Eyes blaze when the Ice Age begins.
+  const a = Math.min(1, gl.a); if(a <= .01) return;
+  const t = G.t, u = H / 495 * .86, X = W / 2, br = Math.sin(t * 1.1) * 3 * u, hy = H * .3 + br, shy = H * .5 + br * .6;
   cx.save();
-  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(120,190,255,' + (.3 * k) + ')'); g.addColorStop(1, 'rgba(225,245,255,' + (.2 * k) + ')');
+  // halo + turning rune ring behind the head
+  cx.globalCompositeOperation = 'lighter';
+  let g = cx.createRadialGradient(X, hy, 10 * u, X, hy, 250 * u); g.addColorStop(0, 'rgba(200,240,255,' + (.5 * a) + ')'); g.addColorStop(.4, 'rgba(90,170,240,' + (.22 * a) + ')'); g.addColorStop(1, 'rgba(60,130,220,0)');
+  cx.fillStyle = g; cx.beginPath(); cx.arc(X, hy, 250 * u, 0, 7); cx.fill();
+  cx.globalCompositeOperation = 'source-over';
+  cx.strokeStyle = 'rgba(225,246,255,' + (.5 * a) + ')'; cx.lineWidth = 2 * u; cx.setLineDash([14 * u, 10 * u]); cx.lineDashOffset = -t * 20; cx.beginPath(); cx.arc(X, hy, 150 * u, 0, 7); cx.stroke(); cx.setLineDash([]);
+  cx.lineWidth = 1.2 * u; cx.beginPath(); cx.arc(X, hy, 172 * u, 0, 7); cx.stroke();
+  for(let i = 0; i < 12; i++){ const an = t * .15 + i * Math.PI / 6; godShard(X + Math.cos(an) * 172 * u, hy + Math.sin(an) * 172 * u, 22 * u, 4 * u, an, 'rgba(200,240,255,' + (.6 * a) + ')'); }
+  // robe: broad shoulders flowing down into mist
+  const rg = cx.createLinearGradient(0, shy - 40 * u, 0, H + 30); rg.addColorStop(0, 'rgba(176,222,252,' + (.6 * a) + ')'); rg.addColorStop(.55, 'rgba(110,175,235,' + (.4 * a) + ')'); rg.addColorStop(1, 'rgba(80,140,220,0)');
+  cx.fillStyle = rg; cx.strokeStyle = 'rgba(235,250,255,' + (.55 * a) + ')'; cx.lineWidth = 2 * u; cx.lineJoin = 'round';
+  cx.beginPath(); cx.moveTo(X - 70 * u, shy - 34 * u); cx.quadraticCurveTo(X - 175 * u, shy - 20 * u, X - 205 * u, shy + 30 * u); cx.lineTo(X - 270 * u, H + 30);
+  for(let i = 0; i <= 8; i++){ const q = i / 8; cx.lineTo(X - 270 * u + q * 540 * u, H + 30 - 16 * u * Math.abs(Math.sin(t * .8 + i * 1.7))); }
+  cx.lineTo(X + 205 * u, shy + 30 * u); cx.quadraticCurveTo(X + 175 * u, shy - 20 * u, X + 70 * u, shy - 34 * u); cx.closePath(); cx.fill(); cx.stroke();
+  cx.strokeStyle = 'rgba(235,250,255,' + (.3 * a) + ')'; cx.lineWidth = 1.4 * u; for(let i = -3; i <= 3; i++){ cx.beginPath(); cx.moveTo(X + i * 24 * u, shy + 20 * u); cx.quadraticCurveTo(X + i * 40 * u + Math.sin(t + i) * 10 * u, shy + 160 * u, X + i * 60 * u, H + 20); cx.stroke(); }   // robe folds
+  // two raised arms with long drapery sleeves and ice-fingered hands
+  for(let sd = -1; sd <= 1; sd += 2){
+    const sx = X + sd * 165 * u, sy = shy + 6 * u, ex = X + sd * 290 * u, ey = shy - 70 * u + Math.sin(t * .9 + sd) * 8 * u, hx = X + sd * 372 * u, hyy = H * .2 + Math.sin(t * 1.2 + sd * 2) * 12 * u;
+    cx.fillStyle = 'rgba(150,205,248,' + (.5 * a) + ')'; cx.strokeStyle = 'rgba(235,250,255,' + (.55 * a) + ')'; cx.lineWidth = 2 * u;
+    cx.beginPath(); cx.moveTo(sx, sy - 20 * u); cx.quadraticCurveTo(ex, ey - 22 * u, hx - sd * 4 * u, hyy + 2 * u); cx.lineTo(hx + sd * 8 * u, hyy + 14 * u); cx.quadraticCurveTo(ex + sd * 6 * u, ey + 20 * u, sx, sy + 24 * u); cx.closePath(); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(150,205,248,' + (.24 * a) + ')'; cx.beginPath(); cx.moveTo(ex - sd * 16 * u, ey + 12 * u); cx.quadraticCurveTo(ex + sd * 4 * u, ey + 90 * u, ex - sd * 14 * u + Math.sin(t * 1.4 + sd) * 8 * u, ey + 150 * u); cx.lineTo(ex + sd * 34 * u, ey + 14 * u); cx.closePath(); cx.fill();   // hanging sleeve
+    cx.fillStyle = 'rgba(225,246,255,' + (.75 * a) + ')'; cx.beginPath(); cx.ellipse(hx, hyy, 22 * u, 17 * u, sd * .4, 0, 7); cx.fill(); cx.stroke();
+    for(let i = 0; i < 5; i++) godShard(hx + (i - 2) * 6 * u, hyy - 8 * u, (36 + (i % 2 ? 10 : 0)) * u, 3.4 * u, -Math.PI / 2 + (i - 2) * .34 + sd * .25, 'rgba(210,244,255,' + (.8 * a) + ')');   // icicle fingers
+    cx.fillStyle = '#fff'; for(let i = 0; i < 16; i++){ const an = t * 2.4 + i * .9 + sd, rr = (26 + 28 * ((t * .5 + i * .17) % 1)) * u; cx.globalAlpha = a * .8; cx.fillRect(hx + Math.cos(an) * rr, hyy + Math.sin(an) * rr * .6, 2.2, 2.2); } cx.globalAlpha = 1;   // snow whirling from each hand
+  }
+  // hood, void face, antler crown, beard
+  cx.fillStyle = 'rgba(160,212,250,' + (.62 * a) + ')'; cx.strokeStyle = 'rgba(240,252,255,' + (.6 * a) + ')'; cx.lineWidth = 2 * u;
+  cx.beginPath(); cx.ellipse(X, hy, 62 * u, 74 * u, 0, 0, 7); cx.fill(); cx.stroke();
+  const crown = [[-160, 95, 6], [-138, 82, 5.5], [-112, 112, 7], [-92, 88, 5], [-72, 118, 7.5], [-52, 76, 5]];
+  for(let i = 0; i < 6; i++) for(let sd = -1; sd <= 1; sd += 2){ const c = crown[i], an = (sd < 0 ? c[0] : -180 - c[0]) * Math.PI / 180, bx = X + sd * 30 * u, by = hy - 56 * u; godShard(bx, by, c[1] * u, c[2] * u, an + (sd < 0 ? 0 : 0), 'rgba(205,242,255,' + (.8 * a) + ')'); godShard(bx + Math.cos(an) * c[1] * .55 * u, by + Math.sin(an) * c[1] * .55 * u, c[1] * .4 * u, c[2] * .55 * u, an + sd * .7, 'rgba(235,250,255,' + (.85 * a) + ')'); }
+  cx.fillStyle = 'rgba(6,18,40,' + (.86 * a) + ')'; cx.beginPath(); cx.ellipse(X, hy + 6 * u, 38 * u, 52 * u, 0, 0, 7); cx.fill();
+  cx.strokeStyle = 'rgba(225,246,255,' + (.55 * a) + ')'; cx.lineCap = 'round';
+  for(let i = 0; i < 7; i++){ cx.lineWidth = (6 - Math.abs(i - 3)) * u * .9; cx.beginPath(); cx.moveTo(X + (i - 3) * 9 * u, hy + 44 * u); for(let j = 1; j <= 6; j++) cx.lineTo(X + (i - 3) * 11 * u + Math.sin(t * 1.3 + i + j * .7) * (4 + j) * u, hy + 44 * u + j * 26 * u); cx.stroke(); }   // flowing frost beard
+  // EYES: white-hot, cold light shafts over the battlefield, a flash when he awakens
+  const e = gl.eye, fl = .8 + .2 * Math.sin(t * 17);
+  cx.globalCompositeOperation = 'lighter';
+  for(let sd = -1; sd <= 1; sd += 2){
+    const ex = X + sd * 19 * u, ey = hy - 8 * u;
+    if(e > .05){ const bg = cx.createLinearGradient(ex, ey, ex + sd * 330 * u, H); bg.addColorStop(0, 'rgba(170,240,255,' + (.2 * e * a) + ')'); bg.addColorStop(1, 'rgba(120,220,255,0)'); cx.fillStyle = bg; cx.beginPath(); cx.moveTo(ex, ey - 5 * u); cx.lineTo(ex + sd * 420 * u, H + 20); cx.lineTo(ex + sd * 220 * u, H + 20); cx.lineTo(ex, ey + 6 * u); cx.closePath(); cx.fill(); }   // light shaft falling over one side of the arena
+    const er = (20 + 28 * e + 110 * gl.flare) * u; g = cx.createRadialGradient(ex, ey, 1, ex, ey, er);
+    g.addColorStop(0, 'rgba(255,255,255,' + (Math.min(1, e + .1) * .8) + ')'); g.addColorStop(.3, 'rgba(130,240,255,' + (.5 * e * fl) + ')'); g.addColorStop(1, 'rgba(60,200,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(ex, ey, er, 0, 7); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,' + Math.min(1, .25 + e) + ')'; cx.beginPath(); cx.moveTo(ex - sd * 13 * u, ey + 3 * u); cx.quadraticCurveTo(ex, ey - 10 * u, ex + sd * 14 * u, ey - 4 * u); cx.quadraticCurveTo(ex, ey + 6 * u, ex - sd * 13 * u, ey + 3 * u); cx.fill();   // almond eye, slanted stern
+    cx.strokeStyle = 'rgba(230,252,255,' + (.7 * e * fl) + ')'; cx.lineWidth = 1.2 * u; cx.beginPath(); cx.moveTo(ex - (14 + 40 * e) * u, ey); cx.lineTo(ex + (14 + 40 * e) * u, ey); cx.moveTo(ex, ey - (9 + 26 * e) * u); cx.lineTo(ex, ey + (9 + 26 * e) * u); cx.stroke();
+  }
+  cx.restore();
+}
+function drawIceAgeBack(){
+  const {k, f} = iceAgeInfo(); if(k <= 0) return;
+  const t = G.t; cx.save();
+  let g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(70,130,225,' + (.38 * k) + ')'); g.addColorStop(.6, 'rgba(120,190,255,' + (.26 * k) + ')'); g.addColorStop(1, 'rgba(225,245,255,' + (.22 * k) + ')');
   cx.fillStyle = g; cx.fillRect(-300, -300, W + 600, H + 600);
-  G.P.forEach((p, pi) => {                                           // frost crust + icicles on every platform
-    cx.fillStyle = 'rgba(232,248,255,' + (.9 * k) + ')'; cx.fillRect(p.x, p.y - 3 * k, p.w, 4 + 2 * k);
+  cx.globalCompositeOperation = 'lighter';                                         // polar AURORA ribbons
+  [['80,255,215', .09, 0], ['110,160,255', .15, 2.1], ['170,120,255', .21, 4.2]].forEach(([col, yy, ph], j) => {
+    const ag = cx.createLinearGradient(0, H * yy, 0, H * (yy + .3)); ag.addColorStop(0, 'rgba(' + col + ',0)'); ag.addColorStop(.35, 'rgba(' + col + ',' + (.22 * k) + ')'); ag.addColorStop(1, 'rgba(' + col + ',0)');
+    cx.fillStyle = ag; cx.beginPath(); cx.moveTo(-20, H * (yy + .3));
+    for(let x = -20; x <= W + 20; x += 20) cx.lineTo(x, H * yy + Math.sin(x * .011 + t * .5 + ph) * 26 + Math.sin(x * .027 - t * .7 + j) * 9);
+    cx.lineTo(W + 20, H * (yy + .3)); cx.closePath(); cx.fill();
+  });
+  cx.globalCompositeOperation = 'source-over';
+  drawSnowGod(godLook(f));
+  G.P.forEach((p, pi) => {                                                          // frost crust + icicles on every platform (the freeze spreads out from him)
+    const kp = f ? Math.max(0, Math.min(1, k * 1.7 - Math.abs(p.x + p.w / 2 - f.x) / W * .9)) : k; if(kp <= 0) return;
+    cx.fillStyle = 'rgba(232,248,255,' + (.9 * kp) + ')'; cx.fillRect(p.x, p.y - 3 * kp, p.w, 4 + 2 * kp);
     const n = Math.floor(p.w / 14);
-    for(let i = 0; i < n; i++){ const ix = p.x + 7 + i * 14 + (iceRnd(i + pi * 31) - .5) * 5, ih = (8 + 18 * iceRnd(i * 3 + pi * 13)) * k; iceSpike(ix, p.y + p.h + 1, 2.6, -ih, 0, 'rgba(190,232,255,' + (.85 * k) + ')'); }
-    cx.fillStyle = 'rgba(232,248,255,' + (.8 * k) + ')'; for(let i = 0; i < 4; i++) iceSpike(p.x + iceRnd(i + pi * 9) * p.w, p.y - 1, 3, 9 * k * (.6 + iceRnd(i * 7 + pi)), (iceRnd(i) - .5) * 3, 'rgba(210,242,255,' + (.9 * k) + ')');
+    for(let i = 0; i < n; i++){ const ix = p.x + 7 + i * 14 + (iceRnd(i + pi * 31) - .5) * 5, ih = (8 + 22 * iceRnd(i * 3 + pi * 13)) * kp; iceSpike(ix, p.y + p.h + 1, 2.6, -ih, 0, 'rgba(190,232,255,' + (.85 * kp) + ')'); }
+    for(let i = 0; i < 6; i++) iceSpike(p.x + iceRnd(i + pi * 9) * p.w, p.y - 1, 3, 11 * kp * (.6 + iceRnd(i * 7 + pi)), (iceRnd(i) - .5) * 3, 'rgba(210,242,255,' + (.9 * kp) + ')');
+    cx.fillStyle = 'rgba(244,252,255,' + (.55 * kp) + ')'; cx.beginPath(); cx.moveTo(p.x, p.y - 2); for(let i = 0; i <= 10; i++){ const q = i / 10; cx.lineTo(p.x + q * p.w, p.y - 2 - (2 + 5 * iceRnd(i + pi * 5)) * kp); } cx.lineTo(p.x + p.w, p.y - 1); cx.closePath(); cx.fill();   // snow drifts on top
   });
   cx.restore();
 }
 function drawIceAgeFront(){
-  const k = iceAgeK(); if(k <= 0) return;
-  cx.save();
-  const v = cx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .72); v.addColorStop(0, 'rgba(200,235,255,0)'); v.addColorStop(1, 'rgba(190,230,255,' + (.38 * k) + ')');
+  const {k, f} = iceAgeInfo(); if(k <= 0) return;
+  const t = G.t, I = f && f.ice; cx.save();
+  const v = cx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .72); v.addColorStop(0, 'rgba(200,235,255,0)'); v.addColorStop(1, 'rgba(170,215,255,' + (.46 * k) + ')');
   cx.fillStyle = v; cx.fillRect(-300, -300, W + 600, H + 600);
+  const eg = 10 + 16 * k;                                                           // FROZEN FRAME: ice crystals grow in from every edge of the screen
+  for(let i = 0; i < 26; i++){ const x = (i + .5) / 26 * W, hh = (eg * (.5 + iceRnd(i + 3)) + 8) * k; iceSpike(x, -2, 7 + iceRnd(i) * 5, -hh, (iceRnd(i + 9) - .5) * 8, 'rgba(215,244,255,' + (.8 * k) + ')'); iceSpike(x + 9, H + 2, 7 + iceRnd(i + 2) * 5, hh * .8, (iceRnd(i + 4) - .5) * 8, 'rgba(215,244,255,' + (.8 * k) + ')'); }
+  for(let i = 0; i < 14; i++){ const y = (i + .5) / 14 * H, hh = (eg * (.4 + iceRnd(i + 31)) + 6) * k * .8; cx.save(); cx.translate(-2, y); cx.rotate(-Math.PI / 2); iceSpike(0, 0, 6 + iceRnd(i) * 4, -hh, 0, 'rgba(215,244,255,' + (.75 * k) + ')'); cx.restore(); cx.save(); cx.translate(W + 2, y); cx.rotate(Math.PI / 2); iceSpike(0, 0, 6 + iceRnd(i + 5) * 4, -hh, 0, 'rgba(215,244,255,' + (.75 * k) + ')'); cx.restore(); }
+  const gust = .65 + .35 * Math.sin(t * .8) + .25 * Math.sin(t * 2.3);                // BLIZZARD: long wind streaks + driven snow that surges in gusts
+  cx.lineCap = 'round'; cx.lineWidth = 1.4;
+  for(let i = 0; i < 34; i++){ const sp = 520 + 340 * iceRnd(i), x = ((iceRnd(i * 3) * (W + 500) + t * sp * gust) % (W + 500)) - 250, y = iceRnd(i + 50) * H + Math.sin(t * 1.3 + i) * 10, L = 70 + 150 * iceRnd(i + 9);
+    cx.strokeStyle = 'rgba(244,252,255,' + (k * (.1 + .3 * iceRnd(i + 20)) * Math.min(1, gust + .2)) + ')'; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - L, y - L * .16); cx.stroke(); }
   cx.fillStyle = '#ffffff';
-  for(let i = 0; i < 70; i++){                                       // snowfall (every flake is a pure function of time)
-    const sp = 38 + 70 * iceRnd(i * 3), x = ((iceRnd(i) * (W + 80) + Math.sin(G.t * .8 + i) * 18 - G.t * 14) % (W + 80) + (W + 80)) % (W + 80) - 40, y = ((iceRnd(i + 50) * H + G.t * sp) % (H + 20)) - 10;
-    cx.globalAlpha = k * (.35 + .5 * iceRnd(i * 7)); cx.fillRect(x, y, 1.5 + 2 * iceRnd(i * 5), 1.5 + 2 * iceRnd(i * 5));
+  for(let i = 0; i < 170; i++){
+    const sp = 150 + 220 * iceRnd(i * 3), fall = 40 + 90 * iceRnd(i * 5), x = ((iceRnd(i) * (W + 120) + t * sp * gust) % (W + 120)) - 60, y = ((iceRnd(i + 50) * H + t * fall + Math.sin(t * 2 + i) * 14) % (H + 20)) - 10, sz = 1.4 + 2.6 * iceRnd(i * 5);
+    cx.globalAlpha = k * (.4 + .5 * iceRnd(i * 7)); if(i % 11 === 0) iceMini(x, y, 3 + 2 * iceRnd(i), t * 2 + i, k * .9); else cx.fillRect(x, y, sz, sz);
   }
-  cx.globalAlpha = 1; cx.restore();
+  cx.globalAlpha = 1;
+  if(f) foesOf(f).forEach(e => {                                                     // FROST on every enemy: a cold glow, ice growing from the feet, snowflakes circling
+    if(e.dead || e.capturedBy != null) return; const kk = k, cxm = e.y - e.h / 2;
+    const gg = cx.createRadialGradient(e.x, cxm, 4, e.x, cxm, e.h * .95); gg.addColorStop(0, 'rgba(190,235,255,' + (.28 * kk) + ')'); gg.addColorStop(1, 'rgba(150,215,250,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(e.x, cxm, e.h * .95, 0, 7); cx.fill();
+    for(let i = 0; i < 5; i++) iceSpike(e.x + (i - 2) * 7, e.y + 1, 2.6, (8 + 9 * iceRnd(i + e.idx * 7)) * kk, (i - 2) * 1.6, 'rgba(205,242,255,' + (.9 * kk) + ')');
+    for(let i = 0; i < 4; i++){ const a = t * 2.4 + i * 1.571 + e.idx, rr = e.h * .55; iceMini(e.x + Math.cos(a) * rr, cxm + Math.sin(a) * rr * .8, 2.6, t * 3 + i, .8 * kk); }
+  });
+  if(I && I.ph === 'on' && I.t < .3){ cx.fillStyle = 'rgba(244,252,255,' + (.55 * (1 - I.t / .3)) + ')'; cx.fillRect(-300, -300, W + 600, H + 600); }   // the awakening flash
+  cx.restore();
 }
 function drawFrozen(f){   // the ice block around a frozen fighter (a little more cracked as it is about to thaw)
   const x = f.x, y = f.y, h = f.h + 10, w = 21, soon = f.frz < .25 ? .5 + .5 * Math.sin(G.t * 40) : 1;

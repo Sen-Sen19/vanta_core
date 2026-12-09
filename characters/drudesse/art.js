@@ -14,6 +14,7 @@
   const AURA_N  = 16;         // how many particles (more = busier)
   const HAIR_LEN = 1;         // 1 = default, 1.3 = longer hair, 0.8 = shorter
   const BLOSSOM_X = -15, BLOSSOM_Y = -9;   // Forest Blossom spot relative to her shoulder (x: + forward, - behind; y: - up)
+  const VEIL_ON = true;       // sheer face veil over her nose, mouth and chin
   const HR = 7.2;             // head radius (must match body.head.r below)
   const LIFT = 8;             // FLOAT HEIGHT: px her feet hang above the ground (0 = standing height). Bigger = higher. Her visible height grows by the same amount.
   const BOB  = 1.3;           // up-down bobbing while she floats (0 = none)
@@ -48,6 +49,16 @@
     cx.fillStyle = W ? '#fff' : GOLD; cx.beginPath(); cx.arc(x, y, r + .8, 0, 7); cx.fill();
     cx.fillStyle = W ? '#fff' : EMER; cx.beginPath(); cx.moveTo(x, y - r); cx.lineTo(x + r * .8, y); cx.lineTo(x, y + r); cx.lineTo(x - r * .8, y); cx.closePath(); cx.fill();
     cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillRect(x - r * .15, y - r * .55, r * .3, r * .35);
+  }
+  function lotus(cx, x, y, sc, rot, W){                   // pink lotus: three rings of pointed petals (deep -> light) + golden center
+    if(!W) glow(cx, x, y, 7 * sc, 'rgba(255,160,200,A)', .35);
+    [['#d9578f', 8, 5.4, 2.2, 0], ['#ef78a8', 7, 4.5, 2, .35], ['#ffa6c8', 6, 3.5, 1.7, .1], ['#ffd9e8', 5, 2.4, 1.3, .5]].forEach((r, ri) => {
+      for(let i = 0; i < r[1]; i++){ const a = rot + r[4] + i * 6.2832 / r[1];
+        leaf(cx, x, y, x + Math.cos(a) * r[2] * sc, y + Math.sin(a) * r[2] * sc, r[3] * sc, W ? '#fff' : r[0], .5 * Math.max(.7, sc));
+        if(!W && ri < 3){ cx.strokeStyle = 'rgba(255,240,248,.5)'; cx.lineWidth = .3; cx.beginPath(); cx.moveTo(x + Math.cos(a) * r[2] * sc * .3, y + Math.sin(a) * r[2] * sc * .3); cx.lineTo(x + Math.cos(a) * r[2] * sc * .85, y + Math.sin(a) * r[2] * sc * .85); cx.stroke(); } }
+    });
+    cx.fillStyle = W ? '#fff' : GOLD_L; cx.beginPath(); cx.arc(x, y, 1.15 * sc + .3, 0, 7); cx.fill();
+    if(!W){ cx.fillStyle = '#fff3b0'; for(let i = 0; i < 6; i++){ const a = i * 1.047; cx.beginPath(); cx.arc(x + Math.cos(a) * 1.5 * sc, y + Math.sin(a) * 1.5 * sc, .35, 0, 7); cx.fill(); } }
   }
   function glow(cx, x, y, r, col, a){
     const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0));
@@ -118,11 +129,21 @@
       const hip = {x:px + L.ox, y:py}, kneeP = {x:hip.x + Math.sin(th) * T2, y:hip.y + Math.cos(th) * T2}, sa = th - kn;
       const ank = {x:kneeP.x + Math.sin(sa) * S2, y:kneeP.y + Math.cos(sa) * S2}, toe = {x:ank.x + Math.sin(sa + .8) * 6, y:ank.y + Math.cos(sa + .8) * 6};
       const col = W ? '#fff' : (L.far ? SKIN_D : SKIN);
-      const segs = [[hip, kneeP, 4.8], [kneeP, ank, 3.9], [{x:ank.x - 1, y:ank.y - .5}, toe, 3.1]];
-      segs.forEach(g => Body.capsule(cx, g[0], g[1], g[2] + OW * 2, OUT));
-      segs.forEach(g => Body.capsule(cx, g[0], g[1], g[2], col));
-      if(!W){ cx.strokeStyle = 'rgba(120,70,40,.55)'; cx.lineWidth = .6; cx.lineCap = 'round';
-        for(let i = 0; i < 2; i++){ const k = .55 + i * .15, x = ank.x + (toe.x - ank.x) * k, y = ank.y + (toe.y - ank.y) * k; cx.beginPath(); cx.moveTo(x + .3, y - .5); cx.lineTo(x + 1, y + .8); cx.stroke(); } }   // tiny toe lines
+      // slim shin tapering into a fine ankle, then a graceful pointed foot (high arch, small heel, soft toes)
+      const nx = Math.cos(sa), ny = -Math.sin(sa), fa = Math.atan2(toe.y - ank.y, toe.x - ank.x);
+      const shinP = () => { cx.beginPath(); cx.moveTo(kneeP.x + nx * 1.9, kneeP.y + ny * 1.9); cx.lineTo(ank.x + nx * 1.05, ank.y + ny * 1.05);
+        cx.lineTo(ank.x - nx * 1.05, ank.y - ny * 1.05); cx.quadraticCurveTo((kneeP.x + ank.x) / 2 - nx * 2.2, (kneeP.y + ank.y) / 2 - ny * 2.2, kneeP.x - nx * 1.9, kneeP.y - ny * 1.9); cx.closePath(); };
+      const footP = () => { cx.beginPath(); cx.moveTo(-.4, -1.1); cx.bezierCurveTo(1.6, -1.2, 3.6, -.7, 6.4, .2); cx.quadraticCurveTo(7.1, .65, 6.3, .95);   // instep -> toe tip
+        cx.quadraticCurveTo(5.2, 1.35, 4.2, 1.2); cx.quadraticCurveTo(2.5, .35, .8, 1.25); cx.quadraticCurveTo(-.9, 1.9, -1.2, .4); cx.quadraticCurveTo(-1.2, -.6, -.4, -1.1); cx.closePath(); };   // ball, arch, heel
+      const onFoot = fn => { cx.save(); cx.translate(ank.x, ank.y); cx.rotate(fa); fn(); cx.restore(); };
+      Body.capsule(cx, hip, kneeP, 4.4 + OW * 2, OUT);
+      cx.strokeStyle = OUT; cx.lineWidth = OW * 1.7; cx.lineJoin = 'round'; shinP(); cx.stroke(); onFoot(() => { footP(); cx.stroke(); });
+      Body.capsule(cx, hip, kneeP, 4.4, col); cx.fillStyle = col; shinP(); cx.fill(); onFoot(() => { cx.fillStyle = col; footP(); cx.fill(); });
+      if(!W){
+        onFoot(() => { cx.strokeStyle = 'rgba(140,85,50,.45)'; cx.lineWidth = .3; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(4.9, .45); cx.lineTo(6.3, .6); cx.stroke();   // one soft toe line
+          cx.strokeStyle = GOLD_L; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(.1, -1.1); cx.quadraticCurveTo(.9, .2, .1, 1.35); cx.moveTo(.5, 0); cx.quadraticCurveTo(2.8, -.5, 4.6, -.15); cx.stroke();   // gold anklet + fine foot chain
+        });
+      }
     });
   }
 
@@ -135,42 +156,76 @@
     }
   }
 
-  function hair(cx, t, S, M, W){         // long silky hair, green at the roots -> gold at the tips, with leaves / vines / flowers woven in
-    const hd = S.head, sh = S.sh, N = 9;
-    const strands = [{w:6.6, o:0, len:1}, {w:5.6, o:1.2, len:.9}, {w:5.2, o:2.2, len:1.04}, {w:4.6, o:3.2, len:.82}, {w:4.2, o:4.2, len:.95},
-                     {w:3.6, o:5, len:.7}, {w:3.2, o:.6, len:1.1}, {w:2.8, o:2.8, len:.62}, {w:2.6, o:4.6, len:.78}, {w:2.4, o:1.8, len:.55}];   // 10 layered strands = full, thick hair
-    const built = strands.map((st, si) => {
-      const p0 = {x:hd.x - 3.6 - st.o * .2, y:hd.y - 1.2 + st.o * .35};
-      const L = 26 * HAIR_LEN * st.len;
-      const p1 = {x:sh.x - 5 - st.o * 1.1 - M.sp * 13 * (.6 + st.len * .5) + Math.sin(t * 1.5 + si * 1.4) * 1.8,
-                  y:sh.y + L - M.lift * .8 + Math.sin(t * 1.2 + si) * .8};
-      const c = {x:p0.x - 8 - st.o * .6 - M.sp * 5, y:p0.y + 4 + (si % 2) * 2};
-      const pts = []; for(let i = 0; i <= N; i++){ const q = qpt(p0, c, p1, i / N); q.x += Math.sin(i * .9 + si * 1.7 + t * 1.4) * 1.1 * (i / N); pts.push(q); }   // soft wave
-      return {st, si, pts};
+  // ---------- WAVY HAIR HELPERS ----------
+  // A "ribbon" = a tapered, filled strand along a list of spine points (so hair is a smooth shape with a real outline, not a chain of blobs).
+  function ribbon(cx, pts, wf, fill, out, outOnly){
+    const n = pts.length, Lp = [], Rp = [];
+    for(let i = 0; i < n; i++){
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, w = wf(i / (n - 1)) / 2;
+      Lp.push({x:pts[i].x - dy / l * w, y:pts[i].y + dx / l * w}); Rp.push({x:pts[i].x + dy / l * w, y:pts[i].y - dx / l * w});
+    }
+    cx.beginPath(); cx.moveTo(Lp[0].x, Lp[0].y);
+    for(let i = 1; i < n; i++) cx.lineTo(Lp[i].x, Lp[i].y);
+    for(let i = n - 1; i >= 0; i--) cx.lineTo(Rp[i].x, Rp[i].y);
+    cx.closePath();
+    if(outOnly){ cx.fillStyle = OUT; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = out; cx.lineJoin = 'round'; cx.stroke(); return {L:Lp, R:Rp}; }
+    cx.fillStyle = fill; cx.fill();
+    if(out){ cx.strokeStyle = 'rgba(6,45,26,.55)'; cx.lineWidth = out; cx.lineJoin = 'round'; cx.stroke(); }
+    return {L:Lp, R:Rp};
+  }
+  function waveSpine(p0, c, p1, N, amp, fr, ph, t){      // curve p0 -> p1 with a smooth S-wave pushed sideways (wave grows toward the tips = loose, silky waves)
+    const pts = [];
+    for(let i = 0; i <= N; i++){
+      const k = i / N, q = qpt(p0, c, p1, k), q2 = qpt(p0, c, p1, Math.min(1, k + .02)), q1 = qpt(p0, c, p1, Math.max(0, k - .02));
+      const dx = q2.x - q1.x, dy = q2.y - q1.y, l = Math.hypot(dx, dy) || 1;
+      const off = amp * Math.pow(k, .75) * Math.min(1, k * 4) * Math.sin(k * fr * 6.2832 + ph + t * 1.25);
+      pts.push({x:q.x - dy / l * off, y:q.y + dx / l * off});
+    }
+    return pts;
+  }
+  function hairFill(cx, a, b, dark, W){
+    if(W) return '#fff';
+    const g = cx.createLinearGradient(a.x, a.y, b.x, b.y);
+    g.addColorStop(0, mixc(HAIR_A, '#000000', dark)); g.addColorStop(.38, mixc(HAIR_A, HAIR_B, .55 - dark)); g.addColorStop(.74, mixc(HAIR_B, '#4cc084', .25 - dark * .5)); g.addColorStop(1, HAIR_C);
+    return g;
+  }
+
+  function hair(cx, t, S, M, W){         // long, silky WAVY hair: green at the roots -> gold at the tips, loose S-waves, flowers + leaves woven in
+    const hd = S.head, sh = S.sh, N = 18;
+    const locks = [                       // back to front. ox/oy = where it leaves the head, len = how far below the shoulder it falls, dx = how far behind her it ends, amp/fr = wave size / count
+      {ox:-5.6, oy:-1.6, len:38, dx:-13, amp:3.6, fr:1.45, ph:.0,  w:9.4, dark:.28},
+      {ox:-4.6, oy:-3.0, len:32, dx:-16, amp:3.2, fr:1.7,  ph:2.4, w:8.2, dark:.2},
+      {ox:-5.0, oy:.8,   len:35, dx:-9,  amp:3.8, fr:1.3,  ph:4.1, w:8.6, dark:.1},
+      {ox:-4.2, oy:-.4,  len:40, dx:-11, amp:4.0, fr:1.5,  ph:1.2, w:7.8, dark:.04},
+      {ox:-3.8, oy:-2.4, len:29, dx:-7,  amp:3.0, fr:1.85, ph:3.3, w:6.6, dark:0},
+      {ox:-3.6, oy:1.4,  len:25, dx:-6,  amp:2.6, fr:1.9,  ph:5.2, w:5.4, dark:0}
+    ];
+    const built = locks.map((st, si) => {
+      const p0 = {x:hd.x + st.ox, y:hd.y + st.oy};
+      const p1 = {x:sh.x + st.dx - M.sp * 32 * (.6 + st.len / 60) + Math.sin(t * 1.3 + si * 1.1) * 2.6, y:sh.y + st.len * HAIR_LEN - M.lift * .8 + Math.sin(t * 1.1 + si) * .8};
+      const c = {x:p0.x - 7 - si * .6 - M.sp * 12, y:p0.y + 5 + (si % 2) * 2};
+      const pts = waveSpine(p0, c, p1, N, st.amp * (1 + Math.abs(M.sp) * .8), st.fr, st.ph, t * (1 + Math.abs(M.sp) * .9));
+      const wf = k => st.w * (.42 + .58 * Math.sin(Math.min(1, k * 1.15 + .12) * 1.5708 + .2)) * (1 - Math.pow(k, 2.6) * .68) * (1 + .1 * Math.sin(k * st.fr * 6.2832 + st.ph));   // full at the head, a soft taper to a fine tip
+      return {st, si, p0, p1, pts, wf};
     });
-    for(let pass = 0; pass < 2; pass++){
-      built.forEach(({st, si, pts}) => {
-        for(let i = 0; i < N; i++){
-          const k = i / N, wd = st.w * (1 - k * .55);
-          const col = k < .55 ? mixc(HAIR_A, HAIR_B, k / .55) : mixc(HAIR_B, HAIR_C, (k - .55) / .45);
-          Body.capsule(cx, pts[i], pts[i + 1], pass ? wd : wd + OW * 2, pass ? (W ? '#fff' : col) : OUT);
-        }
-      });
-    }
-    if(!W){
-      built.forEach(({st, si, pts}) => {
-        if(si === 0 || si === 2 || si === 4){ cx.globalAlpha = .35; for(let i = 1; i < N - 2; i++) Body.capsule(cx, {x:pts[i].x + 1, y:pts[i].y}, {x:pts[i + 1].x + 1, y:pts[i + 1].y}, 1.1, '#bff0c8'); cx.globalAlpha = 1; }
-        if(si < 5){
-          const q = pts[2 + si]; leaf(cx, q.x, q.y, q.x - 3.4, q.y + 2.4, 1.1, '#3fae6a', .6);
-          if(si === 0){ const q2 = pts[6]; flower(cx, q2.x + 1.5, q2.y, 1.7, IVORY, GOLD_L); leaf(cx, q2.x, q2.y, q2.x - 2.4, q2.y + 3.2, 1, '#3fae6a', .6); }
-          if(si === 1 || si === 3){ const q3 = pts[5 + (si > 1 ? 1 : 0)]; flower(cx, q3.x, q3.y + .5, 1.5, IVORY, GOLD_L); }
-        }
-      });
-    }
-    if(!W){                                                            // a thin vine winding down the hair
-      const a = {x:hd.x - 5, y:hd.y + 1}, b = {x:sh.x - 7 - M.sp * 9, y:sh.y + 17}, c = {x:a.x - 7 - M.sp * 3, y:a.y + 6};
-      cx.strokeStyle = '#2f8a52'; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(a.x, a.y);
-      for(let i = 1; i <= 12; i++){ const p = qpt(a, c, b, i / 12); cx.lineTo(p.x + Math.sin(i * 1.3) * 1.4, p.y); } cx.stroke();
+    built.forEach(o => ribbon(cx, o.pts, o.wf, null, OW * 2.6, true));                         // 1) one merged dark outline behind the whole mass of hair (no heavy lines between the waves)
+    built.forEach(({st, si, p0, p1, pts, wf}) => {
+      const e = ribbon(cx, pts, wf, hairFill(cx, p0, p1, st.dark, W), .55);                      // 2) the colored waves on top, separated only by a thin soft line
+      if(W) return;
+      cx.lineCap = 'round';                                                       // silky highlight that follows the wave
+      cx.strokeStyle = 'rgba(205,255,220,' + (.3 - st.dark * .4) + ')'; cx.lineWidth = .8; cx.beginPath();
+      for(let i = 2; i < N - 3; i++){ const q = {x:(pts[i].x * 2 + e.L[i].x) / 3, y:(pts[i].y * 2 + e.L[i].y) / 3}; i === 2 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } cx.stroke();
+      cx.strokeStyle = 'rgba(8,60,35,.4)'; cx.lineWidth = .6; cx.beginPath();     // shadow line between waves
+      for(let i = 3; i < N - 2; i++){ const q = {x:(pts[i].x * 2 + e.R[i].x) / 3, y:(pts[i].y * 2 + e.R[i].y) / 3}; i === 3 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } cx.stroke();
+      if(si === 3){ const a = pts[5], b = pts[9], d = pts[13];                      // flowers + leaves woven into the waves
+        flower(cx, a.x + 1, a.y, 1.7, IVORY, GOLD_L); leaf(cx, a.x, a.y, a.x - 3.4, a.y + 2.8, 1.1, '#3fae6a', .6);
+        leaf(cx, b.x, b.y, b.x - 3.2, b.y + 2.4, 1.1, '#3fae6a', .6); flower(cx, d.x, d.y, 1.4, IVORY, GOLD_L); }
+      if(si === 2){ const a = pts[7]; flower(cx, a.x, a.y, 1.5, IVORY, GOLD_L); leaf(cx, a.x, a.y, a.x + 2.8, a.y + 3, 1, '#3fae6a', .6); }
+      if(si === 1){ const a = pts[10]; leaf(cx, a.x, a.y, a.x - 3.2, a.y + 2.2, 1, '#3fae6a', .6); }
+    });
+    if(!W){                                                                       // slim gold hair ring holding the waves at the nape
+      const a = {x:hd.x - 4.6, y:hd.y + 4.2}; cx.strokeStyle = GOLD; cx.lineWidth = 1.7; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(a.x - 2.4, a.y - 1.4); cx.lineTo(a.x + 1.6, a.y + 2); cx.stroke();
+      gem(cx, a.x - .4, a.y + .3, 1.1, false);
     }
   }
 
@@ -227,66 +282,101 @@
       cx.globalAlpha = 1; }
   }
 
+  function veil(cx, t, W){                              // sheer ivory face veil (head frame): sits below the eyes, drapes past the chin
+    const s = Math.sin(t * 1.7) * .45, s2 = Math.sin(t * 2.3 + 1) * .35;
+    const top = () => { cx.moveTo(-2.4, .5); cx.quadraticCurveTo(2.4, 2.2, 6.9, 1.05); };
+    cx.beginPath(); top();
+    cx.bezierCurveTo(7.7, 3.4, 6.9, 6.2, 6.1 + s, 8.8); cx.quadraticCurveTo(4.6 + s2, 8, 3.2 + s2, 9.4); cx.quadraticCurveTo(1.7 + s, 8, .2 + s, 8.6);
+    cx.bezierCurveTo(-1.2, 6.4, -2.3, 3.4, -2.4, .5); cx.closePath();
+    if(W){ cx.fillStyle = '#fff'; cx.fill(); return; }
+    const g = cx.createLinearGradient(0, 1, 1, 9.4); g.addColorStop(0, 'rgba(245,240,223,.55)'); g.addColorStop(.55, 'rgba(225,244,228,.43)'); g.addColorStop(1, 'rgba(120,205,160,.38)');
+    cx.fillStyle = g; cx.fill(); cx.strokeStyle = 'rgba(11,15,28,.55)'; cx.lineWidth = .5; cx.lineJoin = 'round'; cx.stroke();
+    cx.lineCap = 'round'; cx.strokeStyle = 'rgba(255,255,255,.65)'; cx.lineWidth = .3; cx.beginPath();      // soft folds
+    cx.moveTo(5.8, 2.4); cx.quadraticCurveTo(5.4, 5.4, 4.4 + s2, 7.8); cx.moveTo(2.6, 2.8); cx.quadraticCurveTo(2.8, 5.2, 1.7 + s, 7.4); cx.stroke();
+    cx.strokeStyle = GOLD; cx.lineWidth = .8; cx.beginPath(); top(); cx.stroke();                           // gold hem along the top
+    cx.fillStyle = GOLD_L; [[.2, 1.25], [2.4, 1.5], [4.7, 1.4], [5.6, 8.1], [3.2, 8.7], [1, 8]].forEach((q, i) => { cx.beginPath(); cx.arc(q[0] + (i > 2 ? s2 : 0), q[1] + (i < 3 ? .55 : 0), .32, 0, 7); cx.fill(); });   // tiny gold beads
+  }
+
   function head(cx, t, S, f, W){                        // face + ear + hair cap + crown + circlet, in the head's own rotated frame (x = forward, y = down)
     const ha = Math.atan2(S.head.x - S.sh.x, -(S.head.y - S.sh.y)), r = HR;
     cx.save(); cx.translate(S.head.x, S.head.y); cx.rotate(ha);
     cx.scale(.93, .93);                                   // a slightly smaller head = a more slender, graceful body
-    // redraw the head: an elegant OVAL face in profile (high forehead, straight small nose, soft lips, tapered chin, defined jaw) - NOT a circle. It covers body.js's default head (that one is shrunk, see body: below).
+    // soft golden glow behind the head (goddess radiance)
+    if(!W){ glow(cx, -1, -.5, 15, 'rgba(255,230,140,A)', .2); }
+    // elegant OVAL face in profile: high smooth forehead, fine straight nose, full soft lips, small tapered chin, delicate jaw
     const faceP = () => {
-      cx.beginPath(); cx.moveTo(1.4, -6.6); cx.bezierCurveTo(4.2, -6.3, 5.4, -4.6, 5.3, -3.2);          // forehead
-      cx.lineTo(5, -2); cx.quadraticCurveTo(5.3, -1.1, 6.8, .9);                                          // brow -> straight nose bridge -> tip
-      cx.quadraticCurveTo(6.6, 1.7, 5.5, 1.9);                                                            // under the nose
-      cx.lineTo(5.7, 2.6); cx.quadraticCurveTo(6, 3.1, 5.3, 3.4); cx.quadraticCurveTo(5.8, 3.9, 5.3, 4.5); // soft lips
-      cx.quadraticCurveTo(5, 4.9, 4.4, 5.2); cx.quadraticCurveTo(4.3, 5.95, 3, 6.05);                      // small, delicate chin
-      cx.quadraticCurveTo(1.6, 6.15, .2, 5.6); cx.quadraticCurveTo(-2.6, 4.8, -4.2, 3);                    // jaw line rises quickly toward the ear
+      cx.beginPath(); cx.moveTo(1.4, -6.6); cx.bezierCurveTo(4.2, -6.3, 5.5, -4.6, 5.4, -3.2);          // forehead
+      cx.lineTo(5.1, -1.9); cx.quadraticCurveTo(5.4, -1, 6.9, .8);                                        // brow -> fine nose bridge -> tip
+      cx.quadraticCurveTo(6.7, 1.7, 5.6, 1.9);                                                            // under the nose
+      cx.lineTo(5.8, 2.7); cx.quadraticCurveTo(6.2, 3.3, 5.4, 3.55); cx.quadraticCurveTo(6, 4.15, 5.3, 4.75); // lips (upper small, lower fuller)
+      cx.quadraticCurveTo(4.7, 5.2, 4.8, 5.6); cx.quadraticCurveTo(4.7, 6.4, 3.4, 6.6);                       // small dip under the lip, then a refined chin that comes forward to a soft point
+      cx.quadraticCurveTo(1.6, 6.6, -.5, 5.8); cx.quadraticCurveTo(-2.9, 5, -4.3, 2.8);                  // long, clean jaw line sweeping up to the ear
       cx.bezierCurveTo(-7.4, 1.2, -7.2, -4.8, -3.4, -6.2); cx.bezierCurveTo(-1.8, -7, 0, -6.8, 1.4, -6.6); cx.closePath();
     };
     faceP(); cx.fillStyle = OUT; cx.fill(); cx.lineWidth = 2.2; cx.lineJoin = 'round'; cx.strokeStyle = OUT; cx.stroke();
     faceP();
     if(W){ cx.fillStyle = '#fff'; cx.fill(); }
     else{
-      const g = cx.createLinearGradient(0, -6.6, 0, 6); g.addColorStop(0, SKIN_L); g.addColorStop(.5, SKIN); g.addColorStop(1, SKIN); cx.fillStyle = g; cx.fill();
+      const g = cx.createLinearGradient(0, -6.6, 0, 7.7); g.addColorStop(0, SKIN_L); g.addColorStop(.45, SKIN); g.addColorStop(1, '#e8b88a'); cx.fillStyle = g; cx.fill();
       cx.save(); faceP(); cx.clip();
-      cx.fillStyle = BLUSH; cx.beginPath(); cx.ellipse(2.2, 2.7, 1.8, 1, -.1, 0, 7); cx.fill();                                      // blush
+      cx.fillStyle = 'rgba(255,240,215,.45)'; cx.beginPath(); cx.ellipse(3.6, -4.1, 1.8, 1.1, .2, 0, 7); cx.fill();           // forehead highlight
+      cx.fillStyle = BLUSH; cx.beginPath(); cx.ellipse(1.9, 2.5, 2.1, 1.15, -.1, 0, 7); cx.fill();                              // soft blush on the cheek
+      cx.fillStyle = 'rgba(190,120,80,.22)'; cx.beginPath(); cx.ellipse(-1, 6.6, 3.4, 1.1, .35, 0, 7); cx.fill();                // soft shadow under the jaw
       cx.restore();
-      // almond eye: deep forest green iris, long upper lash with a little flick, thin arched brow
-      const blink = (Math.sin(t * .9) > .985 || ((t * .43) % 1) > .975) ? .15 : 1, ey = -.4;
-      cx.save(); cx.beginPath(); cx.moveTo(1.5, ey + .25); cx.quadraticCurveTo(3.5, ey - 2.6 * blink, 5.3, ey - .25); cx.quadraticCurveTo(3.6, ey + 1.5 * blink, 1.5, ey + .25); cx.closePath(); cx.fillStyle = '#fff6e6'; cx.fill(); cx.clip();
-      cx.fillStyle = '#12552f'; cx.beginPath(); cx.ellipse(3.9, ey, 1.3, 1.9, 0, 0, 7); cx.fill();
-      cx.fillStyle = '#0a2a18'; cx.beginPath(); cx.ellipse(4.05, ey + .05, .62, 1.1, 0, 0, 7); cx.fill();
-      cx.fillStyle = 'rgba(255,255,255,.95)'; cx.fillRect(3.3, ey - 1.1, .8, .8); cx.restore();
-      cx.strokeStyle = '#2a1a12'; cx.lineWidth = .95; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(.6, ey - .8); cx.quadraticCurveTo(1.2, ey + .1, 1.5, ey + .25); cx.quadraticCurveTo(3.5, ey - 2.6 * blink, 5.4, ey - .2); cx.stroke();   // upper lash line + flick
-      cx.lineWidth = .5; cx.beginPath(); cx.moveTo(3.7, ey - 2 * blink); cx.lineTo(4.1, ey - 2.9 * blink); cx.moveTo(4.6, ey - 1.5 * blink); cx.lineTo(5.3, ey - 2.2 * blink); cx.stroke();
-      cx.strokeStyle = '#6b4a32'; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(1.8, ey - 2.9); cx.quadraticCurveTo(3.6, ey - 3.7, 5, ey - 2.9); cx.stroke();                             // arched brow
-      // nose shadow + calm smile + rosy lower lip
-      cx.strokeStyle = 'rgba(150,100,70,.55)'; cx.lineWidth = .45; cx.beginPath(); cx.moveTo(5.2, .2); cx.quadraticCurveTo(6.1, 1.2, 5.6, 1.8); cx.stroke();
-      cx.fillStyle = 'rgba(214,110,110,.55)'; cx.beginPath(); cx.ellipse(5.3, 4, .75, .5, 0, 0, 7); cx.fill();
-      cx.strokeStyle = '#b3604f'; cx.lineWidth = .65; cx.beginPath(); cx.moveTo(5.35, 3.4); cx.quadraticCurveTo(4.5, 3.75, 3.9, 3.55); cx.stroke();
-      // minimal vine marking on the cheek
-      cx.strokeStyle = 'rgba(47,138,82,.6)'; cx.lineWidth = .45; cx.beginPath(); cx.moveTo(.9, 2.2); cx.quadraticCurveTo(1.7, 3, 2.6, 2.3); cx.stroke();
-      leaf(cx, 2.6, 2.3, 3.4, 1.7, .4, '#3fae6a', 0);
+      // ear (hair is tucked behind it) + small gold drop earring with an emerald
+      cx.fillStyle = SKIN_D; cx.beginPath(); cx.ellipse(-2.7, 1.1, 1.05, 1.7, .12, 0, 7); cx.fill();
+      cx.strokeStyle = 'rgba(150,90,60,.6)'; cx.lineWidth = .4; cx.beginPath(); cx.arc(-2.6, 1, .55, 3.6, 5.8); cx.stroke();
+      // almond eye: big deep-emerald iris with a bright catchlight, thick upper lash with a graceful flick, soft gold lid shadow, fine arched brow
+      const blink = (Math.sin(t * .9) > .985 || ((t * .43) % 1) > .975) ? .15 : 1, ey = -.3;
+      cx.fillStyle = 'rgba(226,190,110,.28)'; cx.beginPath(); cx.ellipse(3.4, ey - 1.8 * blink, 2.3, .8, -.12, 0, 7); cx.fill();         // lid shadow
+      cx.save(); cx.beginPath(); cx.moveTo(1, ey + .4); cx.quadraticCurveTo(3.3, ey - 2.7 * blink, 5.5, ey - .3); cx.quadraticCurveTo(3.5, ey + 1.5 * blink, 1, ey + .4); cx.closePath(); cx.fillStyle = '#fff8ec'; cx.fill(); cx.clip();
+      const ig = cx.createRadialGradient(3.9, ey - .5, .1, 3.9, ey, 2.4); ig.addColorStop(0, '#46e39a'); ig.addColorStop(.55, '#17894f'); ig.addColorStop(1, '#0a3d22');
+      cx.fillStyle = ig; cx.beginPath(); cx.ellipse(3.9, ey - .1, 1.25, 1.7, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#04150b'; cx.beginPath(); cx.ellipse(4, ey - .05, .62, 1.05, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.97)'; cx.beginPath(); cx.ellipse(3.4, ey - .9, .5, .46, 0, 0, 7); cx.fill(); cx.beginPath(); cx.arc(4.5, ey + .55, .24, 0, 7); cx.fill();
+      cx.restore();
+      cx.strokeStyle = '#2a1812'; cx.lineWidth = .85; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(.7, ey - .6); cx.quadraticCurveTo(1.3, ey + .15, 1, ey + .35); cx.moveTo(1, ey + .4); cx.quadraticCurveTo(3.3, ey - 2.7 * blink, 5.5, ey - .3); cx.lineTo(6.05, ey - 1); cx.stroke();   // thick upper lash line + wing flick
+      cx.lineWidth = .3; cx.beginPath(); cx.moveTo(4.3, ey - 1.7 * blink); cx.lineTo(4.8, ey - 2.2 * blink); cx.moveTo(5, ey - 1.1 * blink); cx.lineTo(5.6, ey - 1.6 * blink); cx.stroke();   // lashes
+      cx.strokeStyle = 'rgba(80,45,30,.45)'; cx.lineWidth = .4; cx.beginPath(); cx.moveTo(1.4, ey + .75); cx.quadraticCurveTo(3.3, ey + 1.4 * blink, 5, ey + .3); cx.stroke();      // faint lower lash line
+      cx.strokeStyle = 'rgba(95,60,38,.8)'; cx.lineWidth = .42; cx.beginPath(); cx.moveTo(1.2, ey - 2.5); cx.quadraticCurveTo(3.4, ey - 3.9, 5.4, ey - 2.7); cx.stroke();                         // fine arched brow
+      // nose, lips: a rosy glossy lower lip, a smaller upper lip and a soft closed smile
+      cx.strokeStyle = 'rgba(150,100,70,.5)'; cx.lineWidth = .4; cx.beginPath(); cx.moveTo(5.3, .3); cx.quadraticCurveTo(6.2, 1.2, 5.7, 1.8); cx.stroke();
+      cx.fillStyle = 'rgba(196,84,100,.9)'; cx.beginPath(); cx.moveTo(5.8, 2.75); cx.quadraticCurveTo(6.1, 3.25, 5.45, 3.5); cx.quadraticCurveTo(4.6, 3.75, 3.95, 3.5); cx.quadraticCurveTo(4.8, 3.1, 5.8, 2.75); cx.fill();           // upper lip
+      cx.fillStyle = 'rgba(224,110,124,.95)'; cx.beginPath(); cx.moveTo(5.45, 3.55); cx.quadraticCurveTo(6, 4.15, 5.3, 4.7); cx.quadraticCurveTo(4.4, 4.75, 3.95, 3.55); cx.quadraticCurveTo(4.7, 3.85, 5.45, 3.55); cx.fill();   // lower lip
+      cx.fillStyle = 'rgba(255,230,230,.75)'; cx.beginPath(); cx.ellipse(5.05, 4.1, .4, .22, -.4, 0, 7); cx.fill();                                                                // lip gloss
+      cx.strokeStyle = '#a24a50'; cx.lineWidth = .45; cx.beginPath(); cx.moveTo(5.5, 3.5); cx.quadraticCurveTo(4.6, 3.8, 3.8, 3.45); cx.stroke();
+      // tiny gold + emerald mark between the brows (like a small blessing mark)
+      cx.fillStyle = EMER; cx.beginPath(); cx.moveTo(5.3, -3.4); cx.lineTo(5.7, -2.9); cx.lineTo(5.3, -2.4); cx.lineTo(4.9, -2.9); cx.closePath(); cx.fill();
     }
-    // (the ear is hidden under the side hair lock below)
-    
-    // hair cap: covers top + back of the head with a soft side-swept fringe
-    cx.beginPath(); cx.moveTo(5.6, -4.4); cx.bezierCurveTo(5.9, -7.2, 2.4, -9, -2, -8.4); cx.bezierCurveTo(-6.2, -7.9, -8.2, -3.8, -7.6, 1.6); cx.lineTo(-4.6, 2.4);
-    cx.bezierCurveTo(-5, -.4, -3.8, -2.2, -1.6, -2.6); cx.bezierCurveTo(1, -3, 3.6, -4.2, 5.6, -4.4); cx.closePath();      // side-swept fringe: hairline high on the forehead
-    cx.fillStyle = W ? '#fff' : HAIR_A; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = OW * .8; cx.lineJoin = 'round'; cx.stroke();
-    if(!W){ cx.strokeStyle = 'rgba(190,240,200,.45)'; cx.lineWidth = 1; cx.beginPath(); cx.arc(0, 0, r * .74, -2.4, -.9); cx.stroke();
-      cx.strokeStyle = 'rgba(30,100,60,.7)'; cx.lineWidth = .6; cx.beginPath(); cx.moveTo(r * .55, -r * .36); cx.quadraticCurveTo(r * .1, -r * .55, -r * .35, -r * .1); cx.stroke(); }
-    // side hair: a thick lock falls over the ear and frames the face (the ear is covered)
-    if(true){
-      cx.beginPath(); cx.moveTo(r * .42, -r * .5); cx.quadraticCurveTo(r * .04, -r * .2, r * .1, r * .35); cx.quadraticCurveTo(r * .1, r * .78, -r * .22, r * .98);
-      cx.quadraticCurveTo(-r * .6, r * 1.0, -r * .82, r * .55); cx.lineTo(-r * .97, r * .05); cx.lineTo(-r * .8, -r * .6); cx.closePath();
-      cx.fillStyle = W ? '#fff' : HAIR_A; cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = OW * .8; cx.lineJoin = 'round'; cx.stroke();
-      if(!W){
-        for(let i = 0; i < 4; i++){ const x0 = r * (.02 - i * .2), g = mixc(HAIR_A, HAIR_B, .3 + i * .2);
-          cx.strokeStyle = g; cx.lineWidth = 1.1; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x0 + r * .12, -r * .05 + i * .6); cx.quadraticCurveTo(x0 + r * .08, r * .4, x0 - r * .06, r * .8 - i * .4); cx.stroke(); }
-        cx.strokeStyle = 'rgba(190,240,200,.5)'; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(r * .1, 0); cx.quadraticCurveTo(r * .1, r * .45, -r * .1, r * .8); cx.stroke();
-        cx.strokeStyle = HAIR_C; cx.lineWidth = 1.1; cx.beginPath(); cx.moveTo(-r * .02, r * .86); cx.quadraticCurveTo(-r * .25, r * .97, -r * .5, r * .9); cx.stroke();       // golden tips
-        flower(cx, -r * .12, r * .5, 1.3, IVORY, GOLD_L); leaf(cx, -r * .12, r * .5, -r * .36, r * .72, .9, '#3fae6a', .5);
-      }
+
+    if(VEIL_ON) veil(cx, t, W);
+
+    // hair cap: smooth crown with a wavy side-swept fringe, the rest tucks behind the ear (the long waves fall from behind in behind())
+    const capP = () => {
+      cx.beginPath(); cx.moveTo(5.9, -3.7); cx.bezierCurveTo(6.9, -7.6, 2.6, -10.6, -2, -9.8); cx.bezierCurveTo(-6.6, -8.3, -8.9, -4, -8.3, 2); cx.lineTo(-6.6, 4.8);
+      cx.bezierCurveTo(-5.4, 3.4, -4.9, 1.4, -4.6, -.3); cx.bezierCurveTo(-4.3, -1.2, -3.2, 1, -1.8, 2.2);                      // covers the temple
+      cx.bezierCurveTo(-.4, 1.4, .2, -.2, 1.1, -1.5); cx.bezierCurveTo(1.9, -2.7, 3.2, -3.9, 4.5, -4.3); cx.bezierCurveTo(5, -4.4, 5.5, -4.2, 5.9, -3.7); cx.closePath();     // long side-swept bangs sweeping over the forehead
+    };
+    capP(); cx.fillStyle = W ? '#fff' : (() => { const g = cx.createLinearGradient(0, -9, -6, 4); g.addColorStop(0, HAIR_B); g.addColorStop(1, HAIR_A); return g; })(); cx.fill();
+    cx.strokeStyle = OUT; cx.lineWidth = OW * .9; cx.lineJoin = 'round'; cx.stroke();
+    if(!W){
+      cx.save(); capP(); cx.clip(); cx.lineCap = 'round';
+      cx.strokeStyle = 'rgba(205,255,220,.5)'; cx.lineWidth = .9; cx.beginPath(); cx.moveTo(4.4, -5.6); cx.bezierCurveTo(2.4, -8.4, -2.2, -8.3, -4.6, -5.6); cx.stroke();              // shine band over the crown
+      cx.strokeStyle = 'rgba(8,60,35,.45)'; cx.lineWidth = .5;
+      [[4.4, -4.6, -.6, -7.6, -5.8, -3.2], [3.2, -4.4, -.8, -6.4, -5.2, -1.2], [1.6, -3.6, -1.8, -5, -4.8, .6]].forEach(s => { cx.beginPath(); cx.moveTo(s[0], s[1]); cx.quadraticCurveTo(s[2], s[3], s[4], s[5]); cx.stroke(); });   // strands sweeping back from the part
+      cx.restore();
     }
+    // pink lotus flowers cover her ear and cheek (instead of side hair)
+    {
+      const strands = [{a:{x:.1, y:-1.2}, c:{x:-.4, y:2}, b:{x:1.7, y:5.6}, w:1.6, ph:.5}, {a:{x:-.6, y:-.6}, c:{x:-1.4, y:2.4}, b:{x:-.2, y:6.4}, w:1.4, ph:2.6}]
+        .map(o => ({...o, pts:waveSpine(o.a, o.c, o.b, 10, .7, 1.1, o.ph, t), wf:k => o.w * (1 - Math.pow(k, 1.8) * .85)}));
+      strands.forEach(l => ribbon(cx, l.pts, l.wf, null, OW * 1.1, true));
+      strands.forEach(l => ribbon(cx, l.pts, l.wf, hairFill(cx, l.a, l.b, 0, W), .4));
+    }
+    lotus(cx, -3.4, 1.6, .78, -.4 + Math.sin(t * .9) * .05, W);
+    lotus(cx, -1.3, 4.5, .46, .6 + Math.sin(t * 1.1) * .06, W);
+    if(!W){ leaf(cx, -5.8, 3.8, -8.2, 6.2, 1.1, '#3fae6a', .5); leaf(cx, -4.6, 4.6, -5.4, 7.6, 1, GREEN_L, .5); }
+
     // thin golden circlet across the forehead with a small emerald at its center
     cx.strokeStyle = W ? '#fff' : GOLD; cx.lineWidth = 1.2; cx.lineCap = 'round'; cx.beginPath(); cx.arc(0, 0, r * .98, -.35, -2.7, true); cx.stroke();
     // natural floral crown: vine, leaves and little flowers along the top of the head
@@ -301,14 +391,24 @@
     cx.restore();
   }
 
-  function frontLock(cx, t, S, M, W){    // one soft lock of hair falls forward over the near shoulder
-    const b = {x:S.head.x + .2, y:S.head.y + 6.2}, e = {x:S.sh.x + 2.6 - M.sp * 3 + Math.sin(t * 1.6) * .7, y:S.sh.y + 8 - M.lift * .4}, c = {x:b.x + 3.4, y:(b.y + e.y) / 2 - 1}, N = 6, pts = [];
-    for(let i = 0; i <= N; i++) pts.push(qpt(b, c, e, i / N));
-    for(let pass = 0; pass < 2; pass++) for(let i = 0; i < N; i++){
-      const k = i / N, wd = 3.4 * (1 - k * .65), col = k < .4 ? mixc(HAIR_A, HAIR_B, k / .4) : mixc(HAIR_B, HAIR_C, (k - .4) / .6);
-      Body.capsule(cx, pts[i], pts[i + 1], pass ? wd : wd + OW * 2, pass ? (W ? '#fff' : col) : OUT);
-    }
-    if(!W){ const q = pts[3]; flower(cx, q.x + .8, q.y, 1.2, IVORY, GOLD_L); }
+  function frontLock(cx, t, S, M, W){    // wavy hair that falls in FRONT over the near shoulder and covers the side of her body, ending at her hands
+    const hd = S.head, sh = S.sh, hy = S.aN.hand.y, N = 14;
+    const L = [   // root (relative to the head), end (relative to the shoulder), wave, width
+      {rx:-2.8, ry:2.2, ex:-3.4, ey:hy - sh.y + 3,  amp:1.9, fr:1.35, ph:.6,  w:4.2, dark:.18},
+      {rx:-1.6, ry:3.4, ex:.6,   ey:hy - sh.y + 5,  amp:1.8, fr:1.5,  ph:2.5, w:3.8, dark:.08},
+      {rx:-.4,  ry:4.4, ex:3.0,  ey:hy - sh.y + 1,  amp:1.6, fr:1.65, ph:4.2, w:3.2, dark:0}
+    ].map((o, si) => {
+      const b = {x:hd.x + o.rx, y:hd.y + o.ry}, e = {x:sh.x + o.ex - M.sp * 14 + Math.sin(t * 1.5 + si) * 1.3, y:sh.y + o.ey - M.lift * .4 + Math.sin(t * 1.2 + si) * .5}, c = {x:b.x + 3.2, y:(b.y + e.y) / 2 - 3};
+      return {o, b, e, pts:waveSpine(b, c, e, N, o.amp * (1 + Math.abs(M.sp)), o.fr, o.ph, t * (1 + Math.abs(M.sp) * .9)), wf:k => o.w * (.55 + .45 * Math.sin(Math.min(1, k * 1.2 + .1) * 1.5708 + .2)) * (1 - Math.pow(k, 2.6) * .66) * (1 + .1 * Math.sin(k * 9 + o.ph))};
+    });
+    L.forEach(l => ribbon(cx, l.pts, l.wf, null, OW * 2.4, true));
+    L.forEach(l => {
+      const e2 = ribbon(cx, l.pts, l.wf, hairFill(cx, l.b, l.e, l.o.dark, W), .55);
+      if(W) return;
+      cx.strokeStyle = 'rgba(205,255,220,.38)'; cx.lineWidth = .7; cx.lineCap = 'round'; cx.beginPath();
+      for(let i = 2; i < N - 2; i++){ const q = {x:(l.pts[i].x * 2 + e2.L[i].x) / 3, y:(l.pts[i].y * 2 + e2.L[i].y) / 3}; i === 2 ? cx.moveTo(q.x, q.y) : cx.lineTo(q.x, q.y); } cx.stroke();
+    });
+    if(!W){ const q = L[1].pts[7]; flower(cx, q.x + .8, q.y, 1.3, IVORY, GOLD_L); const q2 = L[0].pts[10]; leaf(cx, q2.x, q2.y, q2.x - 3, q2.y + 2.4, 1, '#3fae6a', .6); }
   }
 
   // ---------- THE ART ----------
@@ -379,13 +479,13 @@
     front(cx, f, t, S, P){
       NOWT.t = t; const W = f.flash > 0, M = motion(f, t);
       skirt(cx, t, S, M, W);
+      frontLock(cx, t, S, M, W);
       // near arm is redrawn here so the skirt does not cover the hand (bare arm under the translucent sleeve)
       const A = S.aN, col = W ? '#fff' : SKIN;
       Body.capsule(cx, A.s, A.el, 3.4 + OW * 2, OUT); Body.capsule(cx, A.el, A.hand, 3.1 + OW * 2, OUT);
       Body.capsule(cx, A.s, A.el, 3.4, col); Body.capsule(cx, A.el, A.hand, 3.1, col);
       cx.fillStyle = OUT; cx.beginPath(); cx.arc(A.hand.x, A.hand.y, 2.3 + OW, 0, 7); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(A.hand.x, A.hand.y, 2.3, 0, 7); cx.fill();
       sleeve(cx, A, M, W, false);
-      frontLock(cx, t, S, M, W);
       head(cx, t, S, f, W);
       blossom(cx, t, S, M, W);
     }

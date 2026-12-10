@@ -235,7 +235,7 @@ $('#fsBtn').onclick = () => { askNotifPermission(); toggleFullscreen(); };
 document.addEventListener('pointerdown', e => { if(!e.target.closest('#fsBtn')){ askNotifPermission(); enterFullscreen(); } }, {once:true});
 
 // ---- VERSION LABEL (bump this each time you push, so you can tell the new code loaded) ----
-const APP_VERSION = 'v1.8 combo';   // online play refuses to connect two different versions
+const APP_VERSION = 'v1.9 chain';   // online play refuses to connect two different versions
 (function(){
   const host = document.querySelector('#menu .menu');
   if(!host) return;

@@ -236,6 +236,8 @@
     Body.capsule(cx, cA, cB, 3.6 + OW * 2, OUTC); Body.capsule(cx, cA, cB, 3.6, white ? '#fff' : '#2b1f18');
     // chain strap: hangs in a loop from the end of the handle (pommel) down to the cuff
     const pom = P(-4.5, 0), cuff = Pf(-8, 0);
+    { const he = P(10, 0); f.hookEnd = {x: f.x + f.face * he.x, y: f.y + he.y}; }   // where the thrown chain leaves the handle (arena.js reads it)
+    const thrown = !!(f.hk && f.hk.rope);                                         // the hook head is flying on its chain: only the empty handle stays in his fist
     const mid = {x: (pom.x + cuff.x) / 2 - 2, y: Math.max(pom.y, cuff.y) + 4};      // loop sags with gravity
     const links = 6;
     for(let i = 0; i < links; i++){
@@ -252,8 +254,8 @@
     for(let i = 1; i <= 16; i++){ const th = Math.PI * 1.12 * i / 16; pts.push([top + r * Math.sin(th), r * (1 - Math.cos(th))]); }
     const wd = i => { const q = i / (pts.length - 1); return q < .72 ? 6 : 6 * (1 - (q - .72) / .28) + .8; };   // thick wire, tapering to a point
     const draw = (extra, col) => { for(let i = 0; i < pts.length - 1; i++){ Body.capsule(cx, P(...pts[i]), P(...pts[i + 1]), wd(i) + extra, col); } };
-    draw(OW * 2, OUTC); draw(0, white ? '#fff' : STEEL);
-    if(!white){
+    if(!thrown){ draw(OW * 2, OUTC); draw(0, white ? '#fff' : STEEL); }
+    if(!white && !thrown){
       for(let i = 0; i < pts.length - 1; i++) Body.capsule(cx, P(pts[i][0], pts[i][1] - 1.2), P(pts[i + 1][0], pts[i + 1][1] - 1.2), Math.max(.6, wd(i) * .28), STEEL_L);   // highlight
       cx.strokeStyle = 'rgba(0,0,0,.4)'; cx.lineWidth = 1;                                                // grooves across the shank
       [13, 16, 19, 22].forEach(a => { const p = P(a, -2.6), q = P(a, 2.6); cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke(); });
@@ -262,6 +264,47 @@
       const m = pts[8]; splat(cx, P(m[0], m[1]), 2.2, 1.7, 0); const t = pts[13]; splat(cx, P(t[0], t[1]), 1.6, 1.3, 0);
     }
     fist(cx, arm.hand, P_, white);
+  }
+
+  // ---- thrown chain + flying hook head (used by hook() and by arena.js through chain() / head()) ----
+  // chainDraw lays links along a rope (nodes {x, y}): the polyline is smoothed, then a link is placed every ~6.4 px, alternating face-on and edge-on like a real chain.
+  function chainDraw(cx, R){
+    if(!R || R.length < 2) return;
+    const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}), Q = [{x: R[0].x, y: R[0].y}];
+    let from = {x: R[0].x, y: R[0].y};
+    for(let i = 1; i < R.length - 1; i++){
+      const to = i === R.length - 2 ? {x: R[R.length - 1].x, y: R[R.length - 1].y} : mid(R[i], R[i + 1]);
+      for(let k = 1; k <= 4; k++){ const u = k / 4, q = 1 - u; Q.push({x: q * q * from.x + 2 * q * u * R[i].x + u * u * to.x, y: q * q * from.y + 2 * q * u * R[i].y + u * u * to.y}); }
+      from = to;
+    }
+    if(R.length === 2) Q.push({x: R[1].x, y: R[1].y});
+    const S = [], step = 6.4; let acc = 0, prev = Q[0]; S.push({x: prev.x, y: prev.y, a: 0});
+    for(let i = 1; i < Q.length; i++){
+      let dx = Q[i].x - prev.x, dy = Q[i].y - prev.y, L = Math.hypot(dx, dy);
+      while(acc + L >= step && L > 1e-6){ const k = (step - acc) / L; prev = {x: prev.x + dx * k, y: prev.y + dy * k}; S.push({x: prev.x, y: prev.y, a: Math.atan2(dy, dx)}); dx = Q[i].x - prev.x; dy = Q[i].y - prev.y; L = Math.hypot(dx, dy); acc = 0; }
+      acc += L; prev = Q[i];
+    }
+    cx.save(); cx.lineCap = 'round';
+    S.forEach((p, i) => {
+      const near = i > S.length - 5, face = i % 2 === 0;
+      cx.beginPath(); cx.ellipse(p.x, p.y, 3.9, face ? 2.5 : 1.05, p.a, 0, Math.PI * 2);
+      cx.strokeStyle = OUTC; cx.lineWidth = 3.3; cx.stroke();
+      cx.strokeStyle = near ? '#c9a39c' : (face ? '#b4bac2' : '#8f959e'); cx.lineWidth = 1.5; cx.stroke();
+    });
+    cx.restore();
+  }
+  function hookHead(cx, x, y, ang, s, glow){   // the same barbed meat hook he holds, pointing along `ang`, bloody, with an eye ring where the chain is fixed
+    const ca = Math.cos(ang), sa = Math.sin(ang), P = (a, b) => ({x: x + (a * ca - b * sa) * s, y: y + (a * sa + b * ca) * s});
+    const pts = [[-12, 0], [10, 0]]; for(let i = 1; i <= 14; i++){ const th = Math.PI * 1.12 * i / 14; pts.push([10 + 9 * Math.sin(th), 9 * (1 - Math.cos(th))]); }
+    const wd = i => { const q = i / (pts.length - 1); return (q < .72 ? 5.5 : 5.5 * (1 - (q - .72) / .28) + .8) * s; };
+    cx.save();
+    if(glow){ const g = cx.createRadialGradient(x, y, 2, x, y, 26 * s); g.addColorStop(0, 'rgba(255,90,60,.5)'); g.addColorStop(1, 'rgba(255,90,60,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 26 * s, 0, 7); cx.fill(); }
+    for(let i = 0; i < pts.length - 1; i++) Body.capsule(cx, P(...pts[i]), P(...pts[i + 1]), wd(i) + 3.4, OUTC);
+    for(let i = 0; i < pts.length - 1; i++) Body.capsule(cx, P(...pts[i]), P(...pts[i + 1]), wd(i), STEEL);
+    for(let i = 0; i < pts.length - 1; i++) Body.capsule(cx, P(pts[i][0], pts[i][1] - 1.2), P(pts[i + 1][0], pts[i + 1][1] - 1.2), Math.max(.6, wd(i) * .28), STEEL_L);
+    cx.fillStyle = BLOOD; [[2, 0, 2.6, 1.8], [18, 1, 2.2, 1.6]].forEach(([a, b, rx, ry]) => splat(cx, P(a, b), rx * s, ry * s, ang));
+    const e = P(-12, 0); cx.strokeStyle = OUTC; cx.lineWidth = 4.6; cx.beginPath(); cx.arc(e.x, e.y, 3.4 * s, 0, 7); cx.stroke(); cx.strokeStyle = STEEL; cx.lineWidth = 2; cx.stroke();
+    cx.restore();
   }
 
   // ---- attack readability: weapon smears, fling droplets, and cleaver impact ----
@@ -653,9 +696,7 @@
       // INSANE EYE (side view): white, no pupil, black ring. The lid slants down toward the nose.
       cx.fillStyle = '#120a08';
       cx.beginPath(); cx.moveTo(1.9, -3.0); cx.lineTo(4.9, -1.9); cx.lineTo(4.9, -1.2); cx.lineTo(1.9, -2.3); cx.closePath(); cx.fill();
-      const ex = 3.5, ey = -.6, er = .85;
-      cx.fillStyle = 'rgba(0,0,0,.35)'; cx.beginPath(); cx.arc(ex, ey, er * 2.1, 0, Math.PI * 2); cx.fill();   // soft black bruise
-      cx.fillStyle = '#000'; cx.beginPath(); cx.arc(ex, ey, er * 1.5, 0, Math.PI * 2); cx.fill();            // hard black ring
+      const ex = 3.5, ey = -.6, er = 1.15;   // plain white eye: no pupil, no dark ring (just a thin outline so it reads on the skin)
 
       // Eye life: rare blink or subtle twitch, tiny red vein
       const blinkCycle = (t * 0.24) % 1;
@@ -666,14 +707,8 @@
       cx.save();
       cx.translate(ex, ey + twitch * 0.3);
       cx.scale(1, eyeScaleY);
-      cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(0, 0, er, 0, Math.PI * 2); cx.fill();                   // white circle
+      cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(0, 0, er, 0, Math.PI * 2); cx.fill(); cx.strokeStyle = 'rgba(40,20,16,.55)'; cx.lineWidth = .3; cx.stroke();   // white circle, thin outline
 
-      // Tiny bloodshot red vein in the corner
-      if(eyeScaleY > 0.4){
-        cx.strokeStyle = 'rgba(180, 24, 28, 0.75)'; cx.lineWidth = 0.35;
-        cx.beginPath(); cx.moveTo(-er * 0.65, -er * 0.15); cx.lineTo(-er * 0.15, -er * 0.35); cx.lineTo(0.1, -er * 0.15); cx.stroke();
-        cx.beginPath(); cx.moveTo(-er * 0.3, -er * 0.25); cx.lineTo(-er * 0.2, 0.1); cx.stroke();
-      }
       cx.restore();
       // small ear, half buried under the neck roll
       cx.fillStyle = '#c99a7e'; cx.beginPath(); cx.ellipse(-1.7, 1, 1.15, 1.7, .15, 0, Math.PI * 2); cx.fill();
@@ -755,17 +790,32 @@
       cx.restore();
     },
 
-    // Meat Hook in flight: chain from his chest to the hook head (h = {ox, oy = chest, x, y = hook head})
+    // Meat Hook in flight (h = the hook state from arena.js: h.rope = the chain's nodes, h.x / h.y / h.ang = the head, h.ph 3 = whirling in the cast, 0 = flying, 1 = hauling an enemy, 2 = reeling back)
     hook(cx, h, t){
-      const dx = h.x - h.ox, dy = h.y - h.oy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ang = Math.atan2(dy, dx);
-      for(let i = 0; i < L - 6; i += 7){
-        cx.save(); cx.translate(h.ox + ux * (i + 4), h.oy + uy * (i + 4)); cx.rotate(ang + (i % 14 ? Math.PI / 2 : 0));
-        cx.beginPath(); cx.ellipse(0, 0, 3.6, 2.2, 0, 0, Math.PI * 2); cx.strokeStyle = OUTC; cx.lineWidth = 3.2; cx.stroke(); cx.strokeStyle = '#aab0b7'; cx.lineWidth = 1.5; cx.stroke(); cx.restore();
+      const R = h.rope;
+      if(!R || R.length < 2){   // old straight chain (fallback)
+        const dx = h.x - h.ox, dy = h.y - h.oy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ang = Math.atan2(dy, dx);
+        for(let i = 0; i < L - 6; i += 7){ cx.save(); cx.translate(h.ox + ux * (i + 4), h.oy + uy * (i + 4)); cx.rotate(ang + (i % 14 ? Math.PI / 2 : 0));
+          cx.beginPath(); cx.ellipse(0, 0, 3.6, 2.2, 0, 0, Math.PI * 2); cx.strokeStyle = OUTC; cx.lineWidth = 3.2; cx.stroke(); cx.strokeStyle = '#aab0b7'; cx.lineWidth = 1.5; cx.stroke(); cx.restore(); }
+        hookHead(cx, h.x, h.y, ang, 1, false); return;
       }
-      cx.save(); cx.translate(h.x, h.y); cx.rotate(ang); cx.lineCap = 'round';
-      [[OUTC, 7], [STEEL, 4.2]].forEach(([col, w]) => { cx.strokeStyle = col; cx.lineWidth = w; cx.beginPath(); cx.moveTo(-6, 0); cx.lineTo(8, 0); cx.arc(8, 7, 7, -Math.PI / 2, Math.PI * .75); cx.stroke(); });
-      cx.restore();
+      const ang = h.ang || 0;
+      if(h.ph === 3){   // cast: a blurred red ring where the hook whirls round his hand
+        const a = Math.atan2(h.y - h.oy, h.x - h.ox), r = Math.hypot(h.x - h.ox, (h.y - h.oy) / .8), sd = h.side || 1;
+        cx.save(); cx.lineCap = 'round';
+        for(let k = 0; k < 3; k++){ cx.strokeStyle = 'rgba(255,' + (90 + k * 40) + ',70,' + (.34 - k * .09) + ')'; cx.lineWidth = 7 - k * 2; cx.beginPath(); cx.ellipse(h.ox, h.oy, r, r * .8, 0, a - sd * (1.5 + k * .35), a, sd < 0); cx.stroke(); }
+        cx.restore();
+      }
+      chainDraw(cx, R);
+      if(h.ph === 0 || h.ph === 3){   // glowing streak behind the head while it flies
+        const L = h.ph === 0 ? 46 : 16, tx = h.x - Math.cos(ang) * L, ty = h.y - Math.sin(ang) * L, g = cx.createLinearGradient(h.x, h.y, tx, ty);
+        g.addColorStop(0, 'rgba(255,110,80,.75)'); g.addColorStop(1, 'rgba(255,110,80,0)');
+        cx.save(); cx.strokeStyle = g; cx.lineWidth = 9; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(h.x, h.y); cx.lineTo(tx, ty); cx.stroke(); cx.restore();
+      }
+      hookHead(cx, h.x, h.y, ang, 1.2, h.ph !== 1);
     },
+    chain(cx, R){ chainDraw(cx, R); },                                   // arena.js: lay chain links along any rope (Slaughterhouse chains, cut chains)
+    head(cx, x, y, ang, s, glow){ hookHead(cx, x, y, ang, s, glow); },   // arena.js: a flying hook head
 
     // ---------- sprite layering order: back cleaver + belly spring first, then torso, front hook & head ----------
     behind(cx, f, t, S, P){

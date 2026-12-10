@@ -1,51 +1,37 @@
-// ERRATA skills - The Broken Entity.
-// Combat style: Telekinetic Glass Shards.
-// Short-range organic shard attacks directed only where she faces (~72px reach).
+// ERRATA skills - The Glitch in the Matrix (REWORK).
+// She is a human who got caught in a rendering error: she lags, rewinds, stutters and duplicates. Everything she does is a glitch used as a weapon.
+// Kit: melee glitch combo (basic) + PACKET BURST (hold ATK) + REWIND (I) + CORRUPTED SECTOR (II) + SYSTEM OVERRIDE (ultimate, unchanged) + LAG (passive).
+// All numbers are a FIRST PASS and not final: tune them here. (Engine code: arena.js, search "ERRATA REWORK".)
 //
-// Normal Combo (every shard leaves from the hand that threw it, at that hand's height):
-//   Step 0: LEFT jab          — near (left) hand, shoulder height, 2 shards.
-//   Step 1: RIGHT cross       — far (right) hand, shoulder height, 2 shards.
-//   Step 2: RIGHT low strike  — far (right) hand again, ELBOW / waist height, 3 shards.
-//   Step 3: LEFT head strike  — near (left) hand, HEAD height, the big 10-shard volley.
-//
-// Skills: I = DIMENSIONAL IMPALE (mirror shard + portal), II = SHATTERED GRAVITY (pull zone), ULTIMATE = SYSTEM OVERRIDE, see `skills:` / `ultimate:` below.
-//
-// Held-Key Attack: REALITY COLLAPSE (basic.fan below)
-//   CASTING TIME (castTime, seconds): the hold only becomes a REAL cast once the cast bar passes its tick mark. Let go before that = nothing is fired, only the normal combo hit comes out. So tapping / half-holding cannot be spammed for free shots.
-//   Hold ATK: the power-up crouch, and the Reality Shards that revolve around her are GATHERED one after another once the cast is done (the longer the hold, the more shards; 10 is the most, she never makes more).
-//   Aim with the ATK-button drag / stick (keys: W S tilt it). Let go: ONLY the gathered shards are thrown, together, in a fan toward the aim. Each shard has a short range and damages on its own,
-//   so one enemy can be hit by several shards (up close, by all of them = a shotgun). A shard that is still out cannot be gathered: they fly back to her orbit.
-//   fan = {shards: max shards, dmg: damage PER SHARD (x base), range: px a shard travels, angle: total fan width (radians) when all shards are thrown (fewer shards = narrower), speed: px/s, kbx / kby / stunx / hitstop: per-shard hit}
-//   TUNE HERE: castTime (minimum cast; keep chargeMin equal to it), fan.dmg, fan.range, fan.angle, chargeMax (hold time at which all 10 shards are gathered).
-//
-// PASSIVE: ERROR CORRECTION. `chance` (0..1) is rolled once for every incoming attack (basic, skill or ultimate). On success the WHOLE attack misses, she takes no damage and glitches to a random spot on the map.
-//   chance is a PLACEHOLDER: the design says it is not decided yet. TUNE HERE: chance.
+// BASIC - FRAME SKIP COMBO (4 steps, plain melee boxes): jab, cross, low sweep, then FRAME SKIP: she skips a few frames forward (lunge) and drives a palm strike through the enemy.
+// HELD KEY - PACKET BURST: hold ATK (hold.after s; a tap is still the combo) = she plants her feet and streams small data packets along the aim until you let go, hold.max s pass, or she is hit.
+//   Drag the ATK button / push the stick to aim (keys: W S tilt). Each packet is its own projectile: small damage, a short slow, and a part of a LAG stack. It interrupts what the enemy is doing, so it is a suppression tool, not a damage race.
+//   TUNE HERE: after, warm, tick (s between packets; enemies are immune for .15 s after any hit, so under .15 gives nothing), max, cd, shot.dmg, shot.life x shot.speed = range.
+// PASSIVE - LAG: every landed hit puts lag on that enemy. At 4 stacks the enemy BUFFERS (cannot act, no knockback) for passive.stun s and the stacks reset. TUNE HERE: max, decay, stun.
+// SKILL I - REWIND: no aim. She marks her spot; after dur s reality rewinds: she is snapped back to the mark, takes back part of the HP she lost in between and the snap bursts around the mark.
+// SKILL II - CORRUPTED SECTOR: drag to aim. A patch of corrupted floor: enemies in it are slowed and take a small hit every tick that also adds lag.
 Characters.skills('errata', {
   basic: {
-    time: .55, cd: .45, reach: 0, root: true, noSlash: true, noShake: true,
-    hitFrom: 0, hitTo: 0, dmg: .60,
-    chargeP: .32, castTime: .45, chargeMin: .45, chargeMax: 1.3,   // chargeMin MUST equal castTime (arena.js turns hold time past chargeMin into the shard count)
-    fan: {shards:10, dmg:.25, range:230, angle:.95, speed:950, kbx:.35, kby:.18, stunx:1, hitstop:.04},
-    desc: 'Tap for the 4-hit shard combo (left, right, right low, left head-height). HOLD ATK (REALITY COLLAPSE): she must finish a short casting time first (letting go early only does the normal hit), then her revolving shards are gathered, one more the longer you hold, up to all 10. Aim with the ATK drag / stick, then let go: only the gathered shards are thrown in a fan toward the aim. Short range, each shard damages on its own, so close enemies can take every shard.',
+    time: .42, cd: .34, reach: 62, root: false,
+    hitFrom: .30, hitTo: .08, dmg: .60,
+    desc: 'Tap for the 4-step FRAME SKIP combo: jab, cross, low sweep, then she skips forward through the enemy with a palm strike. HOLD ATK for PACKET BURST: she plants her feet and streams small data packets along your aim (drag the ATK button / stick). Each packet slows a little, interrupts and adds lag.',
     combo: [
-      {time: .55, cd: .45, hitFrom: 0, hitTo: 0, dmg: .55, lunge:  0, hitstop: .05},   // Step 1: LEFT jab
-      {time: .60, cd: .50, hitFrom: 0, hitTo: 0, dmg: .60, lunge:  0, hitstop: .05},   // Step 2: RIGHT cross
-      {time: .65, cd: .55, hitFrom: 0, hitTo: 0, dmg: .70, lunge:  0, hitstop: .06},   // Step 3: RIGHT low strike (elbow height)
-      {time: .95, cd: .95, hitFrom: 0, hitTo: 0, dmg: 1.50, lunge: 55, lungeP: .62, hitstop: .12} // Step 4: LEFT head-height strike + 10-shard volley (long recovery so the shards can return)
+      {time: .38, cd: .30, reach: 58, hitFrom: .28, hitTo: .08, dmg: .55, lunge:  0, hitstop: .04},   // Step 1: LEFT jab
+      {time: .40, cd: .32, reach: 60, hitFrom: .30, hitTo: .08, dmg: .60, lunge:  0, hitstop: .04},   // Step 2: RIGHT cross
+      {time: .46, cd: .38, reach: 64, hitFrom: .32, hitTo: .08, dmg: .70, lunge: 18, lungeP: .55, hitstop: .05},   // Step 3: low sweep kick
+      {time: .72, cd: .70, reach: 78, hitFrom: .40, hitTo: .10, dmg: 1.45, lunge: 95, lungeP: .55, hitstop: .11}   // Step 4: FRAME SKIP palm strike (long skip forward)
     ]
   },
-  passive: {name:'ERROR CORRECTION', kind:'errorCorrection', chance:.25, cd:0, popTxt:'ERROR', cols:['#9d4edd', '#0c0614', '#e0c3ff'],
-    desc:'Every incoming attack (basic, skill or ultimate) has a chance to simply fail: she glitches out of reality, takes no damage and reappears at a random spot on the map.'},
-  // SKILL I - DIMENSIONAL IMPALE: ground-targeted (drag the button; a tap = the enemy's spot if in range, else ahead). A giant glitching mirror shard forms above the spot (fall s), crashes down (damage + launch to enemies under it, halfW = half its width)
-  //   and stays embedded for `duration` s. While it stands, simply WALKING INTO its area (within enterR px) makes her step in automatically: she vanishes and reappears at a random valid spot on the map
-  //   (she must step out of the area once before it can take her again; enterCd = pause after a use). Only she can use it. TUNE HERE: dmg, duration, halfW, range, cd, enterR.
-  // SKILL II - SHATTERED GRAVITY: ground-targeted. A distortion forms (form s) at the spot and for `duration` s drifts every enemy inside `radius` toward its center at up to `pull` px/s (stronger near the middle, `pullAir` = vertical pull in the air).
-  //   No damage. It is only a drift on top of their own movement (their walk is ~290 px/s), so they can still move and escape. TUNE HERE: pull, radius, duration, cd.
+  hold: {name:'PACKET BURST', kind:'packet', type:'Held key - packet stream', after:.28, warm:.18, tick:.15, max:2.2, cd:7, cancelCd:.8, spread:.035,
+    shot:{r:7, speed:1100, life:.40, dmg:.15, kbx:.10, kby:0, stunx:.05, slowAmt:.20, slowDur:.45, lagN:.34},
+    desc:'HOLD ATK (after a short moment) and she plants her feet and streams small data packets along your aim until you let go (2.2 s at most) or she is hit. Drag the ATK button or push the stick to aim. Each packet is small, slows a little, interrupts the enemy and adds part of a lag stack.'},
+  passive: {name:'LAG', kind:'lag', max:4, decay:3.0, stun:.8, popTxt:'BUFFERING', cd:0,
+    desc:'Every hit she lands puts lag on that enemy. At 4 lag the enemy BUFFERS: it freezes in place for a moment (no moving, no attacking) and the lag resets. Without new hits the lag drains slowly.'},
   skills: [
-    {name:'DIMENSIONAL IMPALE', kind:'dimimpale', aim:true, cd:14, cast:.45, range:360, fall:.7, halfW:46, height:150, dmg:1.8, kbx:.35, kby:.75, stunx:1.2, shake:2.6, hitstop:.08, duration:8, enterR:50, enterCd:.8,
-      desc:'Drag to aim. A huge glitching mirror shard forms above the spot and crashes down, hitting enemies under it, then stays embedded for 8 seconds. Errata can enter it just by walking into its area: she vanishes and reappears at a random spot on the map. The mirror disappears when its time runs out.'},
-    {name:'SHATTERED GRAVITY', kind:'shatteredgravity', aim:true, cd:16, cast:.5, range:340, radius:130, form:.35, duration:5, pull:130, pullAir:520, lift:34,
-      desc:'Drag to aim. A gravitational distortion appears at the spot and, for 5 seconds, steadily pulls every enemy inside it toward its center. It does no damage and enemies can still move, so they can fight the pull and walk out of it.'}
+    {name:'REWIND', kind:'rewind', aim:false, cd:14, cast:.35, dur:2.2, heal:.6, healCap:.25, radius:78, dmg:1.1, kbx:.55, kby:.55, stunx:1, shake:1.6, hitstop:.06, popTxt:'REWIND',
+      desc:'She marks the spot she stands on. After 2.2 seconds reality rewinds: she is snapped back to the mark, takes back 60% of the HP she lost in between (at most 25% of her max HP) and the snap bursts around the mark, hurting and shoving enemies away. Great for escaping a bad trade.'},
+    {name:'CORRUPTED SECTOR', kind:'corruptedsector', aim:true, cd:15, cast:.45, range:340, radius:120, height:80, form:.4, duration:5, tick:.6, dmg:.12, slowAmt:.35, lagN:.5,
+      desc:'Drag to aim. A patch of corrupted floor forms at the spot for 5 seconds. Enemies standing in it are slowed by 35% and take a small interrupting hit every 0.6 seconds that also adds lag.'}
   ],
   // ULTIMATE - SYSTEM OVERRIDE (Reality Manipulation / Battlefield Disruption): no aim, d.cast s of casting (rooted, a hit fizzles it: only failCd), then d.dur s of corrupted reality:
   //   1. CONTROL CORRUPTION: every enemy's movement controls (left / right / jump / drop) and attack + skill inputs (ATK, I, II, III) are reassigned at random. The mapping stays fixed until it ends.

@@ -6,6 +6,7 @@
 // ARMS: the BOW is held in his LEFT hand (the FAR arm, tg.aF / tg.eF). The DRAW hand (grabs the arrow + stretches the string) is his RIGHT hand (the NEAR arm, tg.aN / tg.eN).
 // Fighting: basic attack = 3 arrows (nock, draw to the cheek, release at p = C below = shot.p in skills.js, MUST match). Skill I (shockwave kind) = an aimed arrow, the bow follows the aim.
 //   Weight: arrows 1 + 2 are quick and light, arrow 3 is the HEAVY full draw (deeper crouch, harder recoil, bigger flash, bigger arrow). Effects: moonlight motes gather on the nock, a flash + ring at the release, sparkles in the trail, a burst where the arrow lands (shotHit).
+// WIND'S GUIDANCE (passive) + GALE PIERCER (held key): galeFx() = wind spiral / compressed air / aim line while he holds the key, galeArrow() = the wind spear, windSwirl() = the empowered arrow, windHitFx() = the gust. Numbers: skills.js, logic: arena.js.
 // Hooks used: body, colors, farFront, spring, pose (relaxed bow carry), attack (draw + release), torso (tunic, chest plate, strap), foot (boot + thigh armor), behind (quiver, hair, mantle, glow),
 //             front (sash, belt, bracers, pauldron, face, hair, circlet, pendant, bow, string, nocked arrow, draw + release effects), shot (the arrow in flight), shotHit (the burst when it lands).
 // World tracking for arena.js: f.handW.N = the middle of the nocked arrow (where a basic arrow leaves the bow).
@@ -81,12 +82,101 @@
     return c;
   }
 
+  // ---------------- WIND LOOKS (Wind's Guidance empowered arrow + Gale Piercer). Looks only: the numbers are in skills.js / arena.js ----------------
+  // galeFx = what is drawn on him while he holds the key (wind spiral, compressed air on the bow, the aim line). Local space: origin = feet, x = forward, y = down.
+  function galeFx(cx, f, st, S, grip, D, t){
+    const k = st.k, rec = st.since >= 0, rdy = !!st.ready && !rec, a = rec ? clamp(1 - st.since * 1.8, 0, 1) : clamp(.15 + k * 1.3, 0, 1);
+    const bx = S.pel.x, by = S.pel.y - 9, tip = {x:grip.x + D.x * 9, y:grip.y + D.y * 9}, pu = .5 + .5 * Math.sin(t * 18);
+    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+    if(!rec){                                                                       // 1. wind spirals up round his body, faster and wider as the wind gathers
+      for(let r = 0; r < 3; r++){
+        cx.beginPath();
+        for(let i = 0; i <= 20; i++){
+          const u = i / 20, an = t * (4 + k * 6) + r * 2.094 + u * 5.4, rr = (12 + 9 * Math.sin(u * PI)) * (.65 + .55 * k), x = bx + Math.cos(an) * rr, y = by + 26 - u * 54 + Math.sin(an) * 3;
+          if(i) cx.lineTo(x, y); else cx.moveTo(x, y);
+        }
+        cx.strokeStyle = 'rgba(205,246,255,' + (.14 + .42 * a) + ')'; cx.lineWidth = 1 + k * 1.2; cx.stroke();
+      }
+    }
+    const R = (4 + 15 * k) * (rec ? 1 + st.since * 1.6 : 1) + (rdy ? 2 * pu : 0);        // 2. compressed air gathers on the bow: a glowing ball + streaks that are drawn in
+    const gg = cx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, R + 5); gg.addColorStop(0, 'rgba(240,253,255,' + (.7 * a) + ')'); gg.addColorStop(.5, 'rgba(143,227,255,' + (.35 * a) + ')'); gg.addColorStop(1, 'rgba(143,227,255,0)');
+    cx.fillStyle = gg; cx.beginPath(); cx.arc(tip.x, tip.y, R + 5, 0, 7); cx.fill();
+    if(!rec){
+      for(let i = 0; i < 7; i++){
+        const an = t * 2.4 + i * .897, ph = (t * 1.7 + i * .19) % 1, d0 = 8 + (34 - 22 * k) * (1 - ph), d1 = d0 * .55;
+        cx.strokeStyle = 'rgba(220,250,255,' + (.55 * a * (1 - ph * .5)) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(tip.x + Math.cos(an) * d0, tip.y + Math.sin(an) * d0); cx.lineTo(tip.x + Math.cos(an) * d1, tip.y + Math.sin(an) * d1); cx.stroke();
+      }
+    }
+    if(!rec){                                                                       // 3. aim line: faint + dashed while gathering, solid + pulsing when READY (it points exactly where the arrow flies, through walls too)
+      const len = 640, g2 = cx.createLinearGradient(tip.x, tip.y, tip.x + D.x * len, tip.y + D.y * len);
+      g2.addColorStop(0, 'rgba(232,251,255,' + (rdy ? .9 : .25 + .35 * k) + ')'); g2.addColorStop(1, 'rgba(143,227,255,0)');
+      cx.strokeStyle = g2; cx.lineWidth = rdy ? 1.6 + pu * .8 : 1.1; cx.setLineDash(rdy ? [] : [7, 9]); cx.lineDashOffset = -t * 70;
+      cx.beginPath(); cx.moveTo(tip.x, tip.y); cx.lineTo(tip.x + D.x * len, tip.y + D.y * len); cx.stroke(); cx.setLineDash([]);
+      if(rdy){ const nx = -D.y, ny = D.x; for(let i = 0; i < 3; i++){ const q = 30 + i * 22 + ((t * 120) % 22), w = 4 - i; cx.strokeStyle = 'rgba(232,251,255,' + (.7 - i * .2) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(tip.x + D.x * q - D.x * 5 + nx * w, tip.y + D.y * q - D.y * 5 + ny * w); cx.lineTo(tip.x + D.x * q, tip.y + D.y * q); cx.lineTo(tip.x + D.x * q - D.x * 5 - nx * w, tip.y + D.y * q - D.y * 5 - ny * w); cx.stroke(); } }
+    }
+    if(rdy){ cx.strokeStyle = 'rgba(191,245,230,' + (.35 + .4 * pu) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.ellipse(bx, by, 19 + pu * 2, 32 + pu * 2, 0, 0, 7); cx.stroke(); }   // READY: a pulsing ring round the whole body
+    if(rec){ cx.strokeStyle = 'rgba(232,251,255,' + (.8 * a) + ')'; cx.lineWidth = 2.4 * a + .4; cx.beginPath(); cx.arc(tip.x, tip.y, 6 + st.since * 46, 0, 7); cx.stroke(); }                 // the release: a pressure ring leaves the bow
+    cx.restore();
+  }
+  // Verdant Shackles arrow: a green-gold enchanted arrow with a leafy wind trail (looks only)
+  function shackleArrow(cx, s, t){
+    const ang = Math.atan2(s.vy || 0, s.vx), tail = 170;
+    cx.save(); cx.translate(s.x, s.y); cx.rotate(ang); cx.globalCompositeOperation = 'lighter';
+    const g = cx.createLinearGradient(0, 0, -tail, 0); g.addColorStop(0, 'rgba(255,230,120,.85)'); g.addColorStop(.4, 'rgba(123,224,122,.4)'); g.addColorStop(1, 'rgba(123,224,122,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.moveTo(-6, -2.4); cx.lineTo(-tail, -.3); cx.lineTo(-tail, .3); cx.lineTo(-6, 2.4); cx.closePath(); cx.fill();
+    for(let i = 0; i < 6; i++){ const ph = (t * 4 + i * .17) % 1, x = -10 - ph * tail * .8, y = Math.sin(i * 2.3 + t * 14) * (3 + ph * 6); cx.globalAlpha = (1 - ph) * .9; cx.fillStyle = i % 2 ? '#7be07a' : '#ffd86b'; cx.beginPath(); cx.ellipse(x, y, 2.6, 1.2, y * .2, 0, 7); cx.fill(); }   // leaf-shaped motes
+    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.shadowColor = '#b8f08a'; cx.shadowBlur = 10;
+    arrowShape(cx, -15, 15, false, true); cx.shadowBlur = 0; cx.restore();
+  }
+  // the Gale Piercer arrow in flight: a long thin spear of wind with a compressed-air sheath and spiralling wisps. s.emp = empowered by Wind's Guidance (longer, brighter, mint). s.x,s.y = the middle.
+  function galeArrow(cx, s, t){
+    const ang = Math.atan2(s.vy || 0, s.vx), emp = !!s.emp, tail = emp ? 640 : 500, w = emp ? 3.4 : 2.5;
+    cx.save(); cx.translate(s.x, s.y); cx.rotate(ang); cx.globalCompositeOperation = 'lighter';
+    const sh = cx.createLinearGradient(0, 0, -tail * .7, 0); sh.addColorStop(0, 'rgba(143,227,255,.32)'); sh.addColorStop(1, 'rgba(143,227,255,0)');
+    cx.fillStyle = sh; cx.beginPath(); cx.moveTo(8, -w * 3.2); cx.lineTo(-tail * .7, -w * .3); cx.lineTo(-tail * .7, w * .3); cx.lineTo(8, w * 3.2); cx.closePath(); cx.fill();       // compressed-air sheath
+    const g = cx.createLinearGradient(0, 0, -tail, 0); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.25, emp ? 'rgba(191,245,230,.7)' : 'rgba(190,240,255,.65)'); g.addColorStop(1, 'rgba(143,227,255,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.moveTo(10, -w); cx.lineTo(-tail, -w * .1); cx.lineTo(-tail, w * .1); cx.lineTo(10, w); cx.closePath(); cx.fill();                          // the bright core of the trail
+    for(let wv = 0; wv < 3; wv++){                                                                                                                                                  // spiral wisps round the shaft
+      cx.beginPath();
+      for(let i = 0; i <= 26; i++){ const u = i / 26, x = -6 - u * tail * .8, y = Math.sin(u * 17 + t * 34 + wv * 2.094) * (2.5 + u * 8) * (emp ? 1.3 : 1); if(i) cx.lineTo(x, y); else cx.moveTo(x, y); }
+      cx.strokeStyle = 'rgba(232,251,255,' + (emp ? .5 : .4) + ')'; cx.lineWidth = 1; cx.stroke();
+    }
+    cx.shadowColor = emp ? '#bff5e6' : '#8fe3ff'; cx.shadowBlur = 14;
+    cx.fillStyle = '#ffffff'; cx.beginPath(); cx.moveTo(26, 0); cx.lineTo(4, -w * 1.6); cx.lineTo(-14, -w * .5); cx.lineTo(-14, w * .5); cx.lineTo(4, w * 1.6); cx.closePath(); cx.fill();   // spear head
+    cx.shadowBlur = 0; cx.restore();
+  }
+  // an EMPOWERED basic arrow (Wind's Guidance): two wisps spiral round the shaft and the head glows pale green-white. Drawn inside shot()'s rotated frame (origin = middle of the arrow, +x = forward).
+  function windSwirl(cx, s, t, len, tail){
+    cx.save(); cx.globalCompositeOperation = 'lighter';
+    for(let wv = 0; wv < 2; wv++){
+      cx.beginPath();
+      for(let i = 0; i <= 18; i++){ const u = i / 18, x = -len * .4 - u * tail * .75, y = Math.sin(u * 13 + t * 30 + wv * PI) * (2 + u * 5); if(i) cx.lineTo(x, y); else cx.moveTo(x, y); }
+      cx.strokeStyle = 'rgba(232,251,255,.6)'; cx.lineWidth = 1; cx.stroke();
+    }
+    const gg = cx.createRadialGradient(len * .4, 0, 0, len * .4, 0, 17); gg.addColorStop(0, 'rgba(232,251,255,.65)'); gg.addColorStop(.6, 'rgba(191,245,230,.25)'); gg.addColorStop(1, 'rgba(191,245,230,0)');
+    cx.fillStyle = gg; cx.beginPath(); cx.arc(len * .4, 0, 17, 0, 7); cx.fill();
+    cx.restore();
+  }
+  // the gust where a wind arrow lands (empowered arrow / every enemy the Gale Piercer passes): a wider pale ring + wind streaks
+  function windHitFx(s, G){
+    const x = s.x, y = s.y, gl = s.kind === 'gale', big = s.wind ? 1 : 0, d = Math.sign(s.vx) || 1;
+    G.waves.push({x, y, r:(gl ? 40 : 34) + big * (gl ? 26 : 22), life:.3, max:.3, col:'#e8fbff', fill:'#7fd6f0'});
+    const n = 8 + big * 8; for(let i = 0; i < n; i++){ const an = (i / n) * 6.28 + Math.random() * .3, sp = 220 + Math.random() * (260 + big * 220); G.parts.push({x, y, vx:Math.cos(an) * sp, vy:Math.sin(an) * sp, life:.28 + Math.random() * .2, col:i % 3 ? '#e8fbff' : (i % 2 ? '#8fe3ff' : '#bff5e6')}); }
+    if(gl) for(let i = 0; i < 6; i++) G.parts.push({x, y:y + (Math.random() - .5) * 18, vx:Math.cos(Math.atan2(s.vy || 0, s.vx)) * (500 + Math.random() * 500) + (Math.random() - .5) * 120, vy:Math.sin(Math.atan2(s.vy || 0, s.vx)) * (500 + Math.random() * 500) + (Math.random() - .5) * 120, life:.22, col:'#ffffff'});   // streaks fly on along the arrow's line
+  }
+
   // ---------------- BOW STATE + POSES ----------------
   // stateOf(p, A): what the archery looks like at swing progress p. phi = aim elevation (0 = level, + = up). mN = how much the BOW arm follows the aim pose (0..1), mF = how much the DRAW arm does.
   // (mN / mF are named after the old layout; mN = bow arm = far arm now, mF = draw arm = near arm now.)
   // L = how far behind the grip the draw hand is (px). nocked = arrow on the string. since = progress after the release.
   function stateOf(p, A){
-    if(A.skill === 'shockwave'){                      // SKILL I: the arrow leaves at once; the bow holds the aim, the draw hand is flung back
+    if(A.skill === 'gale'){                           // HELD KEY GALE PIERCER (A.gale = f.gale from arena.js galeStep): gather wind, aim in ANY direction (S.ang = world angle, + = up), release
+      const S = A.gale || {t:0, k:0, kn:1, ph:'aim', rt:0, ang:0}, rec = S.ph === 'recover', ea = S.k || 0, kn = S.kn == null ? 1 : S.kn;
+      return {skill:true, gale:true, phi:Math.atan2(Math.sin(S.ang || 0), Math.abs(Math.cos(S.ang || 0))), c:0, p, t:S.t || 0, k:ea * ea * (3 - 2 * ea), ready:!!S.ready,
+              tsec:rec ? S.rt * .4 : 0, since:rec ? S.rt : -1, mN:rec ? 1 : kn, mF:rec ? K(S.rt, [[0, 1], [.6, 1], [1, 0]]) : kn,
+              L:rec ? K(S.rt, [[0, 16], [.3, 8], [1, 5]]) : 3 + 13 * ea * ea * (3 - 2 * ea), nocked:!rec, kick:rec ? K(S.rt, [[0, 0], [.08, 1], [.5, 0]]) : 0};
+    }
+    if(A.skill === 'shockwave' || A.skill === 'shackle'){   // SKILL I: the arrow leaves at once; the bow holds the aim, the draw hand is flung back
       return {skill:true, phi:(A.aimA == null ? PI / 2 : A.aimA) - PI / 2, c:0, p, tsec:p * (A.time || .4), since:p,
               mN:K(p, [[0, 1], [.7, 1], [1, 0]]), mF:K(p, [[0, 1], [.3, 0], [1, 0]]), L:20, nocked:false};
     }
@@ -133,7 +223,7 @@
     const e = fb - a;               // keep the elbow angle in one fixed range (no jump)
     return {a, e};
   }
-  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave');   // true while the draw arm (near) is over the bow / string
+  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave' || f.A.skill === 'shackle' || f.A.skill === 'gale');   // true while the draw arm (near) is over the bow / string
 
   // ---------------- bracer / armor pieces ----------------
   function bracer(cx, arm, far, white){
@@ -279,13 +369,13 @@
 
     attack(tg, p, A){
       const s = stateOf(p, A); if(!s) return;
-      const j = aimJoints(s.phi, s.L), kick = K(p, [[s.c, 0], [s.c + .05, 1], [s.c + .3, 0]]);
+      const j = aimJoints(s.phi, s.L), kick = s.gale ? s.kick : K(p, [[s.c, 0], [s.c + .05, 1], [s.c + .3, 0]]);
       // BOW arm = far (left) arm, DRAW arm = near (right) arm
       tg.aF = lerp(tg.aF, j.aB - kick * .12, s.mN); tg.eF = lerp(tg.eF, j.eB, s.mN);
       if(s.skill){ tg.aN = lerp(tg.aN, j.aD, s.mF); tg.eN = lerp(tg.eN, j.eD, s.mF); }
       else { const h = handAt(p, s), k = ikDown(h.x, h.y); tg.aN = lerp(tg.aN, k.a, s.mF); tg.eN = lerp(tg.eN, k.e, s.mF); }
-      const hv = s.hv || 0, sink = s.skill ? 0 : K(p, [[0, 0], [s.c - .08, 1], [s.c + .04, 1], [s.c + .32, 0]]),            // sink = he settles his weight into the draw (deeper for the heavy arrow)
-            trem = s.skill ? 0 : K(p, [[.2, 0], [s.c - .05, 1], [s.c, 0]]) * Math.sin(p * 150) * .014;                          // the draw arm trembles a little at full draw
+      const hv = s.hv || 0, sink = s.gale ? s.k * .9 : s.skill ? 0 : K(p, [[0, 0], [s.c - .08, 1], [s.c + .04, 1], [s.c + .32, 0]]),            // sink = he settles his weight into the draw (deeper for the heavy arrow)
+            trem = s.gale ? s.k * Math.sin(s.t * 70) * .016 : s.skill ? 0 : K(p, [[.2, 0], [s.c - .05, 1], [s.c, 0]]) * Math.sin(p * 150) * .014;                          // the draw arm trembles a little at full draw
       tg.eN += trem; tg.aN += trem;
       tg.lean = lerp(tg.lean, .03 + sink * .05 - kick * (.1 + hv * .09), s.mN); tg.head = lerp(tg.head, -s.phi * .25 - .02 + kick * .05, s.mN);
       tg.tN = lerp(tg.tN, .36 + sink * .06, s.mN); tg.kN = lerp(tg.kN, .2 + sink * (.22 + hv * .16), s.mN); tg.tF = lerp(tg.tF, -.3 - kick * .12 * (1 + hv), s.mN); tg.kF = lerp(tg.kF, .2 + sink * (.2 + hv * .12), s.mN);     // planted archer stance, knees bend under the draw, the back leg braces on the release
@@ -434,7 +524,7 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
       }
 
       // ---- bow, string, nocked arrow, hands ----
-      const sk = st ? (st.skill ? clamp(1 - st.since * 1.6, 0, 1) : clamp((st.L - 3) / 13, 0, 1)) : 0;
+      const sk = st ? (st.gale ? (st.since >= 0 ? clamp(1 - st.since * 1.6, 0, 1) : .3 + .7 * st.k) : st.skill ? clamp(1 - st.since * 1.6, 0, 1) : clamp((st.L - 3) / 13, 0, 1)) : 0;
       const handF = S.aN.hand, dx = handF.x - grip.x, dy = handF.y - grip.y, ct = Math.cos(th), stt = Math.sin(th);     // handF = the DRAW hand (near arm, his right)
       const lx = dx * ct + dy * stt, ly = -dx * stt + dy * ct;                      // draw hand in the bow's own frame
       const holding = !!(st && st.nocked && st.mF > .3), hk = st ? clamp((st.L - 3) / 6, 0, 1) : 0;
@@ -460,6 +550,7 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
         }
         if(!white) releaseFx(cx, grip, D, st.since > 0 ? st.tsec : -1, st.hv);
       }
+      if(st && st.gale && !white) galeFx(cx, f, st, S, grip, D, t);              // HELD KEY: wind spiral, compressed air on the bow, aim line
 
 
       // ---- DRAW arm (his right, near arm): bracer on top while it is over the body, hand hooked on the string ----
@@ -477,6 +568,8 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
 
     // the arrow in flight (arena.js calls this; s = {x, y, vx, vy, r, age, kind}). s.x,s.y = the MIDDLE of the arrow. kind 'skill' = Precision Shot, 2 = the heavy third arrow.
     shot(cx, s, t){
+      if(s.kind === 'shackle'){ shackleArrow(cx, s, t); return; }                      // Verdant Shackles: green-gold enchanted arrow
+      if(s.kind === 'gale'){ galeArrow(cx, s, t); return; }                          // Gale Piercer: the long wind spear
       const ang = Math.atan2(s.vy || 0, s.vx), skill = s.kind === 'skill', heavy = s.kind === 2, len = skill ? 34 : heavy ? 28 : 24, tail = skill ? 170 : heavy ? 100 : 60;
       cx.save(); cx.translate(s.x, s.y); cx.rotate(ang);
       const w = skill ? 2.6 : heavy ? 2.1 : 1.5, g = cx.createLinearGradient(0, 0, -tail, 0);                    // moonlight trail
@@ -492,11 +585,21 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
       }
       cx.globalAlpha = 1;
       if(skill || heavy){ cx.strokeStyle = 'rgba(217,239,255,' + (.5 + .3 * Math.sin(t * 40)) + ')'; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(-len / 2 + 2, 0); cx.lineTo(len / 2 - 4, 0); cx.stroke(); }
+      if(s.wind) windSwirl(cx, s, t, len, tail);                                        // Wind's Guidance: the EMPOWERED arrow spirals with wind
       cx.restore();
+    },
+
+    // wind arrows shed a few pale sparks as they fly (looks only; arena.js calls it every frame)
+    shotTrail(s, dt, G){
+      if(!s.wind && s.kind !== 'gale') return;
+      s.trT = (s.trT || 0) - dt; if(s.trT > 0) return; s.trT = s.kind === 'gale' ? .012 : .022;
+      G.parts.push({x:s.x - (s.vx || 0) * .01, y:s.y - (s.vy || 0) * .01, vx:(Math.random() - .5) * 140, vy:(Math.random() - .5) * 140, life:.28 + Math.random() * .16, col:Math.random() < .5 ? '#e8fbff' : (Math.random() < .5 ? '#8fe3ff' : '#bff5e6')});
     },
 
     // the burst where an arrow lands (arena.js calls this once per hit; G = the arena state with .parts / .waves / .rings). s = the arrow, o = the enemy hit.
     shotHit(s, o, G){
+      if(s.kind === 'shackle'){ G.waves.push({x:s.x, y:s.y, r:34, life:.26, max:.26, col:'#ffd86b', fill:'#7be07a'}); for(let i = 0; i < 12; i++){ const an = i / 12 * 6.28, sp = 160 + Math.random() * 240; G.parts.push({x:s.x, y:s.y, vx:Math.cos(an) * sp, vy:Math.sin(an) * sp, life:.35, col:i % 2 ? '#7be07a' : '#ffd86b'}); } return; }
+      if(s.kind === 'gale' || s.wind) windHitFx(s, G);                                  // wind arrows: an extra pale gust ring + streaks
       const hv = s.kind === 2 ? 1 : 0, x = s.x, y = s.y, d = Math.sign(s.vx) || 1, n = 9 + hv * 8;
       for(let i = 0; i < n; i++){ const an = (i / n) * 6.28 + Math.random() * .4, sp = 140 + Math.random() * (260 + hv * 160);
         G.parts.push({x, y, vx:Math.cos(an) * sp + d * 60, vy:Math.sin(an) * sp - 40, life:.3 + Math.random() * .25 + hv * .1, col:i % 3 ? '#d9efff' : (i % 2 ? '#8ec9ff' : '#ffffff')}); }   // pale-blue shards

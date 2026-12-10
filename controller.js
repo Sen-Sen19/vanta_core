@@ -1,6 +1,6 @@
 // controller.js - input only (keyboard + joystick + attack). The arena just reads Ctl.
 // Skills: Ctl.sk[i] = a queued cast {ax, ay, drag} for skill slot i (0,1 = skills I, II, 2 = ultimate). ax/ay = aim direction (-1..1), drag = false for a tap.
-// Aiming a held attack (Caliber's Deadeye Sniper): Ctl.up / Ctl.dn = W S / arrow keys held, Ctl.sx / Ctl.sy = joystick position (-1..1), Ctl.atkV = vector of a drag on the ATK button (null = not dragging).
+// Aiming a held attack (Caliber's Deadeye Sniper, Alaric's Gale Piercer): Ctl.up / Ctl.dn = W S / arrow keys held, Ctl.sx / Ctl.sy = joystick position (-1..1), Ctl.atkV = vector of a drag on the ATK button (null = not dragging).
 // Ctl.skAim[i] = this slot is an AIMED skill (the arena sets it per match). Ctl.aim = the aim being dragged right now (arena draws the preview line).
 const Ctl = {
   l:0, r:0, up:0, dn:0, sx:0, sy:0, atkV:null, jump:false, drop:false, atk:false, held:false, on:false, sk:[null, null, null], skAim:[false, false, false], aim:null,
@@ -42,7 +42,7 @@ addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; m
 let mOwnsV = false;
 function mouseHeldAim(){   // PC: while a held attack is being aimed (Caliber's Deadeye Sniper) the mouse steers it, exactly like dragging the ATK button on a phone
   const f = typeof G !== 'undefined' && G && G.f ? G.f[G.me] : null;
-  if(f && f.snipe && mouse.seen && mouse.use && atkPid === null && typeof aimFromMouse === 'function'){
+  if(f && (f.snipe || f.gale) && mouse.seen && mouse.use && atkPid === null && typeof aimFromMouse === 'function'){
     const a = aimFromMouse(0, mouse.x, mouse.y);
     Ctl.atkV = a && a.drag ? {x:a.ax, y:a.ay} : null; mOwnsV = true;
   }else if(mOwnsV){ mOwnsV = false; if(atkPid === null) Ctl.atkV = null; }

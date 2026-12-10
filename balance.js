@@ -8,7 +8,7 @@
 //   (comments: shown damage before -> after)
 const BAL = {
   titan:      {basic:.85, I:{dmg:.65}, II:{dmg:.78}, ult:{dmg:.62, cd:50}},      // basic 85/s -> 72/s | Forcebreaker 42 -> 27 (5 s charges) | Seismic Rush 58 -> 45 | Total Extinction 212 -> 131, cd 40 -> 50
-  noctis:     {basic:.95, I:{dmg:.85}},                                           // basic 70/s -> 66/s | Shadow Hook 53 -> 45
+  noctis:     {basic:.95, I:{dmg:.85}},                                           // assassin kit (see his skills.js): backstab/ambush bonuses are NOT scaled here | basic ~66/s | Shadow Hook ~54 with the backstab + ambush | Dead of Night ~160 (cuts + finish)
   umbra:      {I:{dmg:.9}, ult:{dmg:1.25}},                                       // Singularity 56 -> 50 | Abyssal Caress 125 -> 156 (the mage ult was far behind)
   paladin:    {I:{dmg:1.3}, II:{dmg:1.3}},                                        // Divine Impact 37 -> 48 | Sacred Charge 52 -> 68 (a tank with almost no damage)
   caliber:    {basic:1.1, hold:{dmg:.6, cd:10}, I:{dmg:.86}},                     // basic 41/s -> 45/s | Deadeye one-shot 145 -> 87, cd 8 -> 10 | Explosive Shot 51 -> 44

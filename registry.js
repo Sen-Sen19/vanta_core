@@ -24,7 +24,7 @@ const Characters = (() => {
     artOf: id => ART[id] || {},
     skillsOf(id){
       const s = SK[id] || {};
-      return {basic:{...BASIC, ...s.basic}, skills:s.skills || [], ultimate:s.ultimate || null, passive:s.passive || null, hold:s.hold || null};   // hold = the held-key attack (hold ATK), see aftertaste/skills.js
+      return {basic:{...BASIC, ...s.basic}, skills:s.skills || [], ultimate:s.ultimate || null, passive:s.passive || null, hold:s.hold || null, chain:s.chain || null};   // hold = the held-key attack (hold ATK), see aftertaste/skills.js | chain = optional combo-rule overrides (arena.js CHAIN)
     }
   };
 })();

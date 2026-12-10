@@ -169,8 +169,8 @@
   // eyes: natural pale crimson, NO permanent glow. g (0..1) = crimson-violet glow during shadow abilities / supernatural actions (see eyeGlow)
   const eyeGlow = (f, t) => {
     const A = f.A || {}, age = t - (f.blinkT ?? -9); let g = 0;
-    if(f.atk > 0 && A.skill) g = 1;                                                    // Shadow Hook / Shadow Replication / Phantom Onslaught
-    if(f.shd || f.onsl) g = 1;                                                         // hook in flight / onslaught running
+    if(f.atk > 0 && A.skill) g = 1;                                                    // Shadow Hook / Shadow Replication / Shadow Kill
+    if(f.shd || f.onsl) g = 1;                                                         // hook in flight / ultimate running
     if(f.charging && f.chg > 0) g = Math.max(g, .5 + .5 * clamp(f.chg / (A.chargeMax || 1), 0, 1));    // focus: gathering shadow energy
     if(age >= 0 && age < .4) g = Math.max(g, 1 - age / .4);                            // Shadow Step
     const s = state(f), dt = clamp(t - (s.egT ?? t), 0, .05); s.egT = t;
@@ -434,7 +434,7 @@
         tg.tN = K(p, [[0, .2], [.4, .8], [1, .2]]); tg.kN = K(p, [[0, .3], [.4, 1.3], [1, .3]]); tg.tF = K(p, [[0, -.2], [.4, -.5], [1, -.2]]); tg.kF = K(p, [[0, .3], [.4, .9], [1, .3]]);
         return;
       }
-      if(A.skill === 'onslaught'){      // PHANTOM ONSLAUGHT (A.ph: 0 slashing frenzy / 1 wind-up / 2 finishing slash / 3 recover, A.pp = progress in it, A.sw = which arm slashes this beat)
+      if(A.skill === 'onslaught'){      // SHADOW KILL (A.ph: 4 appear / 5 throws the chains / 0 slashing flurry / 1 wind-up / 2 finishing slash / 3 recover, A.pp = progress in it, A.sw = which arm slashes this beat)
         const ph = A.ph || 0, pp = A.pp || 0, e = pp * pp * (3 - 2 * pp);
         if(ph === 4){                  // appears, crouches with both arms thrown back while the shadows jump onto his back
           tg.lean = lerp(.1, -.15, e); tg.head = .05; tg.aN = lerp(.6, -1.6, e); tg.aF = lerp(.4, -1.9, e); tg.eN = tg.eF = .5;
@@ -460,21 +460,21 @@
         }
         return;
       }
-      if(A.skill === 'shadowhook'){      // SHADOW HOOK: A.ph = phase (0 throw, 1 pull, 2 through, 3 kick, 4 backflip), A.pp = progress inside it (set by arena.js)
+      if(A.skill === 'shadowhook'){      // SHADOW HOOK: A.ph = phase (0 throw, 1 vanish, 3 stab, 4 backflip), A.pp = progress inside it (set by arena.js)
         const ph = A.ph || 0, pp = A.pp || 0;
         if(ph === 0){      // throw: near arm points along the aim, crouched
           tg.aN = A.aimA == null ? 1.5 : A.aimA; tg.eN = .15; tg.aF = -.6; tg.eF = 1.2; tg.lean = .35; tg.head = -.15;
           tg.tN = .5; tg.kN = .6; tg.tF = -.5; tg.kF = .35; return;
         }
-        if(ph === 1 || ph === 2){      // flying in / through: body stretched forward, hook arm out front, legs trailing
-          tg.lean = 1.3; tg.head = -.55; tg.aN = 1.75; tg.eN = .1; tg.aF = -1.2; tg.eF = .3;
-          tg.tN = -.7; tg.kN = .5; tg.tF = -1.05; tg.kF = .4; return;
+        if(ph === 1){      // VANISH: sinks low into the shadow, arms crossed in front, about to disappear
+          tg.lean = lerp(.35, .9, pp); tg.head = -.3; tg.aN = 1.0; tg.eN = 1.9; tg.aF = .8; tg.eF = 2.0;
+          tg.tN = lerp(.5, 1.0, pp); tg.kN = lerp(.6, 1.7, pp); tg.tF = -.5; tg.kF = lerp(.4, 1.5, pp); return;
         }
-        if(ph === 3){      // aerial kick: leans back, chambers the knee, snaps the leg out, arms thrown back
-          tg.lean = K(pp, [[0, .2], [.25, -.45], [.45, -.3], [1, -.2]]); tg.head = -tg.lean * .3;
-          tg.aN = K(pp, [[0, -.8], [1, -1.3]]); tg.eN = .6; tg.aF = K(pp, [[0, -.5], [1, -.9]]); tg.eF = .7;
-          tg.tN = K(pp, [[0, .5], [.3, .95], [.45, 1.75], [.75, 1.7], [1, 1.2]]); tg.kN = K(pp, [[0, 1.6], [.3, 1.85], [.45, .1], [.75, .15], [1, .8]]);
-          tg.tF = .3; tg.kF = 1.1; return;
+        if(ph === 3){      // STAB from behind: coils back, then thrusts the near blade forward (the hit lands at 45%)
+          tg.lean = K(pp, [[0, .25], [.3, 0], [.45, .75], [1, .55]]); tg.head = -tg.lean * .4;
+          tg.aN = K(pp, [[0, .6], [.3, -.5], [.45, 1.65], [1, 1.35]]); tg.eN = K(pp, [[0, 1.2], [.3, 1.7], [.45, .1], [1, .3]]);
+          tg.aF = K(pp, [[0, -.3], [.45, -.9], [1, -.6]]); tg.eF = .8;
+          tg.tN = K(pp, [[0, .4], [.45, .95], [1, .8]]); tg.kN = K(pp, [[0, .8], [.45, .45], [1, .5]]); tg.tF = K(pp, [[0, -.3], [.45, -.7], [1, -.55]]); tg.kF = .35; return;
         }
         const e = pp * pp * (3 - 2 * pp);      // backflip: full backward rotation, tucked, opens up for the landing
         tg.lean = -2 * Math.PI * e; tg.head = .1;
@@ -511,37 +511,45 @@
       cx.restore();
     },
 
-    // A shadow / afterimage of him (Shadow Replication stands them still, Phantom Onslaught slashes with them): c = {x, y = feet, face, a = opacity, still, slash, sw, k, seed}
-    clone(cx, c, t){
-      if(c.still){   // standing shadows never change shape: draw once into a small cached canvas, then just stamp it (cheap on phones)
-        const me = Characters.artOf('noctis'); let sp = me._shadowSprite;
-        if(!sp){ sp = me._shadowSprite = document.createElement('canvas'); sp.width = 90; sp.height = 90; const g = sp.getContext('2d'); g.translate(45, 80); me.clone(g, {x:0, y:0, face:1, a:1, still:false, still0:true, seed:0}, 0); }
-        cx.save(); cx.translate(c.x, c.y); cx.scale(c.face || 1, 1); cx.globalAlpha = (c.a == null ? 1 : c.a) * (.74 + .14 * Math.sin(t * 3 + (c.seed || 0)));
-        cx.drawImage(sp, -45, -80 + Math.sin(t * 2.4 + (c.seed || 0)) * 1.2); cx.restore(); return;
+    // A shadow / afterimage of him (Shadow Replication stands them still, Shadow Kill chains the target with them): c = {x, y = feet, face, a = opacity, still, slash, sw, k, seed}
+    clone(cx, c, t){   // UMBRAL ECHO: a clean solid-black cut-out of him with a thin violet / crimson fringe, melting into smoke at the feet. No inner detail on purpose: it reads as a shadow, not a second character.
+      const sd = c.seed || 0, still = !!c.still, a = (c.a == null ? 1 : c.a) * (still ? .88 + .08 * Math.sin(t * 3 + sd) : 1), k = c.k || 0, pm = c.slash ? 's' + (c.sw ? 1 : 0) : 'h';
+      const me = Characters.artOf('noctis'), cache = me._echo || (me._echo = {}), key = pm + Math.round(k * 8), e = (Math.round(k * 8) / 8) ** 2 * (3 - 2 * Math.round(k * 8) / 8);
+      let sp = cache[key];
+      if(!sp){   // the pose never changes between frames except k (rounded to 1/8), so it is drawn once per pose into a small canvas and stamped
+        sp = cache[key] = document.createElement('canvas'); sp.width = 120; sp.height = 120;
+        const g = sp.getContext('2d'), sh = {x:3, y:-41}, dv = (ang, L) => [Math.sin(ang) * L, Math.cos(ang) * L];
+        const body = (col, ox, oy, al) => {
+          g.save(); g.translate(60 + ox, 96 + oy); g.globalAlpha = al; g.fillStyle = g.strokeStyle = col; g.lineCap = g.lineJoin = 'round';
+          const L = (x1, y1, x2, y2, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+          if(c.slash){ L(0, -26, -3, -14, 5.8); L(-3, -14, -9, -4, 4.8); L(0, -26, 5, -15, 5.8); L(5, -15, 10, -6, 4.8); }   // legs tucked in the air
+          else { L(0, -26, -2, -13, 5.8); L(-2, -13, -4, 0, 4.8); L(0, -26, 3, -13, 5.8); L(3, -13, 1, 0, 4.8); }
+          L(0, -26, sh.x, sh.y, 10);
+          g.lineWidth = 3; g.beginPath(); g.moveTo(1, -44); g.quadraticCurveTo(-12, -42, -22, -34); g.stroke(); g.lineWidth = 2.4; g.beginPath(); g.moveTo(1, -43); g.quadraticCurveTo(-9, -37, -17, -26); g.stroke();   // scarf
+          g.save(); g.translate(4, -48); g.beginPath(); g.arc(0, 0, 6.4, 0, 7); g.fill(); poly(g, SHELL); g.fill(); g.restore();   // hood
+          const blade = (hx, hy, ang) => { g.save(); g.translate(hx, hy); g.rotate(ang); g.beginPath(); g.moveTo(0, -2); g.quadraticCurveTo(15, -14, 22, 3); g.quadraticCurveTo(12, -4, 0, 3); g.closePath(); g.fill(); g.restore(); };
+          const arm = (ang, el) => { const [ex, ey] = dv(ang, 10), [hx, hy] = dv(ang + el, 10); L(sh.x, sh.y, sh.x + ex, sh.y + ey, 4.2); L(sh.x + ex, sh.y + ey, sh.x + ex + hx, sh.y + ey + hy, 3.8); blade(sh.x + ex + hx, sh.y + ey + hy, ang + el - 1.45); };
+          if(c.slash){ const h = c.sw ? -1 : 1, a1 = lerp(-1.3, 2.5, e), a2 = lerp(2.0, -1.0, e); arm(h > 0 ? a2 : a1, .5); arm(h > 0 ? a1 : a2, .3); }
+          else { arm(.9, 1.1); arm(.6, 1.2); }
+          g.restore();
+        };
+        body('#8f6bff', -3.5, 0, .6); body('#ff4d6d', 3, -1, .4); body('#04040a', 0, 0, 1);       // violet fringe, crimson fringe, then the solid black cut-out on top
+        g.save(); g.translate(60, 96); const eg = g.createRadialGradient(9.4, -47.8, 0, 9.4, -47.8, 8); eg.addColorStop(0, 'rgba(255,255,255,.95)'); eg.addColorStop(.35, 'rgba(190,170,255,.55)'); eg.addColorStop(1, 'rgba(150,120,255,0)');
+        g.fillStyle = eg; g.beginPath(); g.arc(9.4, -47.8, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(7.6, -47.8); g.lineTo(11.2, -47.8); g.stroke(); g.restore();   // glowing eye slit
+        const m = g.createLinearGradient(0, 96 - 16, 0, 96 + 3); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');   // feet melt into smoke
+        g.globalCompositeOperation = 'destination-in'; g.fillStyle = c.slash ? 'rgba(0,0,0,1)' : m; g.fillRect(0, 0, 120, 120);
       }
-      const sd = c.seed || 0, a = (c.a == null ? 1 : c.a) * (c.still ? .74 + .14 * Math.sin(t * 3 + sd) : 1), bob = c.still0 ? 0 : c.still ? Math.sin(t * 2.4 + sd) * 1.2 : -6;
-      const cap = (x1, y1, x2, y2, w, col) => { cx.lineCap = 'round'; cx.strokeStyle = '#8f95ff'; cx.lineWidth = w + 1.8; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
-        cx.strokeStyle = col || '#0d1022'; cx.lineWidth = w; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); };
-      cx.translate(c.x, c.y); cx.scale(c.face || 1, 1); cx.globalAlpha = a;
-      if(c.still0){ const g = cx.createRadialGradient(0, -2, 2, 0, -2, 24); g.addColorStop(0, 'rgba(92,107,255,.45)'); g.addColorStop(1, 'rgba(92,107,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.ellipse(0, -2, 24, 8, 0, 0, 7); cx.fill(); }   // glow on the ground
-      cx.translate(0, bob);
-      const sh = {x:3, y:-41}, pel = {x:0, y:-26}, dv = (ang, L) => [Math.sin(ang) * L, Math.cos(ang) * L];
-      if(c.slash){ cap(pel.x, pel.y, -3, -14, 5); cap(-3, -14, -9, -4, 4); cap(pel.x, pel.y, 5, -15, 5); cap(5, -15, 10, -6, 4); }      // legs tucked in the air
-      else { cap(pel.x, pel.y, -2, -13, 5); cap(-2, -13, -4, 0, 4); cap(pel.x, pel.y, 3, -13, 5); cap(3, -13, 1, 0, 4); }
-      cx.strokeStyle = 'rgba(92,107,255,.8)'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(1, -44); cx.quadraticCurveTo(-12, -42 + Math.sin(t * 9 + sd) * 4, -20, -36 + Math.sin(t * 7 + sd) * 5); cx.stroke();   // scarf (two tails)
-      cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(1, -43); cx.quadraticCurveTo(-9, -37 + Math.sin(t * 8 + sd + 1.1) * 4, -15, -28 + Math.sin(t * 6 + sd + 1.1) * 5); cx.stroke();
-      cap(pel.x, pel.y, sh.x, sh.y, 9);
-      cx.save(); cx.translate(4, -48); cx.fillStyle = '#0d1022'; cx.strokeStyle = '#8f95ff'; cx.lineWidth = 1.2; cx.lineJoin = 'round';      // hooded head: same cowl silhouette as the real thing
-      cx.beginPath(); cx.arc(0, 0, 6, 0, 7); cx.fill(); cx.stroke(); poly(cx, SHELL); cx.fill(); cx.stroke(); cx.restore();
-      cx.strokeStyle = '#ff9fb8'; cx.lineWidth = 1.3; cx.beginPath(); cx.moveTo(7.6, -47.8); cx.lineTo(10.2, -47.8); cx.stroke();   // eye slit
-      const blade = (hx, hy, ang) => { cx.save(); cx.translate(hx, hy); cx.rotate(ang); cx.fillStyle = '#9b1c27'; cx.strokeStyle = '#0b0f1c'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(0, -2); cx.quadraticCurveTo(15, -14, 22, 3); cx.quadraticCurveTo(12, -4, 0, 3); cx.closePath(); cx.fill(); cx.stroke(); cx.restore(); };
-      const e = (c.k || 0) * (c.k || 0) * (3 - 2 * (c.k || 0));
-      const arm = (ang, el, flip) => { const [ex, ey] = dv(ang, 10), [hx, hy] = dv(ang + el, 10); cap(sh.x, sh.y, sh.x + ex, sh.y + ey, 3.6); cap(sh.x + ex, sh.y + ey, sh.x + ex + hx, sh.y + ey + hy, 3.2); blade(sh.x + ex + hx, sh.y + ey + hy, ang + el - 1.45); return [sh.x + ex + hx, sh.y + ey + hy]; };
-      if(c.slash){
-        const h = (c.sw ? -1 : 1), a1 = lerp(-1.3, 2.5, e), a2 = lerp(2.0, -1.0, e);
-        arm(h > 0 ? a2 : a1, .5, 0); const hp = arm(h > 0 ? a1 : a2, .3, 1);
-        cx.strokeStyle = 'rgba(215,210,255,' + (.75 * (1 - Math.abs(e - .5) * 1.4)) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.arc(sh.x, sh.y, 24, -1.57 + (h > 0 ? a1 : a2) - .9, -1.57 + (h > 0 ? a1 : a2) + .2); cx.stroke();   // slash trail
-      }else{ arm(.9, 1.1, 0); arm(.6, 1.2, 1); }
+      cx.save(); cx.translate(c.x, c.y); cx.scale(c.face || 1, 1);
+      if(still){   // soft dark pool on the ground + smoke curling up off the shadow
+        const pg = cx.createRadialGradient(0, -1, 2, 0, -1, 26); pg.addColorStop(0, 'rgba(6,4,18,' + (.7 * a) + ')'); pg.addColorStop(.7, 'rgba(70,50,160,' + (.25 * a) + ')'); pg.addColorStop(1, 'rgba(70,50,160,0)');
+        cx.fillStyle = pg; cx.beginPath(); cx.ellipse(0, -1, 26, 7, 0, 0, 7); cx.fill();
+      }
+      for(let i = 0; i < (still ? 4 : 3); i++){   // smoke puffs: rise off a standing shadow, trail behind a moving one
+        const u = ((t * (still ? .45 : 1.4) + i / (still ? 4 : 3) + sd) % 1), px = still ? Math.sin(sd + i * 2.3) * 9 + Math.sin(t * 2 + i) * 3 : -8 - u * 26, py = still ? -4 - u * 44 : -30 + Math.sin(sd + i) * 8, r = 5 + u * 8;
+        const sg = cx.createRadialGradient(px, py, 0, px, py, r); sg.addColorStop(0, 'rgba(40,28,100,' + (.5 * (1 - u) * a) + ')'); sg.addColorStop(1, 'rgba(40,28,100,0)'); cx.fillStyle = sg; cx.beginPath(); cx.arc(px, py, r, 0, 7); cx.fill();
+      }
+      cx.globalAlpha = a; cx.drawImage(sp, -60, -96 + (still ? Math.sin(t * 2.4 + sd) * 2 - 4 : -6));
+      cx.restore();
     },
 
     // drawn BEHIND the body: scarf, sickle blade on the far arm, hand trails while slashing, focus aura, shadow-step streak

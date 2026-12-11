@@ -1,0 +1,214 @@
+/* theme.css - VANTA CORE UI theme v5. Loaded AFTER style.css and only changes LOOK (colors, shapes, type, spacing): no positions of the game controls are touched.
+   Goals: calm dark slate, ONE warm accent (amber) for the main action, blue = you, coral = opponent, rounded cards, big readable text, no decoration that gets in the way. */
+
+:root{
+  --bg:#0d1019; --bg2:#141829; --panel:#171c2e; --panel2:#1d2338; --line:#2a3250; --line2:#3a4570;
+  --text:#eef1fa; --paper:#eef1fa; --dim:#8a93b3; --ink:#1a1204;
+  --gold:#ffb938; --gold2:#ff9f1a; --cyan:#5aa9ff; --yel:#ffb938;
+  --p1:#5aa9ff; --p2:#ff6b6b; --red:#ff6b6b; --btn:#ffb938;
+  --r:12px; --hd:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --px:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+html,body{font-family:var(--px)}
+body{background:radial-gradient(120% 90% at 50% 0%,#1a2040 0%,var(--bg) 62%)}
+.screen{background:transparent}
+
+/* ---------- buttons (everything) ---------- */
+button{font-family:var(--px);font-weight:700;text-transform:none;letter-spacing:.02em;border-radius:var(--r);
+  background:var(--panel2);color:var(--text);border:1px solid var(--line2);box-shadow:0 1px 0 rgba(255,255,255,.05) inset;
+  transition:background .15s,border-color .15s,transform .12s,box-shadow .2s,filter .15s}
+button:hover{background:#262e4a;border-color:#5566a0}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.menu .go,#confirm,.panel .go,#endBox .go,.oljoin button{background:linear-gradient(180deg,#ffc95a,#ff9f1a);color:var(--ink);border:0;
+  box-shadow:0 8px 22px -8px rgba(255,159,26,.7),0 1px 0 rgba(255,255,255,.5) inset;font-weight:800;letter-spacing:.04em}
+.menu .go:hover,#confirm:hover:not(:disabled),.panel .go:hover,#endBox .go:hover,.oljoin button:hover{filter:brightness(1.07);background:linear-gradient(180deg,#ffd172,#ffa927)}
+.back{background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--dim);font-weight:600}
+.back:hover{color:var(--text)}
+.tools button{font-size:11px;padding:7px 12px;border-radius:999px;background:rgba(23,28,46,.85);backdrop-filter:blur(6px);box-shadow:none;letter-spacing:.06em;text-transform:uppercase}
+
+/* ---------- main menu + mode ---------- */
+#menu,#mode{background:radial-gradient(55% 45% at 50% 35%,rgba(255,185,56,.10),transparent 70%)}
+.menu{gap:12px;max-width:340px}
+.menu h1{white-space:nowrap;font-family:var(--px);font-weight:900;font-size:clamp(30px,8.5vh,54px);letter-spacing:.14em;padding-left:.14em;margin:0;line-height:1.05;color:var(--text)}
+.menu h1 span{background:linear-gradient(180deg,#ffd172,#ff9f1a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.menu .sub{display:block;margin:2px 0 18px;font-family:var(--px);font-size:12px;font-weight:700;letter-spacing:.5em;padding-left:.5em;color:var(--dim)}
+.menu .sub::before,.menu .sub::after{display:none}
+.menu button{padding:15px;font-size:16px}
+.menu button:not(.go):not(.back){background:var(--panel);border-color:var(--line2)}
+.menu button.locked,.menu button.locked:hover{opacity:.5;background:transparent;border:1px dashed var(--line2);color:var(--dim)}
+.menu .go small,.menu button.locked small{color:inherit}
+#mode .menu .go{font-size:22px;padding:18px;letter-spacing:.12em}
+
+/* ---------- fighter select (original layout, friendlier) ---------- */
+.head h1{font-family:var(--px);font-weight:900;font-size:clamp(16px,3.6vh,24px);letter-spacing:.2em;color:var(--text)}
+.head .t2{font-family:var(--px);font-style:normal;font-weight:700;letter-spacing:.14em;color:var(--gold);font-size:clamp(11px,2vh,13px)}
+.head .t3{color:var(--dim);font-size:12px}
+.pv{border:2px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:none;position:relative;transition:border-color .2s,box-shadow .25s,transform .15s}
+.pv:hover{transform:translateY(-2px);border-color:var(--line2)}
+.pv .lab{font-family:var(--px);font-weight:800;letter-spacing:.16em;font-size:11px;color:var(--dim);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.pv.p1 .lab{color:var(--p1)} .pv.p2 .lab{color:var(--p2)}
+.pv.p1.on{border-color:var(--p1);box-shadow:0 0 0 1px var(--p1) inset,0 10px 34px -12px var(--p1)}
+.pv.p2.on{border-color:var(--p2);box-shadow:0 0 0 1px var(--p2) inset,0 10px 34px -12px var(--p2)}
+.pv.p1:not(.on){border-color:var(--line);box-shadow:none}
+.pv.on .lab::after{content:"\25CF  PICKING";font-size:9px;letter-spacing:.14em;padding:2px 8px;border-radius:999px;color:#071020;animation:pickPulse 1.4s ease-in-out infinite}
+.pv.p1.on .lab::after{background:var(--p1)} .pv.p2.on .lab::after{background:var(--p2)}
+@keyframes pickPulse{50%{opacity:.55}}
+.chg{display:none;font-style:normal;font-size:9px;letter-spacing:.12em;padding:3px 8px;border-radius:999px;border:1px solid currentColor;opacity:.85}   /* shown on a filled panel that is NOT being edited: it tells you the card is clickable */
+.pv.filled:not(.on) .chg{display:inline-block}
+.pv.p1.filled:not(.on):hover .chg{background:var(--p1);color:#071020} .pv.p2.filled:not(.on):hover .chg{background:var(--p2);color:#071020}
+.pic .fig{border-radius:12px;border:0;background:radial-gradient(70% 70% at 50% 40%,rgba(255,255,255,.07),rgba(0,0,0,.25))}
+.nm{font-family:var(--px);font-weight:900;letter-spacing:.1em;font-size:clamp(15px,3.2vh,22px);text-transform:uppercase}
+.tg{font-family:var(--px);font-style:italic;font-size:12px;color:var(--gold)}
+.st{color:#c9cfe6} .ult{color:var(--gold)}
+.hint2{color:var(--dim)}
+.q{color:#2c3556}
+
+.grid{gap:8px;padding:2px}
+.tile{border:2px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:none;letter-spacing:.02em;transition:transform .15s,border-color .15s,box-shadow .2s,background .15s}
+.tile:hover{background:var(--panel2);border-color:#5566a0;transform:translateY(-2px)}
+.tile b{font-family:var(--px);font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.tile .tt{color:var(--dim);opacity:1}
+.tile .tag{font-family:var(--px);font-weight:900;border-radius:5px;font-size:9px;padding:2px 5px}
+.tile .tag.a{background:var(--p1);color:#041020} .tile .tag.b{background:var(--p2);color:#200606}
+.tile.s1{border-color:var(--p1);box-shadow:0 0 0 1px var(--p1) inset,0 6px 20px -8px var(--p1)}
+.tile.s2{border-color:var(--p2);box-shadow:0 0 0 1px var(--p2) inset,0 6px 20px -8px var(--p2)}
+.tile.rnd .av{background:linear-gradient(135deg,#2a3358,#3a4670)} .tile.rnd b{color:var(--gold)}
+
+.modes .lab,.sel-opt .lab,.olmapwrap .lab{font-family:var(--px);font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--dim);text-align:left;margin:0 0 5px}
+.mrow{gap:6px}
+.mrow button{font-family:var(--px);font-size:12px;font-weight:800;padding:9px 2px;border-radius:10px;box-shadow:none;background:var(--panel);text-transform:uppercase;letter-spacing:.04em}
+.mrow button small{font-family:var(--px);font-weight:500;text-transform:none;letter-spacing:0;color:var(--dim)}
+.mrow button.sel{background:rgba(255,185,56,.14);color:var(--gold);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.mrow button.sel small{color:#d9b46a}
+#confirm{font-size:17px;font-weight:900;letter-spacing:.2em;padding:15px;border-radius:14px;text-transform:uppercase}
+#confirm:disabled{background:var(--panel2);color:var(--dim);box-shadow:none;border:1px solid var(--line)}
+
+/* map picker (mappicker.js) */
+.mp{display:flex;gap:6px;flex-wrap:wrap}
+.mp-card{flex:1 1 74px;max-width:120px;display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:10px;text-align:left;background:var(--panel);border:2px solid var(--line);box-shadow:none}
+.mp-th{width:100%;aspect-ratio:132/74;border-radius:6px;display:block;background:#10173a}
+.mp-card b{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--text);padding:0 2px}
+.mp-card small{display:none;font-size:9px;line-height:1.25;color:var(--dim);padding:0 2px 2px;font-weight:500}
+.mp-card:hover{border-color:#5566a0;transform:translateY(-1px)}
+.mp-card.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset,0 6px 18px -8px var(--gold)}
+.mp-card.on b{color:var(--gold)}
+@media (min-height:640px){.mp-card small{display:block}}
+.mapsel{flex:none}
+
+/* ---------- online lobby ---------- */
+#olStatus{color:var(--gold);font-weight:600;letter-spacing:.04em}
+.oljoin input{font-family:var(--px);font-weight:800;background:var(--panel);border:2px solid var(--line2);border-radius:12px;color:var(--text)}
+.oljoin input:focus{outline:none;border-color:var(--gold)}
+.olcode{font-family:var(--px);color:var(--gold);letter-spacing:.3em;padding-left:.3em;text-shadow:0 0 30px rgba(255,185,56,.35)}
+.olpicks{font-size:12px} .olpicks b{color:var(--text)}
+.olmapwrap{width:100%}
+
+/* ---------- in game: pause button, touch controls, overlays ---------- */
+.gtop button{font-family:var(--px);font-weight:800;font-size:11px;letter-spacing:.14em;color:var(--text);padding:7px 18px;border-radius:999px;background:rgba(13,16,25,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);box-shadow:none;text-transform:uppercase}
+.gtop button:hover{background:rgba(30,38,64,.85)}
+#stick{background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.22);box-shadow:inset 0 0 30px rgba(0,0,0,.25);backdrop-filter:blur(2px)}
+#knob{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(90,169,255,.55));border:2px solid rgba(255,255,255,.7);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#atkBtn,#jumpBtn,.skBtn{font-family:var(--px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);backdrop-filter:blur(3px);
+  box-shadow:0 6px 16px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.35) inset}
+#atkBtn{background:radial-gradient(circle at 35% 28%,rgba(255,130,130,.95),rgba(214,52,66,.92));border:2px solid rgba(255,255,255,.55);font-size:16px;letter-spacing:.12em}
+#jumpBtn{background:radial-gradient(circle at 35% 28%,rgba(130,190,255,.95),rgba(48,110,210,.9));border:2px solid rgba(255,255,255,.5);font-size:11px}
+.skBtn{background:radial-gradient(circle at 35% 28%,rgba(255,215,130,.95),rgba(220,140,20,.92));border:2px solid rgba(255,255,255,.5);color:#2a1800;text-shadow:none;font-style:normal;font-size:16px}
+#atkBtn:active,#jumpBtn:active,.skBtn:active{transform:scale(.93);filter:brightness(1.2)}
+.skBtn.cd{filter:saturate(.35) brightness(.8)}
+.skBtn::after{color:#fff;text-shadow:0 1px 3px #000}
+#infoBtn{font-family:var(--px);font-style:normal;font-weight:900;color:var(--text);background:rgba(13,16,25,.78);border:1px solid rgba(255,255,255,.35);box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#cancelZone{font-family:var(--px);border-radius:10px;border:2px dashed rgba(255,130,130,.8);background:rgba(255,80,80,.18);color:#ffb4b4;letter-spacing:.14em}
+#cancelZone.on{background:rgba(255,80,80,.55);border-style:solid;color:#fff}
+
+.overlay{background:rgba(7,9,16,.78);backdrop-filter:blur(5px)}
+.panel,#endBox{font-family:var(--px);background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line2);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.07) inset;text-align:center}
+.panel h2,#endBox h2{font-family:var(--px);font-weight:900;font-size:26px;letter-spacing:.2em;padding-left:.2em;color:var(--text);text-shadow:none}
+.panel h2::after,#endBox h2::after{background:linear-gradient(90deg,transparent,var(--gold),transparent);width:80px;height:2px}
+.panel button{padding:11px;font-size:14px}
+.panel .danger{color:#ff9a9a;border-color:rgba(255,107,107,.5);box-shadow:none;background:rgba(255,107,107,.08)}
+.how{font-size:13px;gap:8px 16px} .how b{font-family:var(--px);font-size:12px;color:var(--gold);letter-spacing:.12em}
+.how2{color:var(--dim);font-size:12px}
+#endBox{border-color:var(--gold)}
+#endBox[data-res=win] h2{color:var(--gold)}
+#endBox[data-res=lose]{border-color:var(--p2)} #endBox[data-res=lose] h2{color:#ff8e8e}
+#endBox button{padding:13px;font-size:14px}
+
+#infoPanel{font-family:var(--px);background:rgba(13,16,25,.95);border-left:1px solid var(--line2);backdrop-filter:blur(8px)}
+#infoPanel .ih{border-bottom:1px solid var(--line)}
+#infoPanel .ih small{font-family:var(--px);color:var(--dim);letter-spacing:.24em}
+#infoPanel .ih b{font-family:var(--px);font-weight:900;letter-spacing:.1em;color:var(--text)}
+.ik{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px}
+.ik .tag{font-family:var(--px);font-weight:900;background:var(--gold);color:var(--ink);border-radius:5px}
+.ik .nm2{font-family:var(--px);font-weight:800;letter-spacing:.06em;color:var(--text)}
+.ik .ty{font-family:var(--px);font-style:normal;color:var(--gold)}
+.ik .st2{font-family:var(--px);color:var(--text)}
+.ik .ds{color:#c3c9de}
+#toast{font-family:var(--px);border-radius:999px;border:1px solid var(--gold);background:rgba(13,16,25,.95);color:var(--gold)}
+#ver{color:var(--dim)}
+
+@media (max-height:420px){.menu h1{font-size:40px}.menu button{padding:10px}.panel{padding:14px 18px}}
+@media (prefers-reduced-motion:reduce){.pv.on .lab::after{animation:none}.tile,.pv,.mp-card{transition:none}}
+
+/* ---------- BOUNCY UI (spring easing everywhere: buttons, tiles, cards, panels, screens) ---------- */
+:root{--spring:cubic-bezier(.34,1.7,.5,1);--springSoft:cubic-bezier(.3,1.35,.5,1)}
+button{transition:background .15s,border-color .15s,box-shadow .2s,filter .15s,transform .32s var(--spring)}
+button:hover:not(:disabled){transform:translateY(-2px) scale(1.035)}
+button:active:not(:disabled){transform:scale(.9);transition-duration:.08s}
+.back:hover:not(:disabled){transform:translateX(-3px)}
+.tile,.pv,.mp-card,.mrow button{transition:background .15s,border-color .15s,box-shadow .2s,transform .32s var(--spring)}
+.tile:hover{transform:translateY(-4px) scale(1.06)}
+.tile:active{transform:scale(.93);transition-duration:.08s}
+.tile.s1,.tile.s2{animation:tilePick .5s var(--spring)}
+@keyframes tilePick{0%{transform:scale(.88)}100%{transform:translateY(-2px) scale(1)}}
+.mp-card:hover{transform:translateY(-3px) scale(1.05)}
+.mp-card.on{animation:tilePick .45s var(--spring)}
+.mrow button.sel{animation:tilePick .4s var(--spring)}
+.pv:hover{transform:translateY(-3px) scale(1.01)}
+.pv .fig{animation:figBob 2.4s ease-in-out infinite}
+@keyframes figBob{50%{transform:translateY(-4px) scale(1.015)}}
+.pv.on .fig{animation:figBob 1.6s ease-in-out infinite}
+/* the pick slide-in plays ONCE, then the idle bob goes on (before: .pv.on .fig above beat the swap rule and made the opponent's slide-in loop forever) */
+.pv .fig.swap{animation:swap .25s ease-out, figBob 2.4s ease-in-out .25s infinite}
+.pv.on .fig.swap{animation:swap .25s ease-out, figBob 1.6s ease-in-out .25s infinite}
+.pv.p2 .fig.swap{animation:swapR .25s ease-out, figBob 2.4s ease-in-out .25s infinite}
+.pv.p2.on .fig.swap{animation:swapR .25s ease-out, figBob 1.6s ease-in-out .25s infinite}
+/* screens + panels pop in */
+.screen.active .menu,.screen.active .head,.screen.active .main,.screen.active .mid{animation:uiPop .55s var(--spring) both}
+.screen.active .main{animation-delay:.05s} .screen.active .mid{animation-delay:.1s}
+.screen.active .menu>*{animation:uiPop .5s var(--spring) both}
+.screen.active .menu>*:nth-child(1){animation-delay:.02s}.screen.active .menu>*:nth-child(2){animation-delay:.08s}.screen.active .menu>*:nth-child(3){animation-delay:.14s}.screen.active .menu>*:nth-child(4){animation-delay:.2s}.screen.active .menu>*:nth-child(5){animation-delay:.26s}.screen.active .menu>*:nth-child(6){animation-delay:.32s}
+@keyframes uiPop{from{opacity:0;transform:translateY(22px) scale(.92)}60%{opacity:1}to{opacity:1;transform:none}}
+.overlay:not(.hide) .panel,.overlay:not(.hide) #endBox,#endBox:not(.hide){animation:panelPop .5s var(--spring) both}
+@keyframes panelPop{from{opacity:0;transform:scale(.8) translateY(20px)}to{opacity:1;transform:none}}
+#toast{animation:toastPop .45s var(--spring) both}
+@keyframes toastPop{from{opacity:0;transform:translateX(-50%) scale(.7)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+/* touch controls: they squash when pressed and spring back */
+#atkBtn,#jumpBtn,.skBtn,#stick,#infoBtn{transition:transform .28s var(--spring),filter .15s}
+#atkBtn:active,#jumpBtn:active,.skBtn:active{transform:scale(.86);transition-duration:.06s}
+.gtop button:active{transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){
+  button,.tile,.pv,.mp-card,#atkBtn,#jumpBtn,.skBtn{transition:none!important}
+  .screen.active .menu,.screen.active .head,.screen.active .main,.screen.active .mid,.screen.active .menu>*,.pv .fig,.tile.s1,.tile.s2,.overlay .panel,#endBox,#toast{animation:none!important}
+}
+
+/* ---------- fighter select on phones / short screens ----------
+   The map picker + AI row + CONFIRM used to take ALL the height, so the hero list was squeezed to ~0px and you could not pick a hero.
+   Now: the hero list always keeps a minimum height, the rest gets compact, and the middle column scrolls if it still does not fit. */
+.mid{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.mid .grid{flex:1 0 clamp(150px,38vh,9999px);min-height:150px}
+@media (max-height:640px), (orientation:portrait){
+  .mapsel .lab,.modes .lab{display:none}
+  .mp{flex-wrap:nowrap;overflow-x:auto;gap:5px;-webkit-overflow-scrolling:touch}
+  .mp-card{flex:0 0 auto;max-width:none;padding:5px 9px;border-radius:8px}
+  .mp-th,.mp-card small{display:none!important}
+  .mrow button small{display:none}
+  .mrow button{padding:7px 2px}
+  #confirm{padding:9px;font-size:13px}
+  .back{padding:4px}
+}
+
+/* online lobby on phones: the hero list was only ~75px tall in landscape. Keep it readable, let the page scroll if needed. */
+.menu.wide{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#olGrid{flex:1 0 190px;min-height:190px}
+@media (max-height:520px){ .menu.wide h1{display:none} .menu.wide .sub{margin:0} .olmapwrap .lab{display:none} }

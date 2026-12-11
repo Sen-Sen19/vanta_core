@@ -20,6 +20,7 @@
   const FLOAT = 1, LAG = 1, COSMIC = 1;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
+  const smoothU = u => u * u * (3 - 2 * u);
   const CP = .3;                                 // charge freeze point = chargeP in skills.js
   const T = 15, SH = 14.5;                       // invisible thigh + shin length (must match body below)
   const H0 = 28, YS = H0 / 21;                   // waist height above the ground, and the scale from the old pose heights (21) to it
@@ -78,58 +79,135 @@
   };
   const setLegs = (tg, Y) => { const m = .97 * (T + SH) * Math.min(Math.cos(tg.tN), Math.cos(tg.tF)); tg.kN = legK(tg.tN, Math.min(Y, m)); tg.kF = legK(tg.tF, Math.min(Y, m)); };
 
-  // VOID CLAW cast (A.skill 'voidclaw', p over `cast` s): the near arm winds back, then thrusts out and down toward the marked spot and holds
-  const CLAW = {
-    aN:[[0,.3],[.25,-.5],[.55,1.25],[1,1.15]], eN:[[0,.55],[.25,1.6],[.55,.1],[1,.12]],
-    aF:[[0,-.1],[.5,.3],[1,.3]], eF:[[0,.5],[1,.5]],
-    lean:[[0,.05],[.25,-.2],[.55,.38],[1,.34]], head:[[0,0],[.5,.15],[1,.1]],
+  // SINGULARITY cast (A.skill 'singularity', p over `cast` + .25 s): the near arm winds back, then BOTH arms thrust out toward the marked spot and hold, channeling
+  const SINGP = {
+    aN:[[0,.3],[.2,-.4],[.5,1.55],[1,1.6]], eN:[[0,.55],[.2,1.5],[.5,.1],[1,.1]],
+    aF:[[0,-.1],[.25,-.3],[.55,1.3],[1,1.35]], eF:[[0,.5],[.25,1.2],[.55,.2],[1,.2]],
+    lean:[[0,.05],[.2,-.2],[.5,.3],[1,.3]], head:[[0,0],[.5,.15],[1,.15]],
     tN:[[0,.26],[.5,.5],[1,.45]], tF:[[0,-.2],[.5,-.5],[1,-.4]], Y:[[0,21],[.5,19.5],[1,19.5]]
   };
-  // HAND OF THE ABYSS (A.skill 'abysshand', A.ph 0 rift / 1 rise + lift / 2 close + crush / 3 slam / 4 sink, A.pp = progress): arms point down at the rift, rise to call the hand up, clench, then throw down
+  // ABYSSAL CARESS (A.skill 'caress'; A.ph 0 rift / 1 rise / 2 lift / 3 strokes / 4 press / 5 slam / 6 sink; A.pp = progress, A.sp = progress of the current stroke). He MIRRORS the entity:
+  // the near hand is held out palm-up (it holds the enemy up), the far hand sweeps slowly down and back up (it strokes).
   const ultPose = (tg, A) => {
     const ph = A.ph || 0, pp = A.pp || 0, e = pp * pp * (3 - 2 * pp), lp = (a, b, k) => a + (b - a) * k;
     let P;
-    if(ph === 0) P = {aN:lp(.4, 1.0, e), aF:lp(.2, .8, e), eN:.5, eF:.5, lean:.12, head:0};
-    else if(ph === 1) P = {aN:lp(1.0, 2.7, e), aF:lp(.8, 2.6, e), eN:.4, eF:.4, lean:lp(.1, -.2, e), head:.25};
-    else if(ph === 2) P = {aN:2.7, aF:2.6, eN:lp(.4, 1.7, e), eF:lp(.4, 1.7, e), lean:-.2, head:.3};
-    else if(ph === 3) P = {aN:.5, aF:.4, eN:.2, eF:.2, lean:.5, head:-.2};
+    if(ph === 0) P = {aN:lp(.4, .9, e), aF:lp(.2, .7, e), eN:.5, eF:.5, lean:.12, head:0};                       // arms low, pointing at the rift
+    else if(ph === 1) P = {aN:lp(.9, 1.7, e), aF:lp(.7, 2.3, e), eN:lp(.5, .25, e), eF:lp(.5, .9, e), lean:lp(.1, -.1, e), head:.2};   // arms rise like a conductor's
+    else if(ph === 2) P = {aN:lp(1.7, 1.85, e), aF:2.3, eN:.25, eF:.9, lean:-.1, head:.25};                       // holding up
+    else if(ph === 3) P = {aN:lp(1.85, 1.45, e), eN:.25, aF:lp(2.45, 2.85, e), eF:lp(.5, .1, e), lean:lp(-.12, -.32, e), head:lp(.25, .45, e)};   // the far hand grips up high and pulls, he leans back with the strain
+    else if(ph === 4) P = {aN:lp(1.45, 1.85, e), eN:.25, aF:lp(2.85, 1.6, e), eF:lp(.1, .5, e), lean:lp(-.32, .35, e), head:lp(.45, -.1, e)};   // the snap
+    else if(ph === 5) P = {aN:.5, aF:.4, eN:.2, eF:.2, lean:.5, head:-.2};                                       // thrown
     else P = {aN:lp(.5, .3, e), aF:lp(.4, -.1, e), eN:.5, eF:.5, lean:lp(.5, .05, e), head:lp(-.2, 0, e)};
-    Object.assign(tg, P, {tN:.3, tF:-.3}); setLegs(tg, (ph === 3 ? 18.5 : 20) * YS);
+    Object.assign(tg, P, {tN:.3, tF:-.3}); setLegs(tg, (ph === 5 ? 18.5 : 20) * YS);
   };
-  // ---- the giant shadow hand (Void Claw + Hand of the Abyss). (x, y) = bottom of the palm, fingers point UP. s = scale, curl 0 = open .. 1 = fist, rot = tilt,
-  //      part: undefined = whole hand, 'back' = palm only, 'front' = fingers + thumb (drawn over the grabbed enemy) ----
-  const FING = [-.72, -.24, .24, .72], FLEN = [.82, 1, .94, .74];
-  const hand = (cx, x, y, s, curl, rot, part) => {
-    const PW = 36 * s, PH = 52 * s, lp = (a, b, k) => a + (b - a) * k;
-    cx.save(); cx.translate(x, y); cx.rotate(rot); cx.lineJoin = 'round'; cx.lineCap = 'round';
-    if(part !== 'front'){
-      cx.fillStyle = '#07030f'; cx.strokeStyle = '#6a3cff'; cx.lineWidth = 2.4;
-      cx.beginPath(); cx.moveTo(-PW * .72, 6 * s); cx.quadraticCurveTo(-PW * 1.12, -PH * .5, -PW * .98, -PH); cx.lineTo(PW * .98, -PH); cx.quadraticCurveTo(PW * 1.12, -PH * .5, PW * .72, 6 * s); cx.closePath(); cx.fill(); cx.stroke();
-      cx.strokeStyle = 'rgba(143,107,255,.35)'; cx.lineWidth = 1.5;
-      for(let i = -1; i <= 1; i++){ cx.beginPath(); cx.moveTo(i * PW * .5, -PH * .15); cx.lineTo(i * PW * .55, -PH * .85); cx.stroke(); }
-    }
-    if(part !== 'back'){
-      const w = 11 * s;
-      const finger = (bx, by, qx, qy, tx, ty) => {
-        cx.beginPath(); cx.moveTo(bx, by); cx.quadraticCurveTo(qx, qy, tx, ty);
-        cx.strokeStyle = '#6a3cff'; cx.lineWidth = w + 3; cx.stroke(); cx.strokeStyle = '#0d0620'; cx.lineWidth = w; cx.stroke();
-        const a = Math.atan2(ty - qy, tx - qx);                                                                    // claw tip
-        cx.fillStyle = '#c9b2ff'; cx.beginPath(); cx.moveTo(tx + Math.cos(a - 1.5) * w * .45, ty + Math.sin(a - 1.5) * w * .45); cx.lineTo(tx + Math.cos(a) * w * 1.2, ty + Math.sin(a) * w * 1.2); cx.lineTo(tx + Math.cos(a + 1.5) * w * .45, ty + Math.sin(a + 1.5) * w * .45); cx.closePath(); cx.fill();
-      };
-      for(let i = 0; i < 4; i++){
-        const fx = FING[i] * PW, Lf = 62 * s * FLEN[i];
-        finger(fx, -PH, lp(fx * 1.12, fx * 1.35, curl), lp(-PH - Lf * .55, -PH - Lf, curl), lp(fx * 1.28, fx * .3, curl), lp(-PH - Lf, -PH * .4 + (i % 2) * 6 * s, curl));
-      }
-      finger(-PW * .85, -PH * .22, lp(-PW * 1.5, -PW * 1.2, curl), lp(-PH * .3, -PH * .95, curl), lp(-PW * 1.95, PW * .1, curl), lp(-PH * .72, -PH * .5, curl));   // thumb
+  // ---- the ENTITY (Abyssal Caress). A colossal cosmic figure: Umbra's own shape, but huge, rising out of the rift BEHIND the enemy. Same look as him: black body, violet rim, stars under the skin, two white eyes, no mouth. ----
+  // two-bone arm: shoulder (sx, sy) -> hand (tx, ty). side = which way the elbow bends (+1 / -1 x facing). Returns the elbow + where the hand really ends (clamped to the arm's reach).
+  const ik = (sx, sy, tx, ty, l1, l2, side) => {
+    const dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy) || 1, dm = Math.min(d, l1 + l2 - .5), ux = dx / d, uy = dy / d;
+    const a = (l1 * l1 - l2 * l2 + dm * dm) / (2 * dm), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    return {ex:sx + ux * a - uy * h * side, ey:sy + uy * a + ux * h * side, hx:sx + ux * dm, hy:sy + uy * dm};
+  };
+  const limb = (cx, x0, y0, x1, y1, w) => {
+    cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1);
+    cx.strokeStyle = 'rgba(150,100,255,.55)'; cx.lineWidth = w + 3; cx.stroke(); cx.strokeStyle = '#06030c'; cx.lineWidth = w; cx.stroke();
+  };
+  const armDraw = (cx, sx, sy, k, t, fx) => {   // upper arm + forearm + a faint cosmic shimmer along it
+    limb(cx, sx, sy, k.ex, k.ey, 15); limb(cx, k.ex, k.ey, k.hx, k.hy, 10);
+    cx.fillStyle = '#06030c'; cx.strokeStyle = 'rgba(150,100,255,.55)'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(k.ex, k.ey, 6.2, 0, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(190,150,255,.55)';
+    for(let i = 0; i < 4; i++){ const u = (t * .5 + i * .27 + fx) % 1, px = lerp(sx, k.ex, u < .5 ? u * 2 : 1) + (u < .5 ? 0 : (k.hx - k.ex) * (u - .5) * 2), py = lerp(sy, k.ey, u < .5 ? u * 2 : 1) + (u < .5 ? 0 : (k.hy - k.ey) * (u - .5) * 2); cx.beginPath(); cx.arc(px, py, 1.1, 0, 7); cx.fill(); }
+  };
+  // one long, slender finger: 3 bones, each bending `bend` more than the one before it
+  const finger = (cx, x, y, a0, len, bend, w) => {
+    const seg = [.5, .34, .22]; let a = a0, px = x, py = y; const pts = [[x, y]];
+    for(let i = 0; i < 3; i++){ px += Math.cos(a) * len * seg[i]; py += Math.sin(a) * len * seg[i]; pts.push([px, py]); a += bend; }
+    cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]));
+    cx.strokeStyle = 'rgba(160,115,255,.65)'; cx.lineWidth = w + 2.4; cx.stroke(); cx.strokeStyle = '#08040f'; cx.lineWidth = w; cx.stroke();
+    cx.fillStyle = 'rgba(225,210,255,.8)'; cx.beginPath(); cx.arc(px, py, w * .32, 0, 7); cx.fill();   // a pale fingertip
+  };
+  // the STROKING hand. (x, y) = wrist, fingers point along `rot`. spread = how far the fingers fan, curl = how much they bend, sway = slow ghostly wave of the fingers
+  const caressHand = (cx, x, y, rot, s, spread, curl, sway, t) => {
+    cx.save(); cx.translate(x, y); cx.rotate(rot);
+    cx.fillStyle = '#08040f'; cx.strokeStyle = 'rgba(160,115,255,.65)'; cx.lineWidth = 1.6;
+    cx.beginPath(); cx.ellipse(11 * s, 0, 13 * s, 10.5 * s, 0, 0, 7); cx.fill(); cx.stroke();                 // palm
+    const L = [27, 33, 35, 31, 22];
+    for(let i = 0; i < 5; i++){
+      const k = i - 2, a = k * spread + (i === 4 ? .5 : 0), b = curl * .5 + Math.sin(t * 2.2 + i * 1.1) * sway;
+      finger(cx, 20 * s, k * 4.3 * s * (i === 4 ? 1.3 : 1), a, L[i] * s, b, 5.2 * s);
     }
     cx.restore();
   };
-  const arm = (cx, x, y0, y1, w, t) => {   // the shadow arm from the ground up to the hand (y0 = top, y1 = ground)
-    if(y1 <= y0) return;
-    cx.fillStyle = '#07030f'; cx.strokeStyle = '#6a3cff'; cx.lineWidth = 2.2;
-    cx.beginPath(); cx.moveTo(x - w * .55, y0); cx.lineTo(x - w, y1); cx.lineTo(x + w, y1); cx.lineTo(x + w * .55, y0); cx.closePath(); cx.fill(); cx.stroke();
-    cx.strokeStyle = 'rgba(143,107,255,.3)'; cx.lineWidth = 2;
-    for(let i = 0; i < 4; i++){ const k = (t * .8 + i / 4) % 1, yy = y1 - (y1 - y0) * k, ww = w * (1 - k * .45); cx.beginPath(); cx.moveTo(x - ww * .7, yy); cx.quadraticCurveTo(x, yy - 8 + Math.sin(t * 5 + i) * 4, x + ww * .7, yy); cx.stroke(); }
+  // the HOLDING hand, in two parts so the enemy can sit in it: 'back' = the palm under their feet, 'front' = the fingers curling up around them. curl 0 = open flat .. 1 = closed around them.
+  const holdHand = (cx, x, y, b, curl, t, part) => {   // (x, y) = middle of the palm, b = which side the entity is on (+1 / -1)
+    if(part === 'back'){
+      cx.fillStyle = '#08040f'; cx.strokeStyle = 'rgba(160,115,255,.7)'; cx.lineWidth = 2;
+      cx.beginPath(); cx.ellipse(x, y, 34, 8.5, 0, 0, 7); cx.fill(); cx.stroke();
+      cx.strokeStyle = 'rgba(190,150,255,.3)'; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(x, y, 20, 4.5, 0, 0, 7); cx.stroke();
+      return;
+    }
+    for(let i = 0; i < 4; i++){                                                                                   // four fingers wrap the front of the enemy, thumb is out of sight behind them
+      const bx = x - b * (13 + i * 6.5), by = y + 2 - i * .8, hh = (18 + 11 * curl) + (i % 2) * 5, out = (1 - curl) * 9;
+      const tx = bx - b * (out + 2 - 6 * curl), ty = by - hh;
+      cx.beginPath(); cx.moveTo(bx, by); cx.quadraticCurveTo(bx - b * (7 + 3 * (1 - curl)), by - hh * .55, tx, ty);
+      cx.strokeStyle = 'rgba(160,115,255,.7)'; cx.lineWidth = 8.6; cx.lineCap = 'round'; cx.stroke(); cx.strokeStyle = '#08040f'; cx.lineWidth = 6.2; cx.stroke();
+      cx.fillStyle = 'rgba(225,210,255,.8)'; cx.beginPath(); cx.arc(tx, ty, 1.9, 0, 7); cx.fill();
+    }
+  };
+  // the entity's body + head (no arms). (EX, SY) = middle of its shoulders, gy = the ground it rises from (the column tapers down into the rift), fd = which way it faces, lk = how closely it looks at the enemy (0..1)
+  const entBody = (cx, EX, SY, gy, fd, t, lk, pw) => {
+    const Lc = Math.max(110, gy - SY), P = new Path2D();
+    P.moveTo(EX - 54, SY + 10); P.quadraticCurveTo(EX - 50, SY - 8, EX - 14, SY - 9); P.lineTo(EX + 14, SY - 9); P.quadraticCurveTo(EX + 50, SY - 8, EX + 54, SY + 10);
+    P.bezierCurveTo(EX + 55, SY + 38, EX + 25, SY + 58, EX + 13, SY + 82); P.bezierCurveTo(EX + 11, SY + Lc * .5, EX + 6, SY + Lc * .8, EX + 2, SY + Lc);
+    P.lineTo(EX - 2, SY + Lc); P.bezierCurveTo(EX - 6, SY + Lc * .8, EX - 11, SY + Lc * .5, EX - 13, SY + 82); P.bezierCurveTo(EX - 25, SY + 58, EX - 55, SY + 38, EX - 54, SY + 10); P.closePath();
+    const halo = cx.createRadialGradient(EX, SY + 24, 10, EX, SY + 24, 118); halo.addColorStop(0, 'rgba(80,30,190,' + (.2 + .12 * pw) + ')'); halo.addColorStop(1, 'rgba(80,30,190,0)');
+    cx.fillStyle = halo; cx.fillRect(EX - 120, SY - 100, 240, 260);
+    const g = cx.createLinearGradient(0, SY - 10, 0, SY + Lc); g.addColorStop(0, '#05030a'); g.addColorStop(.55, 'rgba(6,3,12,.97)'); g.addColorStop(1, 'rgba(6,3,12,.1)');
+    cx.fillStyle = g; cx.fill(P);
+    cx.save(); cx.clip(P);                                                                                       // under the skin: drifting nebula, stars, cracks
+    for(let i = 0; i < 5; i++){
+      const nx = EX + Math.sin(t * .35 + i * 1.9) * 26, ny = SY + 8 + i * 15 + Math.cos(t * .3 + i) * 8, rr = 30 + i * 4;
+      const ng = cx.createRadialGradient(nx, ny, 0, nx, ny, rr); ng.addColorStop(0, 'rgba(96,48,220,' + (.2 + .1 * pw) + ')'); ng.addColorStop(1, 'rgba(96,48,220,0)'); cx.fillStyle = ng; cx.fillRect(nx - rr, ny - rr, rr * 2, rr * 2);
+    }
+    const r = rng(777);
+    for(let i = 0; i < 34; i++){ const sx = EX + (r() - .5) * 84, sy = SY + r() * 110, tw = .45 + .55 * Math.sin(t * (1.2 + r() * 2.5) + r() * 6); cx.fillStyle = 'rgba(225,210,255,' + (.18 + .6 * tw * tw) + ')'; cx.beginPath(); cx.arc(sx, sy, .5 + r() * 1, 0, 7); cx.fill(); }
+    cx.strokeStyle = 'rgba(150,100,255,' + (.35 + .3 * pw + .1 * Math.sin(t * 2)) + ')'; cx.lineWidth = 1.2;       // fractures
+    [[-30, 2, -16, 14, -22, 30, -8, 44], [24, 0, 14, 16, 22, 28, 10, 50], [-4, 30, 2, 52, -3, 70, 4, 92]].forEach(c => { cx.beginPath(); cx.moveTo(EX + c[0], SY + c[1]); for(let i = 2; i < c.length; i += 2) cx.lineTo(EX + c[i], SY + c[i + 1]); cx.stroke(); });
+    cx.restore();
+    cx.strokeStyle = 'rgba(150,100,255,.4)'; cx.lineWidth = 1.4; cx.stroke(P);
+    for(let i = 0; i < 4; i++){                                                                                  // wisps of shadow drifting off the shoulders and the column
+      const sd = i % 2 ? 1 : -1, wx = EX + sd * (34 + i * 3), wy = SY + 10 + (i >> 1) * 36;
+      cx.strokeStyle = 'rgba(120,70,230,' + (.16 + .1 * pw) + ')'; cx.lineWidth = 2.2; cx.beginPath(); cx.moveTo(wx, wy);
+      cx.bezierCurveTo(wx + sd * 14 + Math.sin(t * 1.4 + i) * 6, wy + 16, wx + sd * 8 + Math.cos(t * 1.1 + i) * 8, wy + 34, wx + sd * 16, wy + 52 + Math.sin(t + i) * 5); cx.stroke();
+    }
+    // head: turns toward the enemy while it strokes (lk), a slow tilt, two white eyes
+    const hx = EX + fd * (4 + 5 * lk) + Math.sin(t * .8) * 1.5, hy = SY - 38 + Math.sin(t * 1.1) * 1.6 + 3 * lk, hr = 17;
+    cx.fillStyle = '#04020a'; cx.beginPath(); cx.moveTo(hx - 9, hy + hr - 3); cx.lineTo(EX - 12, SY - 4); cx.lineTo(EX + 12, SY - 4); cx.lineTo(hx + 9, hy + hr - 3); cx.fill();   // neck
+    cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.fill(); cx.strokeStyle = 'rgba(150,100,255,.45)'; cx.lineWidth = 1.3; cx.stroke();
+    cx.save(); cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.clip();
+    for(let i = 0; i < 8; i++){ const a = r() * 6.28, d = r() * hr * .85; cx.fillStyle = 'rgba(210,190,255,' + (.2 + .3 * Math.sin(t * 2 + i)) + ')'; cx.beginPath(); cx.arc(hx + Math.cos(a) * d, hy + Math.sin(a) * d, .7, 0, 7); cx.fill(); }
+    const sh = cx.createRadialGradient(hx - fd * 3, hy - 3, 2, hx, hy, hr); sh.addColorStop(0, 'rgba(60,20,150,.0)'); sh.addColorStop(1, 'rgba(0,0,0,.5)'); cx.fillStyle = sh; cx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+    cx.restore();
+    const e1 = {x:hx + fd * 4.2, y:hy - 2.6}, e2 = {x:hx + fd * 11, y:hy - 3};                                    // pupil-less white eyes, brighter when powered
+    [[e1, 4.6, 3, 17], [e2, 2.9, 2.4, 12]].forEach(([e, rx, ry, gr]) => {
+      const gg = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, gr); gg.addColorStop(0, 'rgba(255,255,255,' + (.28 + .2 * pw) + ')'); gg.addColorStop(1, 'rgba(200,180,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(e.x, e.y, gr, 0, 7); cx.fill();
+      cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(e.x, e.y, rx, ry, fd * -.16, 0, 7); cx.fill();
+    });
+    return {hx, hy};
+  };
+  // where everything of the entity is this frame (shared by fxBack = body + holding arm and fx = stroking arm + fingers). null = not on screen.
+  const entGeo = (f, S) => {
+    const o = S.target, d = S.d; if(!o || S.alpha <= 0 || S.rise <= 0) return null;
+    const b = S.b || 1, fd = -b, ex = S.x, ec = o.y - o.h / 2, EX = ex + b * 62, dy = (1 - S.rise) * 205, SY = ec - 100 + dy, gy = S.hasGround ? S.gy : S.y0 + 2;
+    const sp = S.sp || 0, ph = (f.A && f.A.ph) || 0;
+    const top = ec - o.h * .5 - 24 + dy, bot = ec + o.h * .25 + dy, hdY = ec - o.h * .35 + dy;
+    let hx = ex - b * 4, hy = top - 14 + Math.sin(S.t * 2.1) * 3, curl = .15, spread = .22, sway = .2, rot = Math.PI / 2 - b * .25, press = S.press || 0;
+    if(ph >= 3 && ph <= 4){                                                                                    // the hand clamps the head of the STRETCHED enemy and rides its top as it grows / snaps back
+      const sy = o.capSY || 1; hy = o.y - o.h * sy - 23; hx = ex; curl = .95; spread = .1; sway = .02; rot = Math.PI / 2;
+    }
+    const hold = {x:ex, y:o.y + 5 + dy};                                                                       // palm under the enemy's feet
+    const sh1 = {x:EX + fd * 12, y:SY + 8}, sh2 = {x:EX - fd * 12, y:SY + 8};
+    const kH = ik(sh1.x, sh1.y, hold.x + b * 22, hold.y, 78, 78, fd), kS = ik(sh2.x, sh2.y, hx - Math.cos(rot) * 22, hy - Math.sin(rot) * 22, 84, 84, fd);
+    return {o, b, fd, ex, ec, EX, SY, gy, dy, hold, sh1, sh2, kH, kS, hx:kS.hx, hy:kS.hy, rot, curl, spread, sway, ph, sp, pw:S.t >= S.c2 ? 1 : .5};
   };
 
   // ================= COSMIC HELPERS =================
@@ -253,8 +331,8 @@
     let tg = 0; const A = f.A;
     if(f.atk > 0 && A){ if(A.skill) tg = 1; else if(A.chg > 0 || f.charging) tg = .55 + .4 * clamp((f.chg || 0) / 1.2, 0, 1); else tg = .3; }
     else if(f.charging) tg = .5 + .4 * clamp((f.chg || 0) / 1.2, 0, 1);
-    if(f.vclaw && f.vclaw.d && f.vclaw.t < (f.vclaw.d.cast || .45) + (f.vclaw.d.swipe || .18) + .3) tg = Math.max(tg, .85);
-    if(f.uhand && f.uhand.t < f.uhand.total) tg = Math.max(tg, .9);
+    if(f.sing && f.sing.d && f.sing.t < (f.sing.d.cast || .4) + (f.sing.d.form || .3) + (f.sing.d.pull || .9) + .3) tg = Math.max(tg, .85);
+    if(f.uent && f.uent.t < f.uent.total) tg = Math.max(tg, .9);
     if(f.afterimg) tg = Math.max(tg, .6);
     const last = f._ut == null ? t : f._ut, dt = clamp(t - last, 0, .05); f._ut = t;
     const cur = f._ui || 0; return f._ui = cur + (tg - cur) * Math.min(1, dt * (tg > cur ? 9 : 3.5));
@@ -348,11 +426,11 @@
 
     foot(){},                                                       // no feet
     // cast 2 uses the FAR (right) arm: draw it on top of the body so you can see it. Cast 3 uses both.
-    farFront: f => f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'abysshand')),
+    farFront: f => f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress')),
 
     // soft while he coils (floppy, ghost-like), very stiff at the release (snap), medium after
     spring(p, A){
-      if(A.skill) return (A.skill === 'abysshand' && A.ph === 3) ? {k:600, d:36} : {k:240, d:22};   // Umbra's skills: smooth, the ultimate slam snaps
+      if(A.skill) return (A.skill === 'caress' && A.ph === 5) ? {k:600, d:36} : {k:240, d:22};   // Umbra's skills: smooth, the ultimate throw snaps
       if(A.chg > 0){
         if(p <= CP + .004) return {k:130, d:14};                       // holding the charge: soft, heavy
         if(A.cl > 0 && p > .38 && p < .62) return {k:460, d:30};       // throw: snap
@@ -364,8 +442,8 @@
     },
 
     attack(tg, p, A, K){
-      if(A.skill === 'voidclaw'){ keyPose(tg, p, CLAW, K); return; }
-      if(A.skill === 'abysshand'){ ultPose(tg, A); return; }
+      if(A.skill === 'singularity'){ keyPose(tg, p, SINGP, K); return; }
+      if(A.skill === 'caress'){ ultPose(tg, A); return; }
       if(A.chg > 0 && p <= CP + .004){                                  // CHARGE HOLD: both hands above the head, leaning back, looking up at the sphere. Deeper the longer you hold.
         const L = A.cl || 0;
         Object.assign(tg, {aN:2.6, eN:.55, aF:2.45, eF:.7, lean:-.15 - .12 * L, head:.28 + .1 * L, tN:.3, tF:-.3});
@@ -409,7 +487,7 @@
     torso(cx, S, B, P, white){
       const F = S._F; if(!F) return;
       const f = F.f, t = F.t, I = F.I, D = F.D, L = F.L;
-      if(!white && !(f.atk > 0 && ((f.A && f.A.step) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'abysshand')))){     // far arm behind the body (same test as farFront above)
+      if(!white && !(f.atk > 0 && ((f.A && f.A.step) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress')))){     // far arm behind the body (same test as farFront above)
         armCosmic(cx, F, S.aF, ARM.uw, ARM.fw, ARM.hr, null, CR_FF, 3);
       }
       const fr = [-.8 * D, -.55 * D, -.28 * D, 0, L * .25, L * .55, L - 4, L + 1.5, L + 5.5];
@@ -459,7 +537,7 @@
       f.handW = {N:{x:f.x + f.face * S.aN.hand.x, y:f.y + S.aN.hand.y}, F:{x:f.x + f.face * S.aF.hand.x, y:f.y + S.aF.hand.y}};
       const F = S._F, I = f._ui || 0;
       if(F && !(f.flash > 0)){
-        const farFront = f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'abysshand'));
+        const farFront = f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress'));
         tendrils(cx, F, true);
         if(farFront) armCosmic(cx, F, S.aF, ARM.uw, ARM.fw, ARM.hr, null, CR_FF, 3);
         armCosmic(cx, F, S.aN, ARM.uw, ARM.fw, ARM.hr, CR_NU, CR_NF, 1);
@@ -480,7 +558,7 @@
       }
 
       // ---- cast glow + charge ----
-      if(f.atk > 0 && f.A && f.A.skill){   // Void Claw / Hand of the Abyss: both hands glow violet
+      if(f.atk > 0 && f.A && f.A.skill){   // Singularity / Abyssal Caress: both hands glow violet
         [S.aN.hand, S.aF.hand].forEach(hd => { const g = cx.createRadialGradient(hd.x, hd.y, 1, hd.x, hd.y, 15); g.addColorStop(0, 'rgba(170,120,255,.85)'); g.addColorStop(1, 'rgba(170,120,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(hd.x, hd.y, 15, 0, 7); cx.fill(); });
       }
       if(f.atk > 0 && f.A && !f.A.skill){
@@ -525,52 +603,88 @@
       }
     },
 
-    // EFFECTS UNDER the bodies (arena.js calls fxBack(cx, f, t) for every fighter of this hero): Shadow Step afterimage, Void Claw ground mark, Hand of the Abyss rift + arm + palm
+    // EFFECTS UNDER the bodies (arena.js calls fxBack(cx, f, t) for every fighter of this hero): Shadow Step afterimage, Singularity ground mark, Abyssal Caress rift + the entity's body and holding hand
     fxBack(cx, f, t){
       const ai = f.afterimg; if(ai) ghost(cx, ai.x, ai.y, ai.face, (1 - ai.t / ai.life) * .8, t);
-      const C = f.vclaw;
-      if(C && C.t < (C.d.cast || .45)){                                // the marked spot: a pulsing dark circle on the ground
-        const k = C.t / (C.d.cast || .45), rx = C.d.halfW * (.5 + .6 * k), pu = .6 + .4 * Math.sin(t * 22);
-        cx.fillStyle = 'rgba(40,12,100,' + (.35 + .3 * k) + ')'; cx.strokeStyle = 'rgba(143,107,255,' + pu + ')'; cx.lineWidth = 2.5;
-        cx.beginPath(); cx.ellipse(C.x, C.gy - 2, rx, rx * .26, 0, 0, 7); cx.fill(); cx.stroke();
-        cx.strokeStyle = 'rgba(143,107,255,.5)'; cx.lineWidth = 1.5; for(let i = 0; i < 5; i++){ const a = i * 1.26 + 4 * k; cx.beginPath(); cx.moveTo(C.x + Math.cos(a) * rx * .2, C.gy - 2 + Math.sin(a) * rx * .05); cx.lineTo(C.x + Math.cos(a) * rx * .9, C.gy - 2 + Math.sin(a) * rx * .24); cx.stroke(); }
+      const C = f.sing;
+      if(C){                                                           // SINGULARITY: the marked spot, then the ground swirling in toward the hole
+        const d = C.d, tc = d.cast || .4, tf = tc + (d.form || .3), tcol = tf + (d.pull || .9);
+        if(C.t < tcol){
+          const k = Math.min(1, C.t / tc), pu = .6 + .4 * Math.sin(t * 22), R = d.radius * (C.t < tc ? .5 + .5 * k : 1), al = C.t < tc ? .35 + .3 * k : .5;
+          cx.fillStyle = 'rgba(40,12,100,' + al + ')'; cx.strokeStyle = 'rgba(143,107,255,' + pu + ')'; cx.lineWidth = 2.5;
+          cx.beginPath(); cx.ellipse(C.x, C.gy - 2, d.blastR * (.7 + .3 * k), d.blastR * (.7 + .3 * k) * .26, 0, 0, 7); cx.fill(); cx.stroke();
+          if(C.t >= tc){                                               // the pull zone: arcs of light sliding inward along the ground
+            cx.strokeStyle = 'rgba(143,107,255,.28)'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, R, R * .26, 0, 0, 7); cx.stroke();
+            for(let i = 0; i < 9; i++){ const u = (t * 1.6 + i / 9) % 1, rr = R * (1 - u) + 6, a = i * 2.4 + u * 2.5; cx.strokeStyle = 'rgba(190,150,255,' + (.55 * Math.sin(u * 3.14)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, rr, rr * .26, 0, a, a + .7); cx.stroke(); }
+          }
+        }
       }
-      const S = f.uhand;
+      const S = f.uent;
       if(S && S.riftK > 0){
         const rx = 112 * S.riftK, ry = 27 * S.riftK, X = S.x, Y = S.gy;
         const g = cx.createRadialGradient(X, Y, 4, X, Y, rx); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(.7, 'rgba(40,10,100,.85)'); g.addColorStop(1, 'rgba(106,60,255,0)');
         cx.fillStyle = g; cx.beginPath(); cx.ellipse(X, Y, rx, ry, 0, 0, 7); cx.fill();
         cx.strokeStyle = 'rgba(143,107,255,' + (.6 + .3 * Math.sin(t * 12)) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(X, Y, rx * .92, ry * .92, 0, 0, 7); cx.stroke();
         cx.strokeStyle = 'rgba(190,160,255,.5)'; cx.lineWidth = 1.6; for(let i = 0; i < 3; i++){ cx.beginPath(); cx.ellipse(X, Y, rx * (.3 + .2 * i), ry * (.3 + .2 * i), 0, t * 3 + i * 2, t * 3 + i * 2 + 2.2); cx.stroke(); }
-        if(S.t >= S.c1 && S.alpha > 0){                                // arm + palm (the enemy is drawn on top of this, then the fingers)
-          const j = S.t >= S.c4 && S.t < S.c5 ? (Math.random() - .5) * 4 : 0;
-          cx.save(); cx.globalAlpha = S.alpha; cx.translate(j, 0); arm(cx, X, S.hy, Y + 4, 58, t); hand(cx, X, S.hy, 1.6, S.curl, 0, 'back'); cx.restore();
-          cx.fillStyle = 'rgba(10,4,30,.96)'; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.fill();     // the near lip of the rift covers the base of the arm
+        const G2 = entGeo(f, S);
+        if(G2){                                                        // the entity: body + head + holding arm + the palm under the enemy. Clipped at the ground, so it RISES out of the rift.
+          cx.save(); cx.beginPath(); cx.rect(X - 260, -900, 520, Y + 5 + 900); cx.clip();
+          cx.globalAlpha = S.alpha;
+          const I = G2.ph >= 3 && G2.ph <= 4 ? 1 : .5;
+          armDraw(cx, G2.sh1.x, G2.sh1.y, G2.kH, t, 0);                  // the holding arm is the FAR one: drawn BEHIND the body, so the chest covers its shoulder
+          entBody(cx, G2.EX, G2.SY, G2.gy, G2.fd, t, G2.ph === 3 ? 1 : G2.ph === 4 ? .6 : 0, I);
+          holdHand(cx, G2.hold.x, G2.hold.y, G2.b, 0, t, 'back');
+          cx.restore();
+          cx.fillStyle = 'rgba(10,4,30,.96)'; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.fill();     // the near lip of the rift covers the base of the column
           cx.strokeStyle = 'rgba(143,107,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.stroke();
         }
       }
     },
-    // EFFECTS OVER the bodies: the Void Claw (the whole claw) and the fingers of the Hand of the Abyss
+    // EFFECTS OVER the bodies: the black hole of the Singularity, and the entity's two hands on the enemy (the fingers closed around them + the stroking arm)
     fx(cx, f, t){
-      const C = f.vclaw;
-      if(C && C.t >= (C.d.cast || .45)){
-        const d = C.d, tc = d.cast || .45, ts = d.swipe || .18, u = clamp((C.t - tc) / ts, 0, 1), e = u * u * (3 - 2 * u), end = C.t - tc - ts - (d.linger || 1);
-        const sink = end > 0 ? clamp(end / .25, 0, 1) : 0, rise = e * (1 - sink * .55), al = 1 - sink, s = d.halfW / 34;
-        cx.globalAlpha = al;
-        cx.fillStyle = 'rgba(10,4,30,.9)'; cx.strokeStyle = 'rgba(143,107,255,.9)'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, d.halfW * 1.15, d.halfW * .3, 0, 0, 7); cx.fill(); cx.stroke();   // the broken ground
-        const by = C.gy - 78 * rise;
-        arm(cx, C.x, by, C.gy, 46, t);
-        hand(cx, C.x, by, s, .12 + .3 * e - .1 * sink, C.dir * (-.55 + .85 * e), undefined);
-        cx.globalAlpha = 1;
+      const C = f.sing;
+      if(C){
+        const d = C.d, tc = d.cast || .4, tf = tc + (d.form || .3), tcol = tf + (d.pull || .9);
+        if(C.t >= tc && C.t < tcol + .4){
+          const x = C.x, y = C.cy + Math.sin(t * 6) * 1.5;
+          const grow = clamp((C.t - tc) / (d.form || .3), 0, 1), col = C.t >= tcol ? clamp((C.t - tcol) / .3, 0, 1) : 0;   // grows, then (after the collapse) the flash
+          if(col > 0){                                                 // COLLAPSE: a white-violet flash and a ring racing outward
+            const R = d.blastR * (.4 + col * .9), g = cx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(255,255,255,' + (.9 * (1 - col)) + ')'); g.addColorStop(.4, 'rgba(160,110,255,' + (.6 * (1 - col)) + ')'); g.addColorStop(1, 'rgba(100,50,240,0)');
+            cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, R, 0, 7); cx.fill();
+          }else{
+            const pull = clamp((C.t - tf) / (d.pull || .9), 0, 1), r = (8 + 9 * pull) * smoothU(grow);
+            const gl = cx.createRadialGradient(x, y, r * .5, x, y, r * 4.2); gl.addColorStop(0, 'rgba(120,70,255,.55)'); gl.addColorStop(1, 'rgba(120,70,255,0)'); cx.fillStyle = gl; cx.beginPath(); cx.arc(x, y, r * 4.2, 0, 7); cx.fill();
+            for(let i = 0; i < 16; i++){                               // motes spiral in; the closer, the faster and brighter
+              const u = (t * (1.1 + pull) + i / 16) % 1, rr = (d.radius * .8 * (1 - u) + r * 1.4) * (.4 + .6 * grow), a = t * 5 + i * 1.7 + u * 4;
+              cx.fillStyle = 'rgba(205,180,255,' + (.7 * Math.sin(u * 3.14) * grow) + ')'; cx.beginPath(); cx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr * .45, 1 + 1.2 * u, 0, 7); cx.fill();
+            }
+            cx.save(); cx.translate(x, y); cx.rotate(-.28);            // accretion disk: back half, the hole, front half
+            cx.strokeStyle = 'rgba(200,170,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(0, 0, r * 2.5, r * .6, 0, Math.PI, 7); cx.stroke();
+            cx.fillStyle = '#020104'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill(); cx.strokeStyle = 'rgba(210,185,255,.9)'; cx.lineWidth = 1.6; cx.stroke();
+            cx.strokeStyle = 'rgba(235,220,255,.95)'; cx.lineWidth = 2.6; cx.beginPath(); cx.ellipse(0, 0, r * 2.5, r * .6, 0, 0, Math.PI); cx.stroke();
+            cx.restore();
+          }
+        }
       }
-      const S = f.uhand;
+      const S = f.uent;
       if(S && S.t >= S.c1 && S.alpha > 0){
-        const j = S.t >= S.c4 && S.t < S.c5 ? (Math.random() - .5) * 4 : 0;
-        cx.globalAlpha = S.alpha; cx.translate(j, 0); hand(cx, S.x, S.hy, 1.6, S.curl, 0, 'front'); cx.globalAlpha = 1;
+        const G2 = entGeo(f, S);
+        if(G2){
+          cx.save(); cx.beginPath(); cx.rect(S.x - 300, -900, 600, G2.gy + 5 + 900); cx.clip(); cx.globalAlpha = S.alpha;
+          holdHand(cx, G2.hold.x, G2.hold.y, G2.b, clamp(S.t < S.c2 ? 0 : S.t < S.c3 ? (S.t - S.c2) / (S.d.lift) : 1, 0, 1) * (G2.ph >= 5 ? clamp(1 - (G2.ph === 5 ? (f.A.pp || 0) * 3 : 1), 0, 1) : 1), t, 'front');
+          if(G2.ph === 3 || (G2.ph === 4 && (f.A.pp || 0) < .7)){        // strain: flickering threads of void between the two hands, brighter as they are pulled apart
+            const o2 = G2.o, sy = o2.capSY || 1, str = clamp((sy - 1) / (S.d.stretch || .9), 0, 1), yb = o2.y, yt = o2.y - o2.h * sy;
+            for(let i = 0; i < 4; i++){ const xx = G2.ex + (i - 1.5) * 7 + Math.sin(t * 40 + i * 2) * 1.5; cx.strokeStyle = 'rgba(210,180,255,' + ((.25 + .5 * Math.abs(Math.sin(t * 17 + i))) * str) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(xx, yb); cx.lineTo(xx + Math.sin(t * 30 + i) * 2, yt); cx.stroke(); }
+          }
+          armDraw(cx, G2.sh2.x, G2.sh2.y, G2.kS, t, .5);
+          caressHand(cx, G2.hx, G2.hy, G2.rot, 1, G2.spread, G2.curl, G2.sway, t);
+          cx.restore(); cx.globalAlpha = 1;
+        }
       }
     },
 
     // the flying sphere (arena.js calls this; s = {x, y, r, vx, age, kind}). Dark core, bright violet rim, tail, orbiting motes. Bigger for the combined cast.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1, big = s.kind >= 2, pulse = 1 + Math.sin(s.age * 18) * .06;
       const r = s.r * pulse, tail = r * (big ? 4.5 : 3.5);

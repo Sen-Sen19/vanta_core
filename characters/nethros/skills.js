@@ -2,7 +2,7 @@
 // He stays planted (root) while casting. Press ATK again to keep the combo going: 1 small soul, 2 small soul, 3 BIG soul (knocks up, longer stun).
 // shot = {p, hand, r, speed, life}: p = swing progress when the soul leaves the hands (MUST match C in art.js = .5), hand 'B' = both hands,
 //   r = size px, speed = px/s, life = seconds it flies (speed x life = range).
-// No hold-to-charge yet (no chargeP / chargeShot). Skills and ultimate are empty for now.
+// No hold-to-charge yet (no chargeP / chargeShot). Skill I = SPECTRAL SCYTHE, skill II = SOUL SWARM, ultimate = FALLEN DESCENT, an AIMED angel dive (balance numbers: see balance.js).
 // TUNE HERE: dmg (main balance knob), speed + life (range), r (hit size), cd (fire rate).
 Characters.skills('nethros', {
   basic: {time:.6, cd:.6, root:true, noSlash:true, hitFrom:0, hitTo:0, dmg:.8, kbx:.3, kby:.2, stunx:1.2, shake:.4, hitstop:0,
@@ -25,31 +25,27 @@ Characters.skills('nethros', {
   //   + ARMOR DOWN: grows with the time they stay inside, from 0 up to `armMax` armor after `armRamp` s, and it resets when they leave (`leaveGrace` = a tiny delay so the edge does not flicker).
   //   (Armor numbers: Nethros 2, Miette 3, Titan 10, Paladin 12. Armor can go below 0 = they take MORE damage.)
   //   TUNE HERE: after, cast, dur, cd, speed, radius, fearEvery, fearChance, fearDur, armMax, armRamp.
-  hold: {name:'DREAD RITUAL', kind:'ritual', after:.22, cast:3, dur:5, cd:8, cancelCd:2, speed:.5, radius:190, r0:30, fearEvery:.7, fearChance:.35, fearDur:.45, armMax:6, armRamp:4, leaveGrace:.12, type:'Held key - Smoke aura',
-    desc:'HOLD ATK to activate it, then let go. He casts for 3 seconds, floating slowly and unable to attack, while a cloud of dark smoke grows around him. The smoke stays on him for 5 seconds in total (the last 2 seconds he can move and fight freely). Enemies inside it sometimes get scared and walk away for a moment, and their armor gets lower the longer they stay inside. The smoke does not go under the platform he stands on.'},
-  // SKILL I - GRAVEBOUND HANDS: no aim, straight ahead (the way he faces). He raises both arms (`time` s, rooted; a hit on him during the cast stops it). At `at` (0..1 of the cast) a horde of dark hands crawls out of the floor
-  //   in front of him in `clusters` groups of `perCluster` hands, spread over `spread` px. They crawl forward slowly (`speed` px/s) for `dist` px (or to the edge of the platform), then stay there clawing for `linger` s
-  //   and sink back down (`sink` s). While crawling, an enemy at floor level that touches them is hurt ONCE per cast (Death's Embrace counts) and knocked away in the crawl direction. `hh` = how high the hands reach (px of a
-  //   jump above the floor that still gets hit). TUNE HERE: dmg (main balance knob), kbx / kby / stunx (knockback), dist + speed (range + how slow), linger, cd.
+  hold: {name:'DREAD RITUAL', kind:'ritual', after:.22, cast:2.4, dur:5.4, cd:10, cancelCd:2, speed:.5, radius:190, r0:30, fearEvery:.7, fearChance:.35, fearDur:.45, armMax:6, armRamp:4, leaveGrace:.12, type:'Held key - Smoke aura',
+    desc:'HOLD ATK to activate it, then let go. He casts for 2.4 seconds, floating slowly and unable to attack, while a cloud of dark smoke grows around him. The smoke stays on him for 5.4 seconds in total (the last 3 seconds he can move and fight freely). Enemies inside it sometimes get scared and walk away for a moment, and their armor gets lower the longer they stay inside. The smoke does not go under the platform he stands on.'},
+  // SKILL I - SPECTRAL SCYTHE (kind spectralscythe, aim:true): drag (PC: mouse) to aim, a tap throws it at the enemy. A spinning scythe flies out `range` px at `speed` px/s, turns round (also on a pillar) and comes back to his hands at 1.2x speed.
+  //   It hurts every enemy it touches once on the way OUT (`out`) and once on the way BACK (`back`); the trip back DRAGS them toward him (kbx pulls). hitR = how big the blade hits (px). time = cast.
+  //   TUNE HERE: out.dmg / back.dmg (damage), range + speed, cd.
+  // SKILL II - SOUL SWARM (kind soulswarm, no aim): `count` souls circle him for `orbit` s, then fly off `gap` s apart and HOME in on the nearest enemy (turn = how sharply they steer, speed px/s, life = seconds before they fade). Each soul hurts once (`hit`).
+  //   TUNE HERE: count, hit.dmg, speed, turn, cd.
   skills: [
-    {name:'GRAVEBOUND HANDS', kind:'gravebound', cd:8, time:.7, at:.55, clusters:6, perCluster:4, spread:110, dist:380, speed:170, linger:.8, sink:.5, hh:60, dmg:1.2, kbx:.5, kby:.35, stunx:1.2, shake:0, hitstop:0,
-     failTxt:'ON THE GROUND', type:'Ground wave - crawling hands',
-     desc:'He raises both arms and a horde of dark demonic hands claws its way out of the floor in front of him. They crawl forward slowly in clusters, hurting and throwing back every enemy they catch on the floor (each enemy only once per cast). Jump over them to avoid it. They stop after a fixed distance, linger for a moment still clawing, then sink back into the ground.'},
-    // SKILL II - RISE OF THE DAMNED: summons 3 skeleton warriors from the ground surrounding Nethros.
-    // 1. Swordsman: fast melee sword strikes.
-    // 2. Spearman: longer-range spear thrusts.
-    // 3. Axeman: slow, heavy axe swings with higher damage.
-    // Each skeleton has individual HP and independently tracks down and attacks nearby enemies. When their target is eliminated, they search for another nearby enemy.
-    // They disappear when their HP reaches zero or when their 16s summon duration expires. Skill cooldown starts immediately after summoning. Only 3 skeletons can exist at a time (resummoning replaces the previous group).
-    {name:'RISE OF THE DAMNED', kind:'damned', aim:false, cd:16, time:.5, at:.35, dur:16, failTxt:'ON THE GROUND',
-     type:'Summon - 3 Skeleton Warriors',
-     desc:'He raises his arms and summons 3 skeleton warriors from the earth surrounding him: a fast Swordsman, a long-range Spearman, and a heavy-hitting Axeman. Each has individual HP and independently hunts nearby enemies. When their target is eliminated, they search for the next. Skeletons disappear when destroyed or when their timer expires. Resummoning replaces previous skeletons.'}
+    {name:'SPECTRAL SCYTHE', kind:'spectralscythe', aim:true, cd:8, time:.45, range:400, speed:720, hitR:34, dmg:1.6,   // (dmg here = out + back, only for the info panel; the real numbers are out / back)
+      out:{dmg:1, kbx:.4, kby:.3, stunx:1, shake:1, hitstop:.05}, back:{dmg:.6, kbx:.9, kby:.1, stunx:.8, shake:.5, hitstop:.03},
+      type:'Aimed boomerang', desc:'Aim and throw a giant spectral scythe. It spins out up to 400 px, turns round and flies back to his hands, cutting every enemy on the way out and again on the way back. The return trip drags enemies toward him. It also turns round when it hits a pillar. A tap throws it straight at the enemy.'},
+    {name:'SOUL SWARM', kind:'soulswarm', aim:false, cd:10, time:.5, count:5, orbit:.45, gap:.12, speed:560, turn:5, life:2.6, dmg:1.75,   // (dmg here = 5 x hit, only for the info panel)
+      hit:{dmg:.35, kbx:.25, kby:.15, stunx:.6, shake:.3, hitstop:.02},
+      type:'Homing souls', desc:'He calls 5 souls that circle him for a moment and then race out one after another, curving after the nearest enemy wherever it goes. Each soul that connects deals damage and a small flinch. Hard to dodge, but weak on its own: they all need to land.'}
   ],
-  // ULTIMATE - FALLEN DESCENT: Nethros launches himself extremely high above the arena, becoming completely invulnerable.
-  // He disappears briefly into the dark heavens before descending like a fallen angel at blinding speed, crashing into the ground.
-  // The impact creates a massive circular dark shockwave expanding outward in all directions, dealing heavy damage and knocking enemies back.
-  // Fully benefits from Death's Embrace.
-  ultimate: {name:'FALLEN DESCENT', kind:'fallendescent', aim:false, cd:42, failCd:15, time:1.8, ascend:.4, vanish:.35, descend:.4, recover:.45, radius:240, dmg:3.4, kbx:1.4, kby:1.0, stunx:1.5, shake:3, hitstop:.12,
-    type:'Sky Dive - Dark Shockwave',
-    desc:"He launches himself high above the arena, completely invulnerable. He vanishes briefly before descending like a dark fallen angel at extreme speed, crashing into the ground. A massive circular dark shockwave erupts outward in all directions, dealing heavy damage with strong knockback. Fully benefits from Death's Embrace."}
+  // ULTIMATE - FALLEN DESCENT (aim:true): AIM where he lands (PC: mouse, then click / phone: drag the button, a tap = at the enemy). `range` = how far sideways you can aim (px).
+  //   He turns into a WHITE ANGEL (wings spread), shoots up out of the arena (ascend s) and is invulnerable the whole dive. While he is up there (ascend + vanish) you can still slide the landing spot
+  //   with LEFT / RIGHT (`steer` px/s). Then he falls as a white angel (descend s) and crashes: the angel falls, the black REAPER stands up in a BLACK aura (recover s) and a BLACK shockwave
+  //   (radius px) hurts everyone inside. Fully benefits from Death's Embrace. A pit under the aimed spot = no cast (failTxt).
+  //   TUNE HERE: range, steer, ascend / vanish / descend / recover (phase times; time = their sum), radius, dmg, kbx / kby / stunx, cd.
+  ultimate: {name:'FALLEN DESCENT', kind:'fallendescent', aim:true, range:460, steer:280, failTxt:'NO GROUND THERE', cd:42, failCd:15, time:2.22, ascend:.5, vanish:.55, descend:.32, recover:.85, radius:240, dmg:3.4, kbx:1.4, kby:1.0, stunx:1.5, shake:3, hitstop:.12,
+    type:'Aimed dive - Black Shockwave',
+    desc:"AIM where he lands. He turns into a white angel with spread wings and shoots up out of the arena, completely invulnerable (you can still slide the landing spot with left / right while he is in the sky). He falls like a white angel, and when he hits the ground the angel falls apart: the black reaper rises again in a black aura, and a massive black shockwave erupts in every direction with heavy damage and strong knockback. Fully benefits from Death's Embrace."}
 });

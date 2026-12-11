@@ -411,10 +411,39 @@
       }
     },
 
+    // looks only: arena.js calls these. shotHit = where a bullet lands on an enemy. shotTrail = smoke / sparks behind a flying shot (once per frame).
+    shotHit(s, o, G){
+      if(typeof CFX === 'undefined') return;
+      const d = s.vx > 0 ? 1 : -1;
+      if(s.kind === 'sniper') CFX.impact(s.x, s.y, d, 2, '#ffd77a');
+      else if(s.crit) CFX.impact(s.x, s.y, d, 1, '#ff6a4a');
+      else if(s.kind === 3) CFX.impact(s.x, s.y, d, 1);
+      else CFX.impact(s.x, s.y, d, 0);
+    },
+    shotTrail(s, dt, G){
+      if(typeof CFX === 'undefined') return;
+      s.trT = (s.trT || 0) - dt; if(s.trT > 0) return;
+      const rd = (a, b) => a + Math.random() * (b - a);
+      if(s.kind === 'bomb'){ s.trT = .028; CFX.smoke(s.x, s.y, rd(-20, 20), rd(-20, 20), 3, 10, .45, .3, '120,110,100'); CFX.spark(s.x, s.y, -s.vx * .1 + rd(-60, 60), -(s.vy || 0) * .1 + rd(-90, 30), .3, Math.random() < .5 ? AMBER : AMBER_L, .04, 500); }
+      else if(s.kind === 'sniper'){ s.trT = .016; CFX.spark(s.x, s.y, rd(-30, 30), rd(-70, 70), .25, AMBER_L, .02, 0); if(Math.random() < .35) CFX.ring(s.x, s.y, 3, 22, .18, 'rgba(255,230,160,.8)', 1.5, 3.2); }
+      else if(s.crit){ s.trT = .03; CFX.spark(s.x, s.y, rd(-40, 40), rd(-60, 60), .25, '#ff6a4a', .03, 200); }
+      else if(s.kind === 're'){ s.trT = .045; CFX.spark(s.x, s.y, rd(-30, 30), rd(-40, 40), .2, AMBER, .03, 300); }
+    },
     // the flying bullet (arena.js calls this; s = {x, y, r, vx, age, kind, cl}). cl > 0 = snipe bullet.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1;
       if(s.kind === 'bomb'){                                                         // EXPLOSIVE SHOT shell: spinning charcoal shell, green band, golden amber energy core + amber tail
+        if(s.tx != null){                                                          // where it will land: a pulsing footprint of the blast + a ring that closes in as the shell falls (delete this block to hide it)
+          const R = s.blast || 70, kk = clamp(s.age / (s.T || 1), 0, 1), pu = .5 + .5 * Math.sin(t * 16);
+          cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+          cx.fillStyle = 'rgba(255,120,30,' + (.07 + .1 * kk) + ')'; cx.beginPath(); cx.ellipse(s.tx, s.ty - 2, R, R * .24, 0, 0, 7); cx.fill();
+          cx.strokeStyle = 'rgba(255,150,50,' + (.35 + .3 * pu) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(s.tx, s.ty - 2, R, R * .24, 0, 0, 7); cx.stroke();
+          cx.strokeStyle = 'rgba(255,224,150,.85)'; cx.lineWidth = 1.6; cx.beginPath(); cx.ellipse(s.tx, s.ty - 2, Math.max(2, R * (1 - kk * .85)), Math.max(1, R * .24 * (1 - kk * .85)), 0, 0, 7); cx.stroke();
+          cx.beginPath(); cx.moveTo(s.tx - 9, s.ty - 2); cx.lineTo(s.tx + 9, s.ty - 2); cx.moveTo(s.tx, s.ty - 4.5); cx.lineTo(s.tx, s.ty + .5); cx.stroke();
+          cx.restore();
+        }
+        { const gl = cx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 3.2); gl.addColorStop(0, 'rgba(255,200,90,.55)'); gl.addColorStop(1, 'rgba(255,140,30,0)'); cx.save(); cx.globalCompositeOperation = 'lighter'; cx.fillStyle = gl; cx.beginPath(); cx.arc(s.x, s.y, s.r * 3.2, 0, 7); cx.fill(); cx.restore(); }   // heat glow
         const sp = Math.hypot(s.vx, s.vy || 0) || 1, tx = s.x - s.vx / sp * 26, ty = s.y - (s.vy || 0) / sp * 26;
         const g = cx.createLinearGradient(s.x, s.y, tx, ty); g.addColorStop(0, 'rgba(242,177,58,.8)'); g.addColorStop(1, 'rgba(242,177,58,0)');
         cx.strokeStyle = g; cx.lineWidth = s.r * 1.6; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(s.x, s.y); cx.lineTo(tx, ty); cx.stroke();
@@ -425,6 +454,15 @@
         cx.fillStyle = Math.sin(s.age * 40) > 0 ? GW : AMBER_L; cx.beginPath(); cx.arc(0, 0, s.r * .2, 0, 7); cx.fill();
         cx.fillStyle = BRASS; cx.fillRect(-1, -s.r - 3, 2, 3);
         cx.fillStyle = Math.sin(s.age * 50) > 0 ? GW : AMBER; cx.beginPath(); cx.arc(0, -s.r - 3.5, 1.7, 0, 7); cx.fill();
+        cx.restore();
+        return;
+      }
+      if(s.kind === 're'){                                                           // RECOIL ESCAPE bullet: a short green-to-amber tracer with a hot white head and a glowing halo
+        const tail = 54, w = 2.2, g = cx.createLinearGradient(s.x, s.y, s.x - d * tail, s.y);
+        g.addColorStop(0, 'rgba(255,243,204,.95)'); g.addColorStop(.3, 'rgba(242,177,58,.7)'); g.addColorStop(1, 'rgba(51,96,63,0)');
+        cx.save(); cx.globalCompositeOperation = 'lighter';
+        cx.fillStyle = g; cx.beginPath(); cx.moveTo(s.x, s.y - w); cx.lineTo(s.x - d * tail, s.y); cx.lineTo(s.x, s.y + w); cx.closePath(); cx.fill();
+        const hg = cx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 9); hg.addColorStop(0, 'rgba(255,250,225,.9)'); hg.addColorStop(1, 'rgba(242,177,58,0)'); cx.fillStyle = hg; cx.beginPath(); cx.arc(s.x, s.y, 9, 0, 7); cx.fill();
         cx.restore();
         return;
       }

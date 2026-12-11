@@ -19,12 +19,23 @@ const Characters = (() => {
       if(byId[c.id]) Object.assign(byId[c.id], c);
       else { byId[c.id] = c; list.push(c); }
     },
-    art(id, a){ ART[id] = a; },
+    art(id, a){
+      if(a && a.tiltShot && a.shot && !a._tilted){   // art.js tiltShot:true = AIMED basic shots (arena.js marks them s.aimed) fly at any angle: the shot drawing was written for a horizontal flight, so it is tilted along the real direction here
+        const s0 = a.shot;
+        a.shot = function(cx, s, t){
+          const r = s.aimed && s.vy ? Math.atan2(s.vy, Math.abs(s.vx)) * (s.vx < 0 ? -1 : 1) : 0;
+          if(!r) return s0.call(a, cx, s, t);
+          cx.save(); cx.translate(s.x, s.y); cx.rotate(r); cx.translate(-s.x, -s.y); s0.call(a, cx, s, t); cx.restore();
+        };
+        a._tilted = true;
+      }
+      ART[id] = a;
+    },
     skills(id, s){ SK[id] = s; },
     artOf: id => ART[id] || {},
     skillsOf(id){
       const s = SK[id] || {};
-      return {basic:{...BASIC, ...s.basic}, skills:s.skills || [], ultimate:s.ultimate || null, passive:s.passive || null, hold:s.hold || null};   // hold = the held-key attack (hold ATK), see aftertaste/skills.js
+      return {basic:{...BASIC, ...s.basic}, skills:s.skills || [], ultimate:s.ultimate || null, passive:s.passive || null, hold:s.hold || null, chain:s.chain || null};   // hold = the held-key attack (hold ATK), see aftertaste/skills.js | chain = optional combo-rule overrides (arena.js CHAIN)
     }
   };
 })();

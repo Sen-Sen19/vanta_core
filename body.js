@@ -108,6 +108,15 @@ const Body = (() => {
             tN:-.5*hs + fl*.3, kN:.5, tF:.5*hs - fl*.3, kF:.6};
   }
 
+  // AIMED BASIC ATTACK (ranged heroes). arena.js puts the aim on the attack: A.aimEl = elevation in radians (+ = up, 0 = level; he already faces the aim sideways), A.aimOn = it was really aimed.
+  // The shoulders turn up / down by that angle while the arms are out (from the wind-up to the end of the follow-through), the body leans / the head looks a little with it, then everything relaxes. A plain tap never gets here.
+  function aimLift(tg, p, A, keys){
+    const sp = (A.chargeShot && A.cl > 0 ? A.chargeShot.p : A.shot && A.shot.p) || .5, el = clamp(A.aimEl, -1.3, 1.4);
+    const w = keys(p, [[0, 0], [Math.max(.05, sp - .2), 1], [Math.min(.97, sp + .22), 1], [1, 0]]);
+    tg.aN += el * w; tg.aF += el * w;
+    tg.lean -= el * .1 * w; tg.head -= el * .22 * w;
+  }
+
   // ---- step the springs ----
   function step(f, r, t){
     const first = r.last == null, dt = first ? 0 : clamp(t - r.last, 0, .05);
@@ -122,10 +131,12 @@ const Body = (() => {
     else if(air){ tg = mixPose(RISE, FALL, clamp((f.vy + 300) / 600, 0, 1)); sp = SPRING.air; }
     else tg = mixPose(idlePose(t), runPose(r.phase), run);
     const po = Characters.artOf(f.c.id).pose;
-    if(po && !hurt && !air) po(tg, f, t, run, keys);     // a character can reshape its idle / walk stance: art.js pose(tg, f, t, run, keys)
+    if(po && !hurt && !air) po(tg, f, t, run, keys);
+    const ap = Characters.artOf(f.c.id).airPose; if(ap && !hurt && air) ap(tg, f, t, keys);   // a character can reshape its AIR pose (Vaelion's glide): art.js airPose(tg, f, t, keys)     // a character can reshape its idle / walk stance: art.js pose(tg, f, t, run, keys)
     if(atk && !hurt){
       const p = clamp(1 - f.atk / (f.A ? f.A.time : .28), 0, 1), ao = Characters.artOf(f.c.id).attack;
       if(ao) ao(tg, p, f.A || {}, keys); else attackOverlay(tg, p);   // a character can bring its own punch poses: art.js attack(tg, p, A, keys)
+      if(f.A && f.A.aimOn && f.A.aimEl != null && Characters.artOf(f.c.id).aimLift !== false) aimLift(tg, p, f.A, keys);   // RANGED HEROES, aimed basic shot: the arms (and a little of the body) follow the aim. art.js aimLift:false = this hero does it himself
       sp = SPRING.attack;
       const so = Characters.artOf(f.c.id).spring; if(so) sp = so(p, f.A || {}) || sp;   // a character can set its own spring per phase: art.js spring(p, A) -> {k, d}
     }

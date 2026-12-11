@@ -28,7 +28,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
   const rnd = i => { const x = Math.sin(i * 127.1 + 7.3) * 43758.5; return x - Math.floor(x); };
-  const NOWT = {t:0, h:.8, trail:0};         // behind() always runs first, so torso() / foot() (no time argument) read time + heat from here
+  const NOWT = {t:0, h:.8, trail:0, fn:0};         // behind() always runs first, so torso() / foot() (no time argument) read time + heat from here
   const K = (p, k) => Body.keys(p, k);
 
   // ---------- SMALL DRAWING HELPERS ----------
@@ -225,11 +225,16 @@
   function hamAngle(f, t){
     const dt = clamp(t - (f._ft === undefined ? t : f._ft), 0, .05); f._ft = t;
     let target = REST + Math.sin(t * 1.5) * .02, rate = 8, p = -1;
-    if(f.atk > 0 && !(f.stun > 0)){
+    if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'furnace'){   // FURNACE BLAST: the hammer hangs low, both arms are busy opening the furnace
+      target = REST - .25 + Math.sin(t * 22) * .03; rate = 8;
+    }else if(f.atk > 0 && !(f.stun > 0) && f.A && f.A.skill === 'forgearmor'){   // FORGE ARMOR: he holds the hammer high overhead while his armor heats up
+      p = clamp(1 - f.atk / f.A.time, 0, 1);
+      target = K(p, [[0, REST], [.3, 3.05], [.8, 3.05], [1, REST]]); target += Math.sin(t * 40) * .02 * Math.min(1, p * 3); rate = 9;
+    }else if(f.atk > 0 && !(f.stun > 0)){
       p = clamp(1 - f.atk / (f.A ? f.A.time : 1.4), 0, 1);
-      target = K(p, [[0, REST], [.14, 3.95], [.3, 4.7], [.42, 5.05], [.6, 5.05], [.7, 1.06], [.78, 1.02], [.84, 1.06], [1, REST]]);   // up and BACK behind him, hold, then over the top and down
+      target = K(p, [[0, REST], [.08, 3.5], [.22, 4.4], [.42, 5.05], [.52, 5.08], [.58, 5.5], [.6, 5.5], [.69, 1.04], [.73, .96], [.78, 1.06], [.86, 1.06], [1, REST]]);   // up and BACK behind him, hold, then over the top and down
       if(p > .42 && p < .6) target += Math.sin(t * 38) * .012 * (p > .5 ? 1.7 : 1);                                                      // the weight trembles at the top
-      rate = p < .6 ? 6.5 : (p < .8 ? 40 : 5);
+      rate = p < .58 ? 5.5 : (p < .8 ? 60 : 4);
     }
     f._th = f._th === undefined ? target : f._th + (target - f._th) * (1 - Math.exp(-dt * rate));
     return {th:f._th, p};
@@ -249,11 +254,11 @@
     const a = 1 - ip;
     cx.save();
     if(ip < .3){ cx.globalCompositeOperation = 'lighter'; glow(cx, x, -4, 40, '255,130,30', .55 * (1 - ip / .3)); cx.globalCompositeOperation = 'source-over'; }
-    for(let i = 0; i < 10; i++){ const dir = i % 2 ? 1 : -1, r = rnd(i + 90), px = x + dir * (6 + ip * (22 + i * 5 + r * 14)), py = -2 - ip * (4 + r * 8);
+    for(let i = 0; i < 14; i++){ const dir = i % 2 ? 1 : -1, r = rnd(i + 90), px = x + dir * (6 + ip * (34 + i * 6 + r * 18)), py = -2 - ip * (4 + r * 8);
       cx.fillStyle = 'rgba(92,78,72,' + (a * .42) + ')'; cx.beginPath(); cx.arc(px, py, 3 + ip * (4 + r * 3), 0, 7); cx.fill(); }
     for(let i = 0; i < 16; i++){ const ang = .3 + rnd(i + 5) * 2.54, sp = .5 + rnd(i + 17) * .7, px = x + Math.cos(ang) * ip * 46 * sp, py = -Math.sin(ang) * ip * 36 * sp + ip * ip * 24;
       cx.fillStyle = 'rgba(255,' + Math.round(140 + 100 * rnd(i)) + ',50,' + a + ')'; cx.fillRect(px, py, 1.6, 1.6); }
-    if(QUAKE){ cx.strokeStyle = 'rgba(255,140,40,' + (a * .75) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(x, -1, 8 + ip * 50, 1.5 + ip * 7, 0, 0, 7); cx.stroke();
+    if(true){ cx.strokeStyle = 'rgba(255,140,40,' + (a * .75) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(x, -1, 8 + ip * 50, 1.5 + ip * 7, 0, 0, 7); cx.stroke();
     for(let i = 0; i < 4; i++){ const dir = i % 2 ? 1 : -1, len = (14 + i * 9) * Math.min(1, ip * 3), pts = [];
       for(let j = 0; j <= 5; j++) pts.push({x:x + dir * len * j / 5, y:-.4 + Math.sin(j * 2.1 + i * 3) * 1.4 * (j / 5)});
       crack(cx, pts, Math.min(1, a * 1.6), false); } }
@@ -283,20 +288,38 @@
     //   .6 - .7  SLAM: over the top and down, fast
     //   .7 - .82 the hammer sits in the floor (shock + dust)      .82 - 1  slow drag back up onto the shoulder
     attack(tg, p, A, k){
-      tg.aN = k(p, [[0,.95], [.12,1.6], [.42,2.95], [.6,2.95], [.68,1.9], [.74,1.15], [.82,1.15], [1,.95]]);
-      tg.eN = k(p, [[0,.6], [.42,.9], [.6,.9], [.7,.4], [.82,.35], [1,.6]]);
-      tg.lean = k(p, [[0,.06], [.42,-.34], [.6,-.38], [.7,.52], [.82,.5], [1,.06]]); tg.head = -tg.lean * .3;
-      tg.aF = k(p, [[0,.1], [.4,.8], [.6,.8], [.74,.5], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.8], [1,.5]]);
-      tg.tN = k(p, [[0,.12], [.35,.45], [.58,.5], [.68,.62], [.82,.5], [1,.12]]);     // legs: wide, bent stance (a deep crouch to carry the weight)
-      tg.kN = k(p, [[0,.25], [.35,.9], [.58,.95], [.68,1.2], [.82,.95], [1,.25]]);
-      tg.tF = k(p, [[0,-.12], [.35,-.38], [.58,-.4], [.68,-.5], [.82,-.4], [1,-.12]]);
-      tg.kF = k(p, [[0,.2], [.35,.2], [.58,.15], [.68,.12], [.82,.15], [1,.2]]);
+      if(A && A.skill === 'furnace'){                                         // FURNACE BLAST: he rears back and throws his chest out (arms wide), shudders while it blasts, then sags
+        tg.aN = k(p, [[0,.95], [.12,.1], [.8,.1], [1,.95]]); tg.eN = k(p, [[0,.6], [.12,.3], [.8,.3], [1,.6]]);
+        tg.lean = k(p, [[0,.06], [.15,-.5], [.27,-.55], [.31,-.1], [.8,-.2], [1,.06]]) + Math.sin(p * 90) * .02 * (p > .27 && p < .8 ? 1 : 0); tg.head = -tg.lean * .5;
+        tg.aF = k(p, [[0,.1], [.12,-.35], [.8,-.35], [1,.1]]); tg.eF = k(p, [[0,.5], [.12,.4], [.8,.4], [1,.5]]);
+        tg.tN = k(p, [[0,.12], [.12,.55], [.8,.55], [1,.12]]); tg.kN = k(p, [[0,.25], [.12,1.05], [.8,1.05], [1,.25]]);
+        tg.tF = k(p, [[0,-.12], [.12,-.45], [.8,-.45], [1,-.12]]); tg.kF = k(p, [[0,.2], [.12,.2], [.8,.2], [1,.2]]);
+        return;
+      }
+      if(A && A.skill === 'forgearmor'){                                     // FORGE ARMOR: braced wide, chest out, the hammer overhead (the far hand grips the handle)
+        tg.aN = k(p, [[0,.95], [.3,2.7], [.8,2.7], [1,.95]]); tg.eN = k(p, [[0,.6], [.3,.35], [.8,.35], [1,.6]]);
+        tg.lean = k(p, [[0,.06], [.3,-.2], [.8,-.2], [1,.06]]); tg.head = -tg.lean * .3;
+        tg.aF = k(p, [[0,.1], [.3,.9], [.8,.9], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.8], [1,.5]]);
+        tg.tN = k(p, [[0,.12], [.3,.5], [.8,.5], [1,.12]]); tg.kN = k(p, [[0,.25], [.3,.95], [.8,.95], [1,.25]]);
+        tg.tF = k(p, [[0,-.12], [.3,-.42], [.8,-.42], [1,-.12]]); tg.kF = k(p, [[0,.2], [.3,.2], [.8,.2], [1,.2]]);
+        return;
+      }
+      tg.aN = k(p, [[0,.95], [.1,1.5], [.42,3.0], [.56,3.05], [.6,3.2], [.67,1.85], [.72,1.1], [.76,1.2], [.86,1.15], [1,.95]]);
+      tg.eN = k(p, [[0,.6], [.42,.95], [.58,.95], [.7,.35], [.86,.4], [1,.6]]);
+      tg.lean = k(p, [[0,.06], [.2,-.16], [.42,-.4], [.56,-.44], [.6,-.55], [.69,.66], [.75,.58], [.86,.52], [1,.06]]); tg.head = -tg.lean * .3;   // leans WAY back, then throws his whole body into it
+      tg.aF = k(p, [[0,.1], [.4,.85], [.6,.85], [.74,.5], [1,.1]]); tg.eF = k(p, [[0,.5], [.4,.85], [1,.5]]);
+      tg.tN = k(p, [[0,.12], [.3,.5], [.58,.58], [.7,.78], [.86,.62], [1,.12]]);     // legs: wide, DEEP crouch to carry the weight, sinks into the slam
+      tg.kN = k(p, [[0,.25], [.3,1.0], [.58,1.1], [.7,1.4], [.86,1.1], [1,.25]]);
+      tg.tF = k(p, [[0,-.12], [.3,-.4], [.58,-.46], [.7,-.58], [.86,-.45], [1,-.12]]);
+      tg.kF = k(p, [[0,.2], [.3,.2], [.58,.15], [.7,.1], [.86,.15], [1,.2]]);
     },
     // joint springs: soft + slow while lifting (heavy), very stiff for the slam (snap), soft again for the recovery
     spring(p, A){
-      if(p < .58) return {k:55, d:13};
-      if(p < .8) return {k:560, d:38};
-      return {k:80, d:15};
+      if(A && A.skill === 'forgearmor') return {k:90, d:14};
+      if(A && A.skill === 'furnace') return {k:80, d:14};
+      if(p < .58) return {k:45, d:12};          // slow, the weight drags
+      if(p < .84) return {k:700, d:42};         // SNAP: the slam and the hit are almost instant
+      return {k:60, d:15};                       // heavy, slow recovery
     },
 
     // legs: thigh plate, shin guard, knee plate, volcanic rock, and the huge armored boot (called right after each leg is drawn)
@@ -330,10 +353,13 @@
 
     // everything behind him: heat glow, jagged rock, back plates, exhaust pipes, TWO functional chimneys with smoke + sparks
     behind(cx, f, t, S, P){
-      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0); NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
+      NOWT.t = t; NOWT.h = .78 + .14 * Math.sin(t * 2.3) + (f.atk > 0 ? .12 : 0) + clamp((f.heat || 0) / 100, 0, 1) * .35 + (f.fa ? .3 : 0) + (f.fn ? .5 : 0);   // heat (skills.js passive FORGED IN FIRE) turns every crack hotter
+      NOWT.fn = f.fn ? (f.fn.t < f.fn.open ? f.fn.t / f.fn.open : (f.fn.t < f.fn.open + f.fn.dur ? 1.15 : Math.max(0, 1 - (f.fn.t - f.fn.open - f.fn.dur) / .35))) : 0;   // the furnace door: 0..1 opening, 1.15 blasting NOWT.trail = clamp((f.vx || 0) * (f.face || 1) * .02, -3, 3);
       const HA = hamAngle(f, t); NOWT.th = HA.th; NOWT.p = HA.p;
       const W = f.flash > 0, T = tframe(S), at = T.at;
-      if(!W){ cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, at(.55, 0).x, at(.55, 0).y, 46, '255,110,20', .1 * NOWT.h); cx.restore(); }
+      if(!W){ cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, at(.55, 0).x, at(.55, 0).y, 46, '255,110,20', .1 * NOWT.h);
+        if(f.mol && !f.fa){ const pu = .5 + .5 * Math.sin(t * 9), c0 = at(.55, 0); glow(cx, c0.x, c0.y, 46 + 6 * pu, '255,100,20', .12 + .05 * pu); }   // MOLTEN: a faint heat glow (the flames themselves are drawn by foundryHud in arena.js)
+        cx.restore(); }
       // back armor plates (peek out behind the torso) + jagged volcanic formations around the shoulders / upper back
       poly(cx, [at(-.02, -12), at(1.02, -22), at(1.08, -15), at(.0, -8)], W ? '#fff' : IRON_D, OUT, 2);
       poly(cx, [at(.3, -13.5), at(.98, -20), at(.99, -17), at(.32, -10)], W ? '#fff' : IRON, OUT, 1.5);
@@ -392,6 +418,13 @@
       cx.save(); cx.translate(at(.095, -5).x, at(.095, -5).y); cx.rotate(T.ang); cx.fillStyle = 'rgba(190,198,210,.45)'; cx.font = '3.4px monospace'; cx.textAlign = 'center'; cx.fillText('FRG-07', 0, 1.2); cx.restore();      // ID number
       cx.strokeStyle = 'rgba(255,150,60,.4)'; cx.lineWidth = .8; const g0 = at(.13, 5.5); cx.beginPath(); cx.moveTo(g0.x - 3, g0.y); cx.lineTo(g0.x + 3, g0.y); cx.moveTo(g0.x - 1.5, g0.y); cx.lineTo(g0.x - 1.5, g0.y + 2.4); cx.moveTo(g0.x + 1.5, g0.y); cx.lineTo(g0.x + 1.5, g0.y + 2.4); cx.stroke();   // ancient forge symbol
       cx.save(); cx.globalCompositeOperation = 'lighter'; glow(cx, hc.x, hc.y, 30, '255,110,20', .2 * hh); cx.restore();   // orange light reflecting on the nearby armor
+      if(NOWT.fn > .02){                                                                                       // FURNACE BLAST: the chest door glows white and, once it blasts, flames pour out of it
+        const fq = NOWT.fn, q = at(.5, 11.5); cx.save(); cx.globalCompositeOperation = 'lighter';
+        glow(cx, hc.x, hc.y, 22 + 16 * Math.min(1, fq), '255,240,200', Math.min(.85, .55 * fq)); glow(cx, q.x, q.y, 20 + 14 * Math.min(1, fq), '255,130,30', .5 * Math.min(1, fq));
+        if(fq > .6) for(let i = 0; i < 4; i++){ const a = T.ang + Math.PI / 2 - .25 + (i - 1.5) * .3, L = (11 + 9 * Math.sin(t * 36 + i * 2.1)) * Math.min(1, fq), tx = q.x + Math.cos(a) * L, ty = q.y + Math.sin(a) * L;
+          const nx = -Math.sin(a), ny = Math.cos(a); cx.fillStyle = 'rgba(255,' + (150 + 50 * (i % 2)) + ',50,.8)'; cx.beginPath(); cx.moveTo(q.x + nx * 3, q.y + ny * 3); cx.lineTo(tx, ty); cx.lineTo(q.x - nx * 3, q.y - ny * 3); cx.closePath(); cx.fill(); }
+        cx.restore();
+      }
       smoke(cx, at(.8, 5.5).x, at(.8, 5.5).y - 1, t, 51, 3, 12, 3, 1.8);
     },
 

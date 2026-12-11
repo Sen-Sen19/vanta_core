@@ -476,16 +476,28 @@
       if(ag){
         cx.save(); cx.lineCap = 'round';
         if(ae > .58 && ae < 1.1){ const kk = (ae - .58) / .52, a = 1 - kk, gx = sx2 + 2; cx.strokeStyle = 'rgba(225,215,185,' + a * .8 + ')'; cx.lineWidth = 2.4 * a + .5; cx.beginPath(); cx.ellipse(gx, -1, 12 + kk * 44, 2 + kk * 6, 0, 0, 7); cx.stroke(); cx.fillStyle = 'rgba(225,215,185,' + a * .6 + ')'; for(let i = 0; i < 6; i++){ cx.beginPath(); cx.arc(gx + (i - 2.5) * (6 + kk * 11), -2 - kk * (4 + (i % 3) * 4), 2 + kk * 2, 0, 7); cx.fill(); } }
+        if(planted){   // fully planted: a faint golden ward in front of the shield, it flares when a blow is blocked
+          const pu2 = .5 + .5 * Math.sin(t * 4), wx = sx2 + 16; cx.save(); cx.globalCompositeOperation = 'lighter';
+          const wg = cx.createLinearGradient(wx - 4, 0, wx + 22, 0); wg.addColorStop(0, 'rgba(255,224,130,' + (.2 + .12 * pu2 + .4 * flash) + ')'); wg.addColorStop(1, 'rgba(255,224,130,0)');
+          cx.fillStyle = wg; cx.beginPath(); cx.ellipse(wx - 2, sy2 - 6, 24, 40, 0, -Math.PI / 2, Math.PI / 2); cx.closePath(); cx.fill();
+          cx.strokeStyle = 'rgba(255,240,180,' + (.45 + .4 * flash) + ')'; cx.lineWidth = 1.6 + 2 * flash; cx.beginPath(); cx.ellipse(wx - 2, sy2 - 6, 24, 40, 0, -Math.PI / 2, Math.PI / 2); cx.stroke(); cx.restore();
+        }
         if(planted && ae - asu < .45){ const kk = (ae - asu) / .45; cx.strokeStyle = 'rgba(255,214,90,' + (1 - kk) + ')'; cx.lineWidth = 3 * (1 - kk) + .6; cx.beginPath(); cx.ellipse(sx2 + 2, sy2 - 6, 22 + kk * 30, 34 + kk * 26, 0, 0, 7); cx.stroke(); }
         cx.restore();
       }
-      // ---- SACRED CHARGE effects: gold charge-up ring while bracing, speed lines behind him + sparks off the shield face while charging / pushing ----
+      // ---- SACRED CHARGE effects: light gathers on the shield while bracing (arena.js adds the rune circle + motes), then a glowing bow wave ahead of the shield and speed lines behind him ----
       if(chg){
-        cx.save(); cx.lineCap = 'round';
-        if(cbr){ const k4 = ce / (f.A.windup || .5); cx.strokeStyle = 'rgba(255,214,90,' + (.7 * (1 - k4) + .15) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(sx + 4, sy, 44 * (1 - k4) + 16, 52 * (1 - k4) + 18, 0, 0, 7); cx.stroke(); }
-        else{
-          for(let i = 0; i < 5; i++){ const yy = -8 - i * 9, ln = 22 + ((t * 9 + i * 3.7) % 1) * 26, x0 = -26 - ((t * 7 + i * 1.9) % 1) * 18; cx.strokeStyle = 'rgba(255,240,190,' + (.5 - i * .06) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x0, yy); cx.lineTo(x0 - ln, yy); cx.stroke(); }
-          if(f.sc.target){ cx.fillStyle = 'rgba(255,236,150,.9)'; for(let i = 0; i < 4; i++){ const a = t * 31 + i * 1.7; cx.beginPath(); cx.arc(sx + 28 + Math.cos(a) * 5, sy + Math.sin(a * 1.3) * 22, 1.8, 0, 7); cx.fill(); } }
+        cx.save(); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.globalCompositeOperation = 'lighter';
+        if(cbr){
+          const k4 = ce / (f.A.windup || .5), rr = (20 + 22 * k4) * 1.6, g = cx.createRadialGradient(sx + 6, sy, 0, sx + 6, sy, rr);
+          g.addColorStop(0, 'rgba(255,240,180,' + (.25 + .45 * k4) + ')'); g.addColorStop(1, 'rgba(255,200,80,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(sx + 6, sy, rr, 0, 7); cx.fill();
+        } else {
+          const fl = .8 + .2 * Math.sin(t * 40), g = cx.createLinearGradient(sx + 16, 0, sx + 78, 0);
+          g.addColorStop(0, 'rgba(255,236,160,' + .6 * fl + ')'); g.addColorStop(1, 'rgba(255,214,110,0)');
+          cx.fillStyle = g; cx.beginPath(); cx.moveTo(sx + 14, sy - 32); cx.lineTo(sx + 78, sy); cx.lineTo(sx + 14, sy + 32); cx.closePath(); cx.fill();   // bow wave
+          cx.strokeStyle = 'rgba(255,250,225,' + .8 * fl + ')'; cx.lineWidth = 2;
+          for(let i = 0; i < 3; i++){ const o2 = 20 + i * 14; cx.beginPath(); cx.moveTo(sx + o2, sy - 24 + i * 6); cx.lineTo(sx + o2 + 16, sy); cx.lineTo(sx + o2, sy + 24 - i * 6); cx.stroke(); }
+          for(let i = 0; i < 5; i++){ const yy = -8 - i * 9, ln = 26 + ((t * 9 + i * 3.7) % 1) * 30, x0 = -26 - ((t * 7 + i * 1.9) % 1) * 18; cx.strokeStyle = 'rgba(255,240,190,' + (.55 - i * .06) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x0, yy); cx.lineTo(x0 - ln, yy); cx.stroke(); }   // speed lines behind
         }
         cx.restore();
       }

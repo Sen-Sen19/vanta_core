@@ -37,6 +37,17 @@
   const COMBO = [JAB, JAB2, CROSS, HOOK, UPPER];
   const REL = COMBO.map(c => c.C);                       // contact moment of each step (for effects)
 
+  // ---------- SKILL HELPERS (ultimate punch barrage) ----------
+  // A.fl = {w, b, f, tick} from arena.js (flurry): w = end of the wind-up, b = end of the barrage, f = the finishing punch lands (all in seconds from the cast).
+  // flExt = how far one fist is thrown out right now (0 = back, 1 = fully out). The left (N) fist punches on every even tick, the right (F) on every odd tick.
+  // It is a smooth pump (cosine, 2 ticks per fist). The joint springs lag a little behind it, so the target peaks ~.4 tick BEFORE the hit: the fist is fully out right when the engine lands the punch.
+  const flExt = (A, p, arm) => {
+    const F = A.fl, tt = p * A.time; if(tt < F.w || tt >= F.b) return 0;
+    const cyc = (tt - F.w) / F.tick;
+    return .5 - .5 * Math.cos(Math.PI * (cyc - (arm === 'N' ? .6 : 1.6)));
+  };
+  const hs = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };   // small stable random (0..1) so effects flicker without any stored state
+
   const SZ = 1.15;                                       // TITAN SIZE: 1 = old, 1.15 = a bit bigger, 1.3 = huge
   const sz = o => { const r = {}; for(const k in o) r[k] = {}; for(const k in o) for(const j in o[k]) r[k][j] = +(o[k][j] * SZ).toFixed(2); return r; };
 
@@ -69,7 +80,14 @@
       } else if(A.skill === 'shockwave'){
         if(arm === 'N'){ st.comp = p < .25 ? p / .25 : 0; st.burst = (p >= .25 && p < .5) ? 1 - (p - .25) / .25 : 0; st.glow = Math.max(.3, st.burst, st.comp * .6); }
       } else if(A.skill === 'rush'){
-        st.comp = .3; st.burst = .6 + .2 * Math.sin(t * 40); st.glow = .9;
+        if(A.rp){ if(arm === 'F'){ st.burst = clamp(1 - p / .35, 0, 1); st.glow = 1; } else st.glow = .5; }   // the finishing cross: far gauntlet fires
+        else{ st.comp = .3; st.burst = .6 + .2 * Math.sin(t * 40); st.glow = .9; }
+      } else if(A.skill === 'flurry'){
+        const F = A.fl, tt = p * A.time;
+        if(tt < F.w){ st.comp = clamp(tt / F.w, 0, 1); st.glow = .3 + .7 * st.comp; }
+        else if(tt < F.b){ const e = Math.pow(flExt(A, p, arm), 2); st.burst = e; st.comp = 1 - e; st.glow = .85 + .15 * e; }
+        else if(tt < F.f){ st.comp = clamp((tt - F.b) / (F.f - F.b - .1), 0, 1); st.glow = 1; }
+        else{ st.burst = clamp(1 - (tt - F.f) / .3, 0, 1); st.glow = Math.max(.4, st.burst); }
       } else if(A.skill === 'quake'){
         st.comp = p < .4 ? p / .4 : (p < .52 ? 1 : Math.max(0, 1 - (p - .52) / .1));
         st.burst = (p >= .52 && p < .75) ? 1 - (p - .52) / .23 : 0; st.glow = Math.max(.25, st.comp * .5, st.burst);
@@ -201,6 +219,81 @@
     cx.restore();
   }
 
+  // ---------- SKILL EFFECTS (drawn behind the body, drawing only) ----------
+  function skillFx(cx, f, t, S, A){
+    const T = A.time || .5, p = clamp(1 - f.atk / T, 0, 1), tt = p * T;
+    cx.save(); cx.lineCap = 'round';
+    if(A.skill === 'shockwave'){                                                         // FORCEBREAKER: muzzle flash + spokes along the aim + dust kicked up by the recoil
+      const H = S.aN.hand, k = clamp(p / .4, 0, 1), a = A.aimA == null ? 1.55 : A.aimA, dx = Math.sin(a), dy = Math.cos(a);
+      if(p < .4){
+        cx.fillStyle = 'rgba(255,245,220,' + (.7 * (1 - k)) + ')'; cx.beginPath(); cx.arc(H.x, H.y, 6 + 16 * k, 0, 7); cx.fill();
+        cx.strokeStyle = 'rgba(255,140,40,' + (1 - k) + ')'; cx.lineWidth = 3 * (1 - k) + .5; cx.beginPath(); cx.arc(H.x, H.y, 10 + 30 * k, 0, 7); cx.stroke();
+        for(let i = -2; i <= 2; i++){ const aa = a + i * .28, ex = Math.sin(aa), ey = Math.cos(aa); cx.strokeStyle = 'rgba(255,200,110,' + (.9 * (1 - k)) + ')'; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(H.x + ex * (14 + 10 * k), H.y + ey * (14 + 10 * k)); cx.lineTo(H.x + ex * (30 + 46 * k), H.y + ey * (30 + 46 * k)); cx.stroke(); }
+      }
+      if(p < .55){ const kk = p / .55; cx.strokeStyle = 'rgba(255,200,120,' + (.8 * (1 - kk)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(-4, 1, 8 + 34 * kk, 1.5 + 5 * kk, 0, 0, 7); cx.stroke();
+        cx.fillStyle = '#b9b2a8'; for(let i = 0; i < 6; i++){ cx.globalAlpha = .55 * (1 - kk); cx.beginPath(); cx.arc(-12 - i * 8 * kk - kk * 20, -kk * (2 + i % 3 * 4), 2 + 3 * kk, 0, 7); cx.fill(); } cx.globalAlpha = 1; }
+    }
+    else if(A.skill === 'rush' && !A.rp){                                                // BOXER DASH: orange speed streaks behind him + dust rolling off his feet
+      for(let i = 0; i < 5; i++){
+        const y = -9 - i * 11 - hs(Math.floor(t * 24) + i) * 4, len = 34 + (i % 3) * 16 + hs(Math.floor(t * 30) + i * 3) * 14, x0 = -14 - (i % 2) * 6;
+        cx.strokeStyle = 'rgba(255,' + (170 + i * 15) + ',90,' + (.6 - i * .07) + ')'; cx.lineWidth = 2.4 - i * .25; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(x0 - len, y); cx.stroke();
+      }
+      cx.fillStyle = '#b9b2a8'; for(let i = 0; i < 6; i++){ const k = (t * 6 + i / 6) % 1; cx.globalAlpha = .5 * (1 - k); cx.beginPath(); cx.arc(-10 - k * 60 - i * 4, -2 - k * 14, 3 + k * 7, 0, 7); cx.fill(); } cx.globalAlpha = 1;
+    }
+    else if(A.skill === 'rush' && A.rp){                                                 // CROSS IMPACT: white flash + ring + spokes at the fist, shock ring on the ground
+      const H = S.aF.hand, k = clamp(p / .5, 0, 1);
+      if(p < .5){
+        cx.fillStyle = 'rgba(255,245,220,' + (.75 * (1 - k)) + ')'; cx.beginPath(); cx.arc(H.x + 6, H.y, 8 + 22 * k, 0, 7); cx.fill();
+        cx.strokeStyle = 'rgba(255,130,30,' + (1 - k) + ')'; cx.lineWidth = 4 * (1 - k) + .5; cx.beginPath(); cx.arc(H.x + 6, H.y, 12 + 34 * k, 0, 7); cx.stroke();
+        for(let i = -2; i <= 2; i++){ const aa = i * .45; cx.strokeStyle = 'rgba(255,215,130,' + (.9 * (1 - k)) + ')'; cx.lineWidth = 2.6; cx.beginPath(); cx.moveTo(H.x + 12 + Math.cos(aa) * 10, H.y + Math.sin(aa) * 10); cx.lineTo(H.x + 12 + Math.cos(aa) * (26 + 50 * k), H.y + Math.sin(aa) * (26 + 50 * k)); cx.stroke(); }
+        cx.strokeStyle = 'rgba(255,200,120,' + (.9 * (1 - k)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(S.lN.ankle.x + 3, 1, 8 + 40 * k, 2 + 6 * k, 0, 0, 7); cx.stroke();
+      }
+    }
+    else if(A.skill === 'flurry'){                                                       // TOTAL EXTINCTION: heat aura, fist blur + impact flashes, speed lines, finisher glow + cracks + shock
+      const F = A.fl, ph = tt < F.w ? 0 : tt < F.b ? 1 : tt < F.f ? 2 : 3, mid = {x:(S.sh.x + S.pel.x) / 2, y:(S.sh.y + S.pel.y) / 2};
+      const ak = ph === 0 ? tt / F.w * .6 : ph === 1 ? .6 + .1 * Math.sin(t * 40) : ph === 2 ? .6 + .4 * clamp((tt - F.b) / (F.f - F.b), 0, 1) : Math.max(0, 1 - (tt - F.f) / .35) * .7;
+      const R = 34 + 26 * ak, g = cx.createRadialGradient(mid.x, mid.y, 4, mid.x, mid.y, R);
+      g.addColorStop(0, 'rgba(255,215,130,' + (.4 * ak) + ')'); g.addColorStop(.6, 'rgba(255,120,30,' + (.22 * ak) + ')'); g.addColorStop(1, 'rgba(255,100,20,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(mid.x, mid.y, R, 0, 7); cx.fill();                                   // aura around the body
+      cx.strokeStyle = 'rgba(255,150,40,' + (.25 + .35 * ak) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(0, 1, 20 + 40 * ak, 4 + 5 * ak, 0, 0, 7); cx.stroke();   // ring on the ground
+      if(ph === 0 || ph === 2){                                                                                     // sparks pour into both fists while he loads
+        const kk = ph === 0 ? tt / F.w : clamp((tt - F.b) / (F.f - F.b), 0, 1);
+        [S.aN.hand, S.aF.hand].forEach((H, hi) => {
+          const r = 6 + 14 * kk + (ph === 2 ? 14 * kk : 0), gg = cx.createRadialGradient(H.x, H.y, 1, H.x, H.y, r);
+          gg.addColorStop(0, 'rgba(255,235,170,' + (.85 * kk) + ')'); gg.addColorStop(.5, 'rgba(255,130,30,' + (.5 * kk) + ')'); gg.addColorStop(1, 'rgba(255,100,20,0)');
+          cx.fillStyle = gg; cx.beginPath(); cx.arc(H.x, H.y, r, 0, 7); cx.fill();
+          cx.fillStyle = 'rgba(255,200,100,.9)';
+          for(let i = 0; i < 6; i++){ const a = t * 9 + i * 1.05 + hi * 3, d = (1 - ((t * 3 + i * .2 + hi * .1) % 1)) * 22 * (.4 + .6 * kk); cx.beginPath(); cx.arc(H.x + Math.cos(a) * d, H.y + Math.sin(a) * d, 1.4, 0, 7); cx.fill(); }
+        });
+      }
+      if(ph === 2){                                                                                                 // cracks spread along the ground as the last load builds
+        const kk = clamp((tt - F.b) / (F.f - F.b), 0, 1);
+        cx.strokeStyle = 'rgba(255,140,40,' + (.4 + .5 * kk) + ')'; cx.lineWidth = 1.8;
+        for(let i = 0; i < 6; i++){ const dir = (i - 2.5) * .5, len = (16 + 52 * kk) * (.6 + hs(i + 1) * .6); cx.beginPath(); cx.moveTo(20 + i * 3, 0); cx.lineTo(20 + i * 3 + Math.cos(dir) * len * .5, 1 + Math.sin(dir) * 3); cx.lineTo(20 + i * 3 + Math.cos(dir) * len, -1 + hs(i + 9) * 3); cx.stroke(); }
+      }
+      if(ph === 1){
+        for(const arm of ['N', 'F']){                                                                               // each fist that is thrown out: blur streak + impact flash at the tip + spokes
+          const e = Math.pow(flExt(A, p, arm), 2); if(e <= .05) continue;   // squared = only the moments when the fist is really out flash
+          const Arm = arm === 'N' ? S.aN : S.aF, H = Arm.hand, E = Arm.el, tip = {x:H.x + (H.x - E.x) * .35, y:H.y + (H.y - E.y) * .35};
+          cx.strokeStyle = 'rgba(255,150,40,' + (.55 * e) + ')'; cx.lineWidth = 10 + 8 * e; cx.beginPath(); cx.moveTo(E.x, E.y); cx.lineTo(tip.x, tip.y); cx.stroke();
+          cx.strokeStyle = 'rgba(255,245,220,' + (.5 * e) + ')'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(E.x, E.y); cx.lineTo(tip.x, tip.y); cx.stroke();
+          cx.fillStyle = 'rgba(255,240,200,' + (.7 * e) + ')'; cx.beginPath(); cx.arc(tip.x, tip.y, 8 + 10 * e, 0, 7); cx.fill();
+          for(let j = -1; j <= 1; j++){ const aa = j * .5; cx.strokeStyle = 'rgba(255,200,110,' + (.8 * e) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(tip.x + 10, tip.y + j * 3); cx.lineTo(tip.x + 10 + Math.cos(aa) * (14 + 22 * e), tip.y + Math.sin(aa) * (14 + 22 * e)); cx.stroke(); }
+        }
+        const fr = Math.floor(t * 30);                                                                              // speed lines in front of the fists, they flicker
+        for(let i = 0; i < 6; i++){ const y = mid.y - 16 + hs(fr + i) * 34, x = 38 + hs(fr * 3 + i) * 34, len = 14 + hs(fr + i * 7) * 22; cx.strokeStyle = 'rgba(255,225,160,' + (.3 + .4 * hs(fr + i * 2)) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + len, y); cx.stroke(); }
+      }
+      if(ph === 3){                                                                                                 // the finishing slam: flash + big ground shock ring right after it lands
+        const k = clamp((tt - F.f) / .22, 0, 1);
+        if(k < 1){
+          cx.fillStyle = 'rgba(255,245,220,' + (.55 * (1 - k)) + ')'; cx.beginPath(); cx.arc(60, -30, 14 + 50 * k, 0, 7); cx.fill();
+          cx.strokeStyle = 'rgba(255,140,40,' + (1 - k) + ')'; cx.lineWidth = 4 * (1 - k) + .6; cx.beginPath(); cx.ellipse(55, 1, 20 + 120 * k, 4 + 12 * k, 0, 0, 7); cx.stroke();
+        }
+      }
+    }
+    cx.restore();
+  }
+
   Characters.art('titan', {
     // ragdoll sizes. torso w only sets neck height now (the torso is drawn by torso() below). Hitbox stays 30x52.
     // SZ = overall size (1 = old size). Every body size below and the drawn torso scale together, so the proportions stay the same.
@@ -284,6 +377,12 @@
 
     // joint spring per phase: soft while loading (heavy, slow), very stiff at the release (snaps, no lag), medium on the recovery
     spring(p, A){
+      if(A.skill === 'flurry'){   // wind-up: heavy and slow / barrage: stiff enough to pump a fist out 5 times a second (do NOT go much higher: the joint springs get unstable at low frame rates) / finisher: slow load, hard slam
+        const tt = p * A.time, F = A.fl;
+        return tt < F.w ? {k:240, d:26} : tt < F.b ? {k:1500, d:48} : tt < F.f - .1 ? {k:300, d:30} : tt < F.f + .2 ? {k:1300, d:60} : {k:260, d:26};
+      }
+      if(A.skill === 'rush') return A.rp ? {k:1300, d:75} : {k:520, d:42};   // boxer dash: loose and bouncy / finishing cross: snaps
+      if(A.skill === 'shockwave') return {k:1100, d:66};
       if(A.skill) return A.skill === 'quake' ? (p < .5 ? {k:220, d:26} : {k:1300, d:75}) : {k:1000, d:64};   // skills: quick snap (the ultimate winds up slow, then slams)
       const P = COMBO[A.step || 0];
       if(p < P.R - .04 || (A.chg > 0 && p < P.R + .002)) return {k:A.chg > 0 ? 420 : 260, d:A.chg > 0 ? 34 : 28};   // loading / holding the charge: soft and heavy
@@ -292,17 +391,45 @@
     },
 
     attack(tg, p, A, K){
-      // SKILL poses (simple defaults, design later): shockwave = one arm punches along the aim, rush = shoulder down and driving, quake = arms up then slam
+      // SKILL poses. shockwave = heavy straight punch along the aim (wide stance, drives in, recoils), rush = BOXER dash (guard up, bob + weave, quick shuffle) + a finishing CROSS (A.rp),
+      // flurry = ultimate: crouch + pull both fists back, then alternating punches, then a big overhead double slam. quake = arms up then slam
       if(A.skill === 'shockwave'){
         const a = A.aimA == null ? 1.55 : A.aimA;                                  // arm angle toward the aim (0 down, 1.57 forward, 3.14 up)
-        tg.aN = K(p, [[0,-.5],[.25,a],[.7,a],[1,GUARD.aN]]); tg.eN = K(p, [[0,2],[.25,.12],[.7,.15],[1,GUARD.eN]]);
-        tg.aF = GUARD.aF; tg.eF = GUARD.eF; tg.lean = K(p, [[0,-.1],[.25,.4],[.7,.3],[1,GUARD.lean]]); tg.head = -tg.lean * .4;
-        tg.tN = .85; tg.kN = .7; tg.tF = -.5; tg.kF = .2; return;
+        tg.aN = K(p, [[0,-.2],[.12,a],[.62,a],[1,GUARD.aN]]); tg.eN = K(p, [[0,2.1],[.12,.1],[.62,.15],[1,GUARD.eN]]);
+        tg.aF = K(p, [[0,GUARD.aF],[.12,-.3],[.7,-.1],[1,GUARD.aF]]); tg.eF = 2.1;                                   // back hand pulls in (puts the shoulder into it)
+        tg.lean = K(p, [[0,-.15],[.12,.5],[.5,.34],[1,GUARD.lean]]); tg.head = -tg.lean * .4;
+        tg.tN = K(p, [[0,.85],[.12,1],[1,.75]]); tg.kN = K(p, [[0,1.3],[.12,.6],[1,GUARD.kN]]); tg.tF = -.62; tg.kF = .3; return;
       }
-      if(A.skill === 'rush'){
-        const s = Math.sin(p * 45);
-        tg.lean = 1; tg.head = .25; tg.aN = .9; tg.eN = 1.5; tg.aF = .6; tg.eF = 1.6;
-        tg.tN = .7 + s * .5; tg.kN = .9; tg.tF = -.7 - s * .5; tg.kF = .5; return;
+      if(A.skill === 'rush' && A.rp){   // the finishing CROSS: the far fist drives out, hips turn, front foot stamps
+        tg.aF = K(p, [[0,1.15],[.08,1.55],[.45,1.5],[1,GUARD.aF]]); tg.eF = K(p, [[0,1.5],[.08,.1],[.45,.15],[1,GUARD.eF]]);
+        tg.aN = K(p, [[0,.9],[.3,.5],[1,GUARD.aN]]); tg.eN = 2;
+        tg.lean = K(p, [[0,.7],[.08,.55],[.45,.45],[1,GUARD.lean]]); tg.head = -tg.lean * .4;
+        tg.tN = K(p, [[0,.7],[.1,.95],[.6,.9],[1,.75]]); tg.kN = K(p, [[0,.9],[.1,.7],[1,GUARD.kN]]); tg.tF = -.5; tg.kF = .25; return;
+      }
+      if(A.skill === 'rush'){   // BOXER DASH: fists up at the chin, chin tucked, body bobbing side to side, small quick shuffle steps (not a sprint)
+        const w = Math.sin(p * 20), s = Math.sin(p * 62);
+        tg.lean = .62 + .16 * w; tg.head = .1 - tg.lean * .55;
+        tg.aN = .95 + .1 * w; tg.eN = 2.15; tg.aF = .8 - .1 * w; tg.eF = 2.25;
+        tg.tN = .62 + .22 * s; tg.kN = .85 + .12 * s; tg.tF = -.62 - .22 * s; tg.kF = .4 + .12 * s; return;
+      }
+      if(A.skill === 'flurry'){
+        const F = A.fl, T = A.time, tt = p * T, pw = F.w / T, pb = F.b / T, pf = F.f / T, ps = (F.f - .1) / T;
+        if(tt < F.w){   // WIND-UP: sink down, both fists pulled back to the hips, chest back
+          tg.aN = K(p, [[0,GUARD.aN],[pw,-.9]]); tg.eN = K(p, [[0,GUARD.eN],[pw,2.3]]); tg.aF = K(p, [[0,GUARD.aF],[pw,-.7]]); tg.eF = K(p, [[0,GUARD.eF],[pw,2.3]]);
+          tg.lean = K(p, [[0,GUARD.lean],[pw,-.28]]); tg.head = -tg.lean * .4; tg.tN = .85; tg.kN = K(p, [[0,GUARD.kN],[pw,1.4]]); tg.tF = -.5; tg.kF = K(p, [[0,GUARD.kF],[pw,.6]]); return;
+        }
+        if(tt < F.b){   // BARRAGE: left, right, left, right... each fist snaps out and back, the chest rocks with every punch, knees pump
+          const eN = flExt(A, p, 'N'), eF = flExt(A, p, 'F'), cyc = (tt - F.w) / F.tick, v = Math.sin(cyc * 1.3);
+          tg.aN = GUARD.aN + (1.55 + .2 * v - GUARD.aN) * eN; tg.eN = 1.8 + (.15 - 1.8) * eN;
+          tg.aF = GUARD.aF + (1.55 - .2 * v - GUARD.aF) * eF; tg.eF = 1.9 + (.15 - 1.9) * eF;
+          tg.lean = .34 + .1 * (eN + eF) + .05 * Math.sin(cyc * Math.PI); tg.head = -tg.lean * .4;
+          tg.tN = .9 + .06 * Math.sin(cyc * Math.PI); tg.kN = 1.05 + .12 * Math.sin(cyc * Math.PI); tg.tF = -.55; tg.kF = .5 + .1 * Math.cos(cyc * Math.PI); return;
+        }
+        // FINISHER: both fists up and back over the head (load), then a huge double slam forward and down, then recover
+        tg.aN = K(p, [[pb,.9],[ps,2.9],[pf,.75],[pf + .15,.9],[1,GUARD.aN]]); tg.eN = K(p, [[pb,1.4],[ps,.4],[pf,.2],[pf + .15,.5],[1,GUARD.eN]]);
+        tg.aF = K(p, [[pb,.9],[ps,2.7],[pf,.65],[pf + .15,.8],[1,GUARD.aF]]); tg.eF = K(p, [[pb,1.4],[ps,.5],[pf,.25],[pf + .15,.6],[1,GUARD.eF]]);
+        tg.lean = K(p, [[pb,.34],[ps,-.45],[pf,.85],[pf + .2,.6],[1,GUARD.lean]]); tg.head = K(p, [[pb,0],[ps,.1],[pf,.5],[1,0]]) - tg.lean * .3;
+        tg.tN = .85; tg.kN = K(p, [[pb,1.05],[ps,.4],[pf,1.5],[1,GUARD.kN]]); tg.tF = -.5; tg.kF = K(p, [[pb,.5],[pf,.9],[1,GUARD.kF]]); return;
       }
       if(A.skill === 'quake'){
         tg.aN = K(p, [[0,GUARD.aN],[.4,2.9],[.52,2.9],[.62,.9],[1,GUARD.aN]]); tg.eN = K(p, [[0,GUARD.eN],[.4,.3],[.52,.3],[.62,.5],[1,GUARD.eN]]);
@@ -326,15 +453,28 @@
       if(A.chg > 0 || L > 0) tg.head = Math.max(tg.head, (.12 + .4 * L) - tg.lean);   // charging: head bows down (more the longer you hold), even though the chest leans back
     },
 
-    // Forcebreaker shockwave: a crescent of orange arcs flying along its direction (s = {x, y, r, vx, vy})
+    // Forcebreaker shockwave: a heavy crescent of orange arcs with a hot core, a streak behind it and sparks falling off (s = {x, y, r, vx, vy, age, life}).
+    // Near the end of its RANGE LIMIT (s.life runs out) it shrinks and fades, so you can see where it stops.
     shot(cx, s, t){
-      cx.save(); cx.translate(s.x, s.y); cx.rotate(Math.atan2(s.vy || 0, s.vx)); cx.lineCap = 'round';
+      const ang = Math.atan2(s.vy || 0, s.vx), fade = clamp(s.life / .1, 0, 1), age = s.age || 0, R = s.r * (.6 + .4 * fade);
+      cx.save(); cx.translate(s.x, s.y); cx.rotate(ang); cx.lineCap = 'round'; cx.globalAlpha = fade;
+      const L = 90 * (.4 + .6 * clamp(age / .08, 0, 1)), g = cx.createLinearGradient(0, 0, -L, 0);
+      g.addColorStop(0, 'rgba(255,170,60,.6)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.moveTo(0, -R * 1.15); cx.lineTo(-L, -R * .15); cx.lineTo(-L, R * .15); cx.lineTo(0, R * 1.15); cx.closePath(); cx.fill();   // heat streak
       for(let i = 0; i < 3; i++){
-        cx.strokeStyle = 'rgba(255,' + (140 + i * 45) + ',60,' + (.9 - i * .25) + ')'; cx.lineWidth = 5 - i;
-        cx.beginPath(); cx.arc(-i * 9, 0, s.r * 1.7 * (1 + i * .15), -1, 1); cx.stroke();
+        cx.strokeStyle = 'rgba(255,' + (140 + i * 45) + ',60,' + (.95 - i * .25) + ')'; cx.lineWidth = 7 - i * 1.6;
+        cx.beginPath(); cx.arc(-i * 10, 0, R * 1.7 * (1 + i * .15), -1.05, 1.05); cx.stroke();
       }
-      cx.fillStyle = 'rgba(255,240,210,.9)'; cx.beginPath(); cx.arc(2, 0, s.r * .45, 0, 7); cx.fill();
+      const cg = cx.createRadialGradient(2, 0, 1, 2, 0, R * 1.1); cg.addColorStop(0, 'rgba(255,250,230,.95)'); cg.addColorStop(1, 'rgba(255,170,60,0)');
+      cx.fillStyle = cg; cx.beginPath(); cx.arc(2, 0, R * 1.1, 0, 7); cx.fill();
+      for(let i = 0; i < 8; i++){ const ph = (age * 7 + i * .37) % 1; cx.globalAlpha = fade * (1 - ph); cx.fillStyle = i % 2 ? '#ffd36b' : '#ff8a2a'; cx.fillRect(-4 - ph * 58, Math.sin(i * 5.7 + age * 20) * R * 1.4 * ph, 3, 3); }   // sparks falling off the back
       cx.restore();
+    },
+    // where the Forcebreaker lands on an enemy: bright ring, burst of sparks thrown back toward him
+    shotHit(s, o, G){
+      const dir = Math.atan2(s.vy || 0, s.vx);
+      G.waves.push({x:s.x, y:s.y, r:64, life:.22, max:.22, col:'#ffb347', fill:'#ff7a1a'}); G.rings.push({x:s.x, y:s.y, life:.25});
+      for(let i = 0; i < 16; i++){ const a = dir + Math.PI + (Math.random() - .5) * 2.2, v = 120 + Math.random() * 420; G.parts.push({x:s.x, y:s.y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 40, life:.4, col:i % 3 ? '#ff8a2a' : '#ffe3a0'}); }
     },
 
     // charge meter above the head while holding ATK
@@ -356,6 +496,7 @@
     // effects (drawn BEHIND the body so arms/fists stay visible): orange charge glow on the punching fist while loading, bright trail + flash + ground shock + dust on release
     behind(cx, f, t, S){
       const A = f.A || {}, atk = f.atk > 0 && !A.skill, step = A.step || 0;
+      if(f.atk > 0 && A.skill){ skillFx(cx, f, t, S, A); return; }                                       // skill effects (Forcebreaker flash, boxer dash streaks, cross impact, punch barrage)
       const p = atk ? clamp(1 - f.atk / A.time, 0, 1) : -1, rel = REL[step], L = A.cl || 0, big = 1 + 1.6 * L;
       const H = atk ? (COMBO[step].arm === 'N' ? S.aN.hand : S.aF.hand) : null;
       const st = f.tz || (f.tz = {pts:[], face:f.face});

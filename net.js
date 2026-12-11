@@ -1,9 +1,10 @@
-// net.js - ONLINE 1v1 over PeerJS (WebRTC, no game server of your own).
+// net.js - ONLINE 1v1 and 2v2 (up to 4 humans) over PeerJS (WebRTC, no game server of your own).
 //
 //  HOST-AUTHORITATIVE: one player HOSTS (gets a 4-letter room code) and runs the match exactly like the offline game.
-//  The other player JOINS with the code. The guest runs NO simulation:
+//  The other players (1 for 1v1, up to 3 for 2v2) JOIN with the code. A guest runs NO simulation:
 //     guest  -> host : its inputs (~30 Hz, plus every button press at once)
-//     host   -> guest: state snapshots (~20 Hz, only what changed) that the guest interpolates and draws with the normal draw()
+//     host   -> guests: ONE state snapshot (~20 Hz, only what changed) sent to every guest; each interpolates and draws it with the normal draw()
+//  ROOM: 4 seats, seat 0 = the host. 1v1 uses seats 0-1 (one per team); 2v2 uses 0-3 (seats 0+1 = TEAM A, seats 2+3 = TEAM B). Fighter index in G.f = seat number.
 //  So the two screens can never drift apart. Cost: the guest feels the round-trip delay on its own buttons.
 //
 //  Snapshots are generic: every fighter field / arena list is walked and sent as JSON, so a new hero or skill needs NO net code.
@@ -12,7 +13,7 @@
 //  Uses PeerJS' free cloud broker (STUN only, no TURN relay): a few strict networks (some school / office / mobile ones) cannot connect.
 //  If you have a TURN server put it in ICE below.
 const Net = (() => {
-  const PROTO = 1, PREFIX = 'vantacore-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const PROTO = 2, PREFIX = 'vantacore-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   // ---- CONNECTION HELP (fill in ONE of these so players on strict networks can still connect) ----
   // A) Free TURN relay from metered.ca (sign up -> create an app -> copy its name and API key; free tier ~500 MB/month = many matches):
   const METERED = {app:'Sen0219', key:'195a31e104a72e971faf36020b76d5c2ebb4'};                       // e.g. {app:'vantacore', key:'abc123...'}   (app = the part before .metered.live)
@@ -36,20 +37,47 @@ const Net = (() => {
   const SKIP_KEY = new Set(['sm']);                                                // art.js builds these while drawing (Nethros' smoke): the guest makes its own
   const SKIP_G = new Set(['cfg', 'mode', 'stars', 'last', 'paused', 'infoPaused', 'me', 'net', 'f', 'parts', 'snapT']);   // parts: sent as events instead (see snapshot)
 
-  let peer = null, conn = null, role = null, code = '';
-  let myPick = null, oppPick = null, oppReady = false, myReady = false, joined = false, inMatch = false, pingMs = 0;
+  let peer = null, conn = null, role = null, code = '';     // conn = (guest) the link to the host
+  let seats = [], size = 1, mySeat = 0, roster = [];           // host: seats[i] = {c, pick, ready, occ}; guest: roster[i] = {o, p, r} (occupied, pick, ready)
+  let myPick = null, myReady = false, joined = false, inMatch = false, pingMs = 0;
+  const NSEAT = 4, need = () => size * 2;
   const ui = {};
   const $q = s => document.querySelector(s);
+  const emptySeat = () => ({c:null, pick:null, ready:false, occ:false});
 
   // ------------------------------------------------------------------ lobby UI
   function status(msg, bad){ ui.status.textContent = msg; ui.status.style.color = bad ? '#ff6b6b' : ''; }
   function step(name){ ui.start.classList.toggle('hide', name !== 'start'); ui.room.classList.toggle('hide', name !== 'room'); }
   function charName(id){ const c = id && charById(id); return c ? c.name : '-'; }
+  function viewOf(){
+    if(role === 'host') return {you:0, seats:seats.slice(0, need()).map(s => ({o:s.occ ? 1 : 0, p:s.pick, r:s.ready ? 1 : 0}))};
+    return {you:mySeat, seats:roster};
+  }
   function refresh(){
-    ui.me.textContent = charName(myPick); ui.opp.textContent = joined ? charName(oppPick) + (role === 'host' ? (oppReady ? '  (READY)' : '  (not ready)') : '') : (role === 'host' ? 'waiting...' : '-');
+    if(!ui.seats) return;
+    const V = viewOf(), n = size;
+    ui.seats.innerHTML = '';
+    for(let team = 0; team < 2; team++){
+      const col = document.createElement('div'); col.className = 'olteam t' + team;
+      const h = document.createElement('div'); h.className = 'olth'; h.textContent = team ? 'TEAM B' : 'TEAM A'; col.appendChild(h);
+      for(let k = 0; k < n; k++){
+        const s = team * n + k, d = V.seats[s] || {o:0}, b = document.createElement('button');
+        b.type = 'button'; b.className = 'olseat' + (d.o ? ' on' : '') + (s === V.you ? ' me' : '') + (d.o && d.r && s !== 0 ? ' rdy' : '');
+        const who = s === 0 ? 'HOST' : 'PLAYER ' + (s + 1);
+        const st = !d.o ? (role === 'guest' ? 'tap to sit here' : 'waiting...') : s === 0 ? 'host' : d.r ? 'READY' : 'not ready';
+        b.innerHTML = '<small>' + who + (s === V.you ? ' (YOU)' : '') + '</small><b>' + (d.o ? charName(d.p) : 'EMPTY') + '</b><em>' + st + '</em>';
+        b.disabled = !(role === 'guest' && !d.o && s !== 0);
+        b.onclick = () => { if(role === 'guest') send({t:'move', seat:s}); };
+        col.appendChild(b);
+      }
+      ui.seats.appendChild(col);
+    }
     ui.grid.querySelectorAll('.tile[data-id]').forEach(t => t.classList.toggle('s1', t.dataset.id === myPick));
-    if(role === 'host'){ ui.go.textContent = 'START MATCH'; ui.go.disabled = !(joined && myPick && oppPick && oppReady); }
-    else{ ui.go.textContent = myReady ? 'READY - TAP TO CANCEL' : 'READY'; ui.go.disabled = !(joined && myPick); }
+    ui.size.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.sz === size));
+    if(role === 'host'){
+      const all = V.seats.every(s => s.o && s.p), rdy = V.seats.every((s, i) => i === 0 || s.r);
+      ui.go.textContent = 'START MATCH'; ui.go.disabled = !(all && rdy && !inMatch);
+    }else{ ui.go.textContent = myReady ? 'READY - TAP TO CANCEL' : 'READY'; ui.go.disabled = !(joined && myPick); }
     ui.code.textContent = code;
   }
   function buildGrid(){
@@ -61,20 +89,34 @@ const Net = (() => {
       const av = b.querySelector('.av');
       if(c.img) av.innerHTML = art(c); else Preview.mount(av, c);   // real model (preview.js)
       b.onclick = () => {
-        myPick = c.id; if(role === 'guest'){ myReady = false; send({t:'ready', r:false}); }
-        send({t:'pick', id:myPick}); refresh();
+        myPick = c.id;
+        if(role === 'host'){ seats[0].pick = c.id; seats.forEach((s, i) => { if(i) s.ready = false; }); pushRoster(); }
+        else{ myReady = false; send({t:'pick', id:myPick}); refresh(); }
       };
       ui.grid.appendChild(b);
     });
+    ui.mapwrap.classList.toggle('hide', role !== 'host');   // only the host picks the map (it is sent with the start message)
+    ui.size.classList.toggle('hide', role !== 'host');      // ...and 1v1 / 2v2
+    if(role === 'host') MapPicker.create($q('#olMaps'), {value:state.map, onChange: id => { state.map = id; }});
   }
 
-  // ------------------------------------------------------------------ connection
-  function send(m){ try{ if(conn && conn.open) conn.send(m); }catch(e){} }
+  // ------------------------------------------------------------------ connection helpers
+  function sendTo(c, m){ try{ if(c && c.open) c.send(m); }catch(e){} }
+  function send(m){ sendTo(conn, m); }                                   // guest -> host
+  function bcast(m){ for(let i = 1; i < seats.length; i++) if(seats[i].c) sendTo(seats[i].c, m); }   // host -> every guest
+  const guestCount = () => seats.filter((s, i) => i && s.occ).length;
+  function rosterMsg(i){ return {t:'roster', size, you:i, seats:seats.slice(0, need()).map(s => ({o:s.occ ? 1 : 0, p:s.pick, r:s.ready ? 1 : 0}))}; }
+  function pushRoster(){   // host: tell every guest who sits where, then redraw
+    for(let i = 1; i < seats.length; i++) if(seats[i].c) sendTo(seats[i].c, rosterMsg(i));
+    if(!inMatch && role === 'host') status('share the code - ' + (guestCount() + 1) + ' / ' + need() + ' players in the room');
+    refresh();
+  }
   function peerOk(){ if(typeof Peer === 'undefined'){ status('PeerJS did not load (are you offline?)', true); return false; } return true; }
   function reset(){
     try{ if(conn) conn.close(); }catch(e){}
+    seats.forEach(s => { try{ if(s.c) s.c.close(); }catch(e){} });
     try{ if(peer) peer.destroy(); }catch(e){}
-    peer = conn = role = null; code = ''; myPick = oppPick = null; oppReady = myReady = joined = inMatch = false; pingMs = 0;
+    peer = conn = role = null; code = ''; seats = []; roster = []; size = 1; mySeat = 0; myPick = null; myReady = joined = inMatch = false; pingMs = 0;
   }
   function leave(){ if(!peer && !conn) return; reset(); ui.start && step('start'); ui.status && status('create a room or join one with a code'); }
   function fail(msg){ reset(); step('start'); status(msg, true); if(!$q('#online').classList.contains('active')) { showToast(msg); show('online'); } }
@@ -82,22 +124,19 @@ const Net = (() => {
   function newCode(){ let s = ''; for(let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
   function host(){
     if(!peerOk()) return;
-    reset(); role = 'host'; status('creating a room...'); step('start');
+    reset(); role = 'host'; seats = [emptySeat(), emptySeat(), emptySeat(), emptySeat()]; seats[0].occ = true; status('creating a room...'); step('start');
     const tryOpen = async n => {
       code = newCode();
       const ice = await getIce(); if(role !== 'host') return;
       const p = peer = new Peer(PREFIX + code, {config:ice});
-      p.on('open', () => { if(peer !== p) return; step('room'); buildGrid(); status('share this code - waiting for your opponent'); refresh(); });
-      p.on('connection', c => {
-        if(conn){ c.on('open', () => { c.send({t:'reject', why:'Room is full'}); setTimeout(() => c.close(), 300); }); return; }
-        setupConn(c);
-      });
+      p.on('open', () => { if(peer !== p) return; step('room'); buildGrid(); pushRoster(); });
+      p.on('connection', c => hostConn(c));
       p.on('error', err => {
         if(peer !== p) return;
         if(err.type === 'unavailable-id' && n < 6){ try{ p.destroy(); }catch(e){} tryOpen(n + 1); return; }   // code already taken: roll another
         fail(netError(err));
       });
-      p.on('disconnected', () => { try{ if(peer === p && !p.destroyed) p.reconnect(); }catch(e){} });          // lost the broker (not the opponent): the room code stays valid
+      p.on('disconnected', () => { try{ if(peer === p && !p.destroyed) p.reconnect(); }catch(e){} });          // lost the broker (not a player): the room code stays valid
     };
     tryOpen(0);
   }
@@ -129,45 +168,91 @@ const Net = (() => {
     const hook = () => { const pc = c.peerConnection; if(!pc) return false; pc.addEventListener('iceconnectionstatechange', () => { iceState = 'ice ' + pc.iceConnectionState; if(conn === c && !joined) status('connecting... (' + iceState + ')'); }); return true; };
     if(!hook()){ const t = setInterval(() => { if(hook() || conn !== c) clearInterval(t); }, 100); }
   }
+
+  // ---- GUEST side of the link
   function setupConn(c){
     conn = c; watchIce(c);
-    c.on('open', () => { if(role === 'guest') send({t:'hello', proto:PROTO, ver:APP_VERSION}); });
-    c.on('data', onMsg);
-    c.on('close', () => { if(conn === c) onClose(); });
-    c.on('error', () => { if(conn === c) onClose(); });
+    c.on('open', () => { send({t:'hello', proto:PROTO, ver:APP_VERSION}); });
+    c.on('data', guestMsg);
+    c.on('close', () => { if(conn === c) onHostGone(); });
+    c.on('error', () => { if(conn === c) onHostGone(); });
   }
-  function onClose(){
+  function onHostGone(){
     const was = inMatch; reset(); step('start');
-    if(was){ showToast('OPPONENT DISCONNECTED'); show('menu'); }
-    else{ status('opponent left'); if(!$q('#online').classList.contains('active')) show('online'); }
+    if(was){ showToast('HOST DISCONNECTED'); show('menu'); }
+    else{ status('the host left the room'); if(!$q('#online').classList.contains('active')) show('online'); }
   }
-
-  // ------------------------------------------------------------------ messages
-  function onMsg(m){
+  function guestMsg(m){
     if(!m || typeof m !== 'object') return;
     switch(m.t){
-      case 'hello':   // (host) the guest says who it is
-        if(m.proto !== PROTO || m.ver !== APP_VERSION){ send({t:'reject', why:'Different game version (host ' + APP_VERSION + ', you ' + m.ver + ') - hit REFRESH on both'}); setTimeout(() => { try{ conn.close(); }catch(e){} conn = null; }, 300); return; }
-        joined = true; oppReady = false; send({t:'welcome', ver:APP_VERSION}); if(myPick) send({t:'pick', id:myPick});
-        status('opponent connected - pick your fighters'); refresh(); break;
-      case 'welcome': // (guest)
-        joined = true; step('room'); buildGrid(); status('connected - pick a fighter, then READY'); refresh(); break;
+      case 'welcome': joined = true; step('room'); buildGrid(); status('connected - pick a fighter, then READY'); refresh(); break;
       case 'reject': fail(m.why || 'Rejected'); break;
-      case 'pick': oppPick = m.id; refresh(); break;
-      case 'ready': oppReady = !!m.r; refresh(); break;
-      case 'start':   // (guest) the host starts the match
-        if(role !== 'guest') return;
+      case 'roster':
+        size = m.size === 2 ? 2 : 1; mySeat = m.you | 0; roster = m.seats || []; const me = roster[mySeat];
+        myReady = !!(me && me.r); status('pick a fighter, then READY (tap an empty seat to switch team)'); refresh(); break;
+      case 'start': {   // the host starts the match: same fighters in the same seats, my seat = my fighter
+        const n = m.n === 2 ? 2 : 1, P = i => charById(m.picks[i]);
         inMatch = true;
-        startMatch({mode:'pvp', size:1, net:'guest', me:1, P:m.P, player:charById(m.h), enemy:charById(m.g), allies:[], foes:[]});
+        startMatch({mode:'pvp', size:n, net:'guest', me:m.me | 0, map:m.map, flip:!!m.flip, scene:m.scene, player:P(0), allies:n === 2 ? [P(1)] : [], enemy:P(n), foes:n === 2 ? [P(n + 1)] : []});   // the host's map id + world side: everyone loads the SAME map from MAPS
         break;
-      case 'lobby': if(role === 'guest'){ inMatch = false; myReady = false; show('online'); step('room'); status('back in the lobby'); refresh(); } break;
-      case 'in': if(role === 'host') onInput(m); break;
-      case 'snap': if(role === 'guest') onSnap(m); break;
-      case 'ping': send({t:'pong', n:m.n}); break;
+      }
+      case 'lobby': inMatch = false; myReady = false; show('online'); step('room'); status('back in the lobby'); refresh(); break;
+      case 'snap': onSnap(m); break;
       case 'pong': pingMs = Math.round(performance.now() - m.n); break;
     }
   }
 
+  // ---- HOST side of the link (one entry per guest)
+  function hostConn(c){
+    c.on('data', m => hostMsg(c, m));
+    c.on('close', () => hostLeft(c));
+    c.on('error', () => hostLeft(c));
+  }
+  function seatIdx(c){ return c._seat > 0 && seats[c._seat] && seats[c._seat].c === c ? c._seat : -1; }
+  function reject(c, why){ sendTo(c, {t:'reject', why}); setTimeout(() => { try{ c.close(); }catch(e){} }, 300); }
+  function freeSeat(){ for(let i = 1; i < need(); i++) if(!seats[i].occ) return i; return -1; }
+  function moveSeat(a, b){
+    const A = seats[a]; seats[b] = {c:A.c, pick:A.pick, ready:false, occ:true}; if(A.c) A.c._seat = b; seats[a] = emptySeat();
+  }
+  function hostMsg(c, m){
+    if(role !== 'host' || !m || typeof m !== 'object') return;
+    if(m.t === 'hello'){
+      if(m.proto !== PROTO || m.ver !== APP_VERSION){ reject(c, 'Different game version (host ' + APP_VERSION + ', you ' + m.ver + ') - hit REFRESH on everyone'); return; }
+      if(inMatch){ reject(c, 'A match is already running'); return; }
+      if(seatIdx(c) > 0) return;
+      const i = freeSeat(); if(i < 0){ reject(c, 'Room is full'); return; }
+      seats[i] = {c, pick:null, ready:false, occ:true}; c._seat = i;
+      sendTo(c, {t:'welcome', ver:APP_VERSION}); pushRoster(); return;
+    }
+    const i = seatIdx(c); if(i < 0) return;
+    switch(m.t){
+      case 'pick': if(!inMatch && charById(m.id)){ seats[i].pick = m.id; seats[i].ready = false; pushRoster(); } break;
+      case 'ready': if(!inMatch){ seats[i].ready = !!m.r && !!seats[i].pick; pushRoster(); } break;
+      case 'move': { const t = m.seat | 0; if(!inMatch && t >= 1 && t < need() && !seats[t].occ){ moveSeat(i, t); pushRoster(); } break; }
+      case 'in': onInput(i, m); break;
+      case 'ping': sendTo(c, {t:'pong', n:m.n}); break;
+    }
+  }
+  function hostLeft(c){
+    const i = seatIdx(c); if(i < 0 || role !== 'host') return;
+    seats[i] = emptySeat();
+    if(inMatch){
+      const f = G && G.f && G.f[i];
+      if(f){ f.remote = false; f.bot = true; f.pl = false; }       // a bot takes over the fighter of whoever left
+      delete remoteIn[i]; showToast('PLAYER ' + (i + 1) + ' LEFT - A BOT TOOK OVER');
+    }else pushRoster();
+  }
+  function setSize(n){
+    if(role !== 'host' || inMatch || n === size) return;
+    if(n === 1){   // 1v1 only has seats 0 and 1: a guest from seat 2 / 3 slides into seat 1 if it is free
+      const out = [2, 3].filter(i => seats[i].occ);
+      if(out.length > 1 || (out.length === 1 && seats[1].occ)){ status('Too many players in the room for 1 v 1', true); return; }
+      if(out.length === 1) moveSeat(out[0], 1);
+    }
+    size = n; seats.forEach((s, i) => { if(i) s.ready = false; }); pushRoster();
+  }
+
+  // ------------------------------------------------------------------ messages (see guestMsg / hostMsg above)
   // ------------------------------------------------------------------ static data both sides already have (K = skills, C = hero info): sent as a path, not as data
   let smap = null, spath = null;
   function buildStatic(){
@@ -213,23 +298,29 @@ const Net = (() => {
     const o = {}; for(const k in v) o[k] = dec(v[k]); return o;
   }
 
-  // ------------------------------------------------------------------ HOST: run the match, send snapshots, read the guest's inputs
-  let sentCache = {}, sentObj = {}, snapAcc = 0, snapN = 0, remoteIn = null, sentParts = new WeakSet();
+  // ------------------------------------------------------------------ HOST: run the match, send snapshots, read every guest's inputs
+  let sentCache = {}, sentObj = {}, snapAcc = 0, snapN = 0, remoteIn = {}, sentParts = new WeakSet();
   function dropSub(key){ const p = key + '.'; for(const k in sentCache) if(k.startsWith(p)) delete sentCache[k]; }
-  function resetRemote(){ remoteIn = {l:0, r:0, held:false, aim:null, skAim:null, ay:0, jq:false, dq:false, aq:false, skq:null}; }
+  function resetRemote(i){ remoteIn[i] = {l:0, r:0, held:false, aim:null, bAim:null, dragB:false, skAim:null, ay:0, jq:false, dq:false, aq:false, skq:null}; }
   function hostStart(g){
-    inMatch = true; sentCache = {}; sentObj = {}; sentParts = new WeakSet(); snapAcc = 0; snapN = 0; resetRemote(); buildStatic();
-    send({t:'start', h:g.cfg.player.id, g:g.cfg.enemy.id, P:g.P});
+    inMatch = true; sentCache = {}; sentObj = {}; sentParts = new WeakSet(); snapAcc = 0; snapN = 0; remoteIn = {}; buildStatic();
+    const picks = g.f.map(f => f.c.id), n = g.cfg.size || 1;
+    g.f.forEach(f => {   // every seat with a live guest is driven by the network; an empty seat (a guest left before a rematch) is a bot
+      if(f.idx === 0) return;
+      const s = seats[f.idx], live = !!(s && s.c && s.c.open);
+      f.remote = live; f.bot = !live; f.pl = live; if(live) resetRemote(f.idx);
+    });
+    for(let i = 1; i < g.f.length; i++){ const s = seats[i]; if(s && s.c) sendTo(s.c, {t:'start', n, picks, map:g.mapId, flip:g.flip, scene:g.scene, me:i}); }   // map id (not the platform list): the guests build the same hand-made map
   }
-  function onInput(m){
-    if(!remoteIn) return;
-    remoteIn.l = m.l ? 1 : 0; remoteIn.r = m.r ? 1 : 0; remoteIn.held = !!m.held; remoteIn.aim = m.aim || null; remoteIn.skAim = m.skAim || null; remoteIn.ay = +m.ay || 0;
-    if(m.jq) remoteIn.jq = true; if(m.dq) remoteIn.dq = true; if(m.aq) remoteIn.aq = true;
-    if(m.sk && m.sk.length){ const s = m.sk[m.sk.length - 1]; remoteIn.skq = {i:s.i, ax:s.ax, ay:s.ay, drag:!!s.drag, m:s.m}; }
+  function onInput(i, m){
+    const R = remoteIn[i]; if(!R) return;
+    R.l = m.l ? 1 : 0; R.r = m.r ? 1 : 0; R.held = !!m.held; R.aim = m.aim || null; R.bAim = m.bAim || null; R.dragB = !!m.dragB; R.skAim = m.skAim || null; R.ay = +m.ay || 0;
+    if(m.jq) R.jq = true; if(m.dq) R.dq = true; if(m.aq) R.aq = true;
+    if(m.sk && m.sk.length){ const s = m.sk[m.sk.length - 1]; R.skq = {i:s.i, ax:s.ax, ay:s.ay, drag:!!s.drag, m:s.m}; }
   }
-  function take(){   // the arena calls this once per tick: held state stays, one-shot presses are consumed
-    if(!remoteIn) resetRemote();
-    const o = {...remoteIn}; remoteIn.jq = remoteIn.dq = remoteIn.aq = false; remoteIn.skq = null; return o;
+  function take(i){   // the arena calls this once per tick for every remote fighter: held state stays, one-shot presses are consumed
+    if(!remoteIn[i]) resetRemote(i);
+    const R = remoteIn[i], o = {...R}; R.jq = R.dq = R.aq = false; R.skq = null; return o;
   }
   function snapshot(){
     const fm = new Map(); G.f.forEach((f, i) => fm.set(f, i));
@@ -264,12 +355,11 @@ const Net = (() => {
     return out;
   }
   function hostTick(dt){
-    if(!conn || !conn.open) return;
+    if(!seats.some((s, i) => i && s.c && s.c.open)) return;
     snapAcc += dt * 1000;
-    if(snapAcc >= SNAP_MS){ snapAcc = snapAcc % SNAP_MS; send({t:'snap', n:++snapN, d:snapshot()}); }
+    if(snapAcc >= SNAP_MS){ snapAcc = snapAcc % SNAP_MS; bcast({t:'snap', n:++snapN, d:snapshot()}); }   // ONE delta snapshot for everybody (every guest gets every snapshot, in order)
   }
 
-  // ------------------------------------------------------------------ GUEST: send inputs, apply snapshots, interpolate
   let pend = null, lastIn = 0, lastInStr = '', lastPing = 0;
   function guestStart(g){
     inMatch = true; pend = {jq:false, dq:false, aq:false, sk:[]}; lastIn = 0; lastInStr = ''; lastPing = 0; buildStatic(); G._ps = []; G.partsL = [];
@@ -303,13 +393,17 @@ const Net = (() => {
   function guestFrame(dt){
     const now = performance.now();
     // 1) inputs out
+    if(typeof mouseAimTick === 'function') mouseAimTick();
+    if(typeof ctlAimSync === 'function') ctlAimSync();   // aimed basic attack: which hero I am + Ctl.bAim for this frame
+    const I = worldIn();   // MIRRORED VIEW: left / right and horizontal aim are turned back into WORLD directions here, so the host just gets plain inputs
     if(Ctl.jump){ pend.jq = true; Ctl.jump = false; }
     if(Ctl.drop){ pend.dq = true; Ctl.drop = false; }
     if(Ctl.atk){ pend.aq = true; Ctl.atk = false; }
-    [0, 1, 2].forEach(i => { if(Ctl.sk[i]){ pend.sk.push({i, ax:Ctl.sk[i].ax, ay:Ctl.sk[i].ay, drag:Ctl.sk[i].drag, m:Ctl.sk[i].m}); Ctl.sk[i] = null; } });
-    const aim = Ctl.atkV || (Math.hypot(Ctl.sx, Ctl.sy) > .4 ? {x:Ctl.sx, y:Ctl.sy} : null);
-    const skAim = Ctl.aim && Ctl.aim.drag && !Ctl.aim.cancel ? Ctl.aim : null;
-    const st = {l:Ctl.l, r:Ctl.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
+    [0, 1, 2].forEach(i => { if(I.sk[i]){ pend.sk.push({i, ax:I.sk[i].ax, ay:I.sk[i].ay, drag:I.sk[i].drag, m:I.sk[i].m}); Ctl.sk[i] = null; } });
+    const aim = I.atkV || (Math.hypot(I.sx, I.sy) > .4 ? {x:I.sx, y:I.sy} : null);
+    const skAim = I.aim && I.aim.drag && !I.aim.cancel ? I.aim : null;
+    const bAim = I.bAim, st = {l:I.l, r:I.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, bAim:bAim ? {x:R2(bAim.x), y:R2(bAim.y)} : null, dragB:!!Ctl.dragBeforeHold,   // aimed basic attack (ranged heroes): the aim + the 'dragged before the held-key time' flag
+       skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
     const ss = JSON.stringify(st), flags = pend.jq || pend.dq || pend.aq || pend.sk.length;
     if(flags || (now - lastIn >= INPUT_MS && (ss !== lastInStr || now - lastIn >= 150))){
       send({t:'in', ...st, jq:pend.jq, dq:pend.dq, aq:pend.aq, sk:pend.sk});
@@ -318,6 +412,8 @@ const Net = (() => {
     if(now - lastPing > 2000){ lastPing = now; send({t:'ping', n:now}); }
     // 2) local clock + cosmetics + smoothing between snapshots
     if(!(G.hs > 0)) G.t += dt;
+    if(G.cd > 0) G.cd = Math.max(0, G.cd - dt);   // 3-2-1 runs locally between the host's snapshots
+    if(G.cine) G.cine.t += dt;                      // ultimate cutscene clock between snapshots
     G.parts = G._ps; stepFx(dt); G._ps = G.parts; G.parts = G._ps.concat(G.partsL);   // short particles are simulated here, long-lived ones come from the host
     G.shake = Math.max(0, (G.shake || 0) - dt);
     (G.sh || []).forEach(s => { s.x += (s.vx || 0) * dt; s.y += (s.vy || 0) * dt; if(s.g) s.vy += s.g * dt; });   // projectiles keep flying until the next snapshot corrects them
@@ -330,26 +426,30 @@ const Net = (() => {
   }
 
   // ------------------------------------------------------------------ lobby wiring
-  function lobby(){   // after a match: both players go back to the fighter pick
-    if(role === 'host') send({t:'lobby'});
-    inMatch = false; myReady = false; oppReady = false; show('online'); step('room'); status(role === 'host' ? 'pick fighters, then START' : 'pick a fighter, then READY'); refresh();
+  function lobby(){   // after a match: back to the fighter pick (the host tells the guests to come along)
+    if(role === 'host'){ seats.forEach((s, i) => { if(i) s.ready = false; }); bcast({t:'lobby'}); }
+    inMatch = false; myReady = false; show('online'); step('room');
+    if(role === 'host') pushRoster(); else{ status('pick a fighter, then READY'); refresh(); }
   }
   function init(){
-    ['status', 'start', 'room', 'me', 'opp', 'grid', 'go', 'code'].forEach(k => ui[k] = $q('#ol' + k[0].toUpperCase() + k.slice(1)));
+    ['status', 'start', 'room', 'seats', 'size', 'grid', 'go', 'code', 'mapWrap'].forEach(k => ui[k.replace('mapWrap', 'mapwrap')] = $q('#ol' + k[0].toUpperCase() + k.slice(1)));
     ui.join = $q('#olJoinCode');
     $q('#btnMulti').classList.remove('locked'); $q('#btnMulti').disabled = false; $q('#btnMulti').removeAttribute('aria-disabled');
-    $q('#btnMulti').innerHTML = '&#127760; ONLINE 1 v 1';
+    $q('#btnMulti').innerHTML = '&#127760; MULTIPLAYER';
     $q('#btnMulti').onclick = () => { reset(); step('start'); status('create a room or join one with a code'); show('online'); };
     $q('#olHost').onclick = host;
     $q('#olJoinBtn').onclick = () => join(ui.join.value);
     ui.join.addEventListener('keydown', e => { if(e.key === 'Enter') join(ui.join.value); });
     ui.join.addEventListener('input', () => { ui.join.value = ui.join.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+    ui.size.querySelectorAll('button').forEach(b => b.onclick = () => setSize(+b.dataset.sz));
     $q('#olBack').onclick = () => show('menu');
     $q('#olLeave').onclick = () => show('menu');
     ui.go.onclick = () => {
       if(role === 'host'){
-        if(!(joined && myPick && oppPick && oppReady)) return;
-        startMatch({mode:'pvp', size:1, net:'host', me:0, player:charById(myPick), enemy:charById(oppPick), allies:[], foes:[]});
+        const n = size, ok = seats.slice(0, need()).every((s, i) => s.occ && s.pick && (i === 0 || s.ready));
+        if(!ok || inMatch) return;
+        const P = i => charById(seats[i].pick);
+        startMatch({mode:'pvp', size:n, net:'host', me:0, map:state.map || 'random', flip:Math.random() < .5, player:P(0), allies:n === 2 ? [P(1)] : [], enemy:P(n), foes:n === 2 ? [P(n + 1)] : []});   // the host picks the map; a coin flip decides which team spawns on which world side
       }else{ myReady = !myReady; send({t:'ready', r:myReady}); refresh(); }
     };
   }
@@ -357,7 +457,7 @@ const Net = (() => {
 
   return {
     hostStart, hostTick, take, guestStart, guestFrame, lobby, leave,
-    label: () => 'ONLINE 1v1' + (role === 'guest' && pingMs ? '  -  ' + pingMs + ' ms' : '') + (role === 'host' ? '  -  HOST' : ''),
+    label: () => 'ONLINE' + (size === 1 ? ' 1v1' : '') + (role === 'guest' && pingMs ? '  -  ' + pingMs + ' ms' : '') + (role === 'host' ? '  -  HOST' : ''),
     _dbg: {snapshot, enc, dec, buildStatic, get sentCache(){ return sentCache; }}
   };
 })();

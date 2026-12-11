@@ -322,6 +322,302 @@
     return d;
   }
 
+  // =====================================================================================================
+  // v2 KIT LOOKS: passive duck extras, the red code fragment, FIREWALL, ALT + F4 and RUNTIME EXCEPTION.
+  // The rules are in arena.js (search TOBY); everything here only READS fighter state (f.dk, f.sx, f.fw, f.alt, f.rte, f.tfx, f.A) and draws.
+  // =====================================================================================================
+  const RED = '#ff3355', RED_L = '#ff9aa8', BLU = '#4fc3ff', BLU_L = '#bfe9ff', BLU_D = '#2d7bff';
+  const hash = (a, b) => { const h = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return h - Math.floor(h); };
+  const worldW = () => (typeof W === 'number' ? W : 880);
+  const ERRS = ['ERR 0x00F4', 'NULL', 'STACK OVERFLOW', 'SEGFAULT', 'undefined', 'NaN', '404', '0xDEADBEEF', 'FATAL', 'KERNEL PANIC'];
+  const GLYPHS = '{};()=<>/*&|!#01';
+
+  // what is he doing with the laptop? null = nothing new (the old combo code handles its own laptop)
+  function lapMode(f){
+    const A = f.A; if(!A || !(f.atk > 0) || !A.skill) return null;
+    const p = progOf(f), sk = A.skill;
+    if(sk === 'syntaxerror' || sk === 'firewall') return {m:'type', sk, p, el:p * A.time, cl:0};
+    if(sk === 'altf4') return {m:'type', sk, p, el:A.ty || 0, ph:A.ph, cl:A.cl || 0};
+    if(sk === 'runtime') return {m:'sit', sk, p, el:p * A.time, cl:0};
+    return null;
+  }
+  // how open the lid is (0..1) and what the screen shows
+  function lidOf(f, TM){
+    const p = TM.p;
+    if(TM.sk === 'syntaxerror') return kf(p, [[0,0],[.1,1],[.5,1],[.56,0],[1,0]]);
+    if(TM.sk === 'firewall') return kf(p, [[0,0],[.12,1],[.9,1],[1,.6]]);
+    if(TM.sk === 'altf4') return TM.ph === 'slam' ? kf(p, [[0,1],[.3,1],[.367,0],[1,0]]) : 1;
+    if(TM.sk === 'runtime') return kf(p, [[0,0],[.12,0],[.17,1],[.8,1],[.86,0],[1,0]]);
+    return 1;
+  }
+  const screenMode = (f, TM) => {
+    if(TM.sk === 'altf4') return TM.cl > .75 ? 'err' : TM.cl > .35 ? (hash(Math.floor(TM.el * 9), 1) < .5 ? 'err' : 'code') : 'code';
+    if(TM.sk === 'runtime'){ const d = f.K.ultimate, R = f.rte; const t = R ? R.t : TM.el; return t > d.sit + d.typeT + d.errors ? 'white' : t > d.sit + d.typeT ? 'err' : 'code'; }
+    return 'code';
+  };
+  // the laptop screen: dark bezel + moving lines. mode: code (blue / green), err (red + !), white (flash)
+  function screenFace(cx, x, y, w, h, t, mode, shake){
+    if(h < 1.5) return;
+    cx.save(); cx.translate(x + (shake ? (hash(Math.floor(t * 30), 3) - .5) * shake : 0), y);
+    rr(cx, 0, -h, w, h, 1); ink(cx, '#1b2030', .9);
+    const bg = mode === 'white' ? (Math.floor(t * 40) % 2 ? '#ffffff' : '#ffd0d8') : mode === 'err' ? '#3a0710' : '#0b1b3a';
+    cx.fillStyle = bg; cx.fillRect(1, -h + 1, w - 2, h - 2);
+    if(mode !== 'white'){
+      const n = Math.max(1, Math.floor((h - 3) / 2));
+      for(let i = 0; i < n; i++){
+        const L = .3 + .65 * hash(i + Math.floor(t * (mode === 'err' ? 14 : 5)), 7), off = (i % 3) * 1.1;
+        cx.fillStyle = mode === 'err' ? (i % 4 === 0 ? '#ffffff' : RED) : i % 3 === 0 ? '#8fffb0' : i % 3 === 1 ? BLU : '#e4e9ff';
+        cx.fillRect(1.6 + off, -h + 2 + i * 2, (w - 4 - off) * L, 1);
+      }
+      if(mode === 'err' && Math.floor(t * 8) % 2){ cx.fillStyle = '#fff'; cx.fillRect(w / 2 - .6, -h * .6, 1.2, h * .3); cx.fillRect(w / 2 - .6, -h * .25, 1.2, 1.2); }
+    }
+    cx.restore();
+  }
+  // the laptop for his new moves. type = standing (the old deck-on-the-forearm laptop + a screen panel), sit = on his lap. Returns the tip of the laptop (where the code leaves his hand).
+  function tobyLaptop(cx, f, t, S, TM, W, Rh){
+    const open = lidOf(f, TM), mode = screenMode(f, TM), shake = TM.sk === 'altf4' ? 1 + 3 * TM.cl : TM.sk === 'runtime' && mode !== 'code' ? 1.6 : 0;
+    const hot = mode === 'err' || mode === 'white';
+    if(TM.m === 'sit'){
+      const bx = S.pel.x + 3, by = S.pel.y - 5.5, len = 16;
+      cx.save();
+      if(!W && open > .05){ cx.shadowColor = hot ? RED : BLU; cx.shadowBlur = 6 + 8 * open; }
+      limb(cx, [{x:bx, y:by}, {x:bx + len, y:by}], 3, W ? '#fff' : LAP_D, 1.6);
+      if(!W) for(let i = 0; i < 4; i++) dot(cx, bx + 3 + i * 3.4, by - .4, .5, '#4a5266');
+      if(open > .03 && !W) screenFace(cx, bx + 2.5, by - 2, 13, 11 * open, t, mode, shake);
+      else if(W){ cx.fillStyle = '#fff'; cx.fillRect(bx + 2.5, by - 13, 13, 11); }
+      cx.restore();
+      return {x:bx + len, y:by};
+    }
+    const hd = S.aN.hand, el = S.aN.el;
+    if(TM.sk === 'syntaxerror' && TM.p > .56) return Rh;                                  // after the typing the laptop is put away: the bare hand throws
+    const tip = drawLaptop(cx, hd, el, Math.max(.02, open * .9), W, null, hot ? .8 : 0);
+    if(open > .25 && !W){                                                                   // the screen panel on the lid (drawn facing the camera)
+      let ux = hd.x - el.x, uy = hd.y - el.y; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+      const a = -open * .9 * 1.8, c = Math.cos(a), sn = Math.sin(a), lx = ux * c - uy * sn, ly = ux * sn + uy * c, H = {x:hd.x - ux * 2.2, y:hd.y - uy * 2.2};
+      const mid = {x:H.x + lx * 6, y:H.y + ly * 6};
+      cx.save(); cx.shadowColor = hot ? RED : BLU; cx.shadowBlur = 8;
+      screenFace(cx, mid.x - 1, mid.y + 6, 13, 12 * Math.min(1, open * 1.3), t, mode, shake); cx.restore();
+    }
+    return tip;
+  }
+  // ---- poses (called from attack()) ----
+  function lapPose(tg, p, A, K){
+    const el = p * A.time, sk = A.skill, ty = A.ty != null ? A.ty : el;
+    const tap = (hz, a) => Math.sin(ty * hz) * a;
+    if(sk === 'altf4' && A.ph === 'slam'){
+      tg.aN = K(p, [[0,1.2],[.12,2.9],[.3,3.2],[.367,.6],[1,.3]]); tg.eN = K(p, [[0,.5],[.12,.2],[.3,.15],[.367,.5],[1,.8]]);
+      tg.aF = K(p, [[0,1.2],[.12,2.7],[.3,3.0],[.367,.5],[1,.4]]); tg.eF = K(p, [[0,.9],[.12,.3],[.3,.2],[.367,.6],[1,1]]);
+      tg.lean = K(p, [[0,.3],[.12,-.35],[.3,-.45],[.367,.65],[1,.2]]); tg.head = -tg.lean * .3;
+      tg.tN = K(p, [[0,.5],[.3,.3],[.367,.85],[1,.3]]); tg.kN = K(p, [[0,.8],[.3,.4],[.367,1.2],[1,.3]]); tg.tF = K(p, [[0,-.35],[.367,-.55],[1,-.25]]); tg.kF = K(p, [[0,.5],[.367,.2],[1,.2]]); return;
+    }
+    if(sk === 'altf4'){                                                                // frantic typing, more and more shaky
+      const cl = A.cl || 0, sh = 1 + 2.5 * cl;
+      tg.aN = 1.2 + tap(60, .05 * sh); tg.eN = .55 + tap(47, .08 * sh); tg.aF = 1.3 + tap(55, .16 + .1 * cl); tg.eF = .95 + tap(63, .2 + .1 * cl);
+      tg.lean = .3 + .08 * cl + tap(70, .02 * sh); tg.head = .25 + tap(80, .03 * sh); tg.tN = .5 + .2 * cl; tg.kN = .8 + .3 * cl; tg.tF = -.35; tg.kF = .5 + .2 * cl; return;
+    }
+    if(sk === 'runtime'){
+      const R = 2.85, e = p;   // p over the whole ultimate (see skills.js: sit .45, typeT .45, errors 1, fatal .4, recover .55)
+      tg.tN = K(p, [[0,.26],[.1,.9],[.158,1.5],[.84,1.5],[.92,.7],[.97,.26],[1,.26]]); tg.kN = K(p, [[0,.24],[.1,1.3],[.158,.2],[.84,.2],[.92,1.1],[1,.24]]);
+      tg.tF = K(p, [[0,-.2],[.1,.6],[.158,1.35],[.84,1.35],[.92,.5],[.97,-.2],[1,-.2]]); tg.kF = K(p, [[0,.22],[.1,1.2],[.158,.35],[.84,.35],[.92,1],[1,.22]]);
+      tg.lean = K(p, [[0,.1],[.1,.3],[.158,.28],[.45,.34],[.7,.34],[.76,-.15],[.8,-.2],[.83,.55],[.9,.5],[.97,.15],[1,.1]]);
+      tg.head = K(p, [[0,.1],[.158,.15],[.76,.15],[.8,-.3],[.83,.3],[.92,.3],[1,.1]]);
+      const panic = K(p, [[0,0],[.68,0],[.72,1],[.8,1],[.83,0],[1,0]]);                  // the flash: hands fly up, then he slumps
+      const typ = (p > .15 && p < .84) ? 1 : 0, hz = 30 + 40 * K(p, [[.15,0],[.67,1]]);
+      tg.aN = K(p, [[0,.1],[.158,.75],[.84,.75],[.92,.4],[1,.1]]) * (1 - panic) + 2.3 * panic + typ * (1 - panic) * Math.sin(ty * hz) * .09;
+      tg.eN = K(p, [[0,.3],[.158,.6],[.84,.6],[1,.3]]) * (1 - panic) + .5 * panic + typ * Math.cos(ty * hz) * .1;
+      tg.aF = K(p, [[0,.5],[.158,.8],[.84,.8],[.92,.4],[1,.5]]) * (1 - panic) + 2.1 * panic + typ * (1 - panic) * Math.sin(ty * hz * 1.13 + 1) * .1;
+      tg.eF = K(p, [[0,1.25],[.158,.55],[.84,.55],[1,1.25]]) * (1 - panic) + .6 * panic + typ * Math.cos(ty * hz * 1.13) * .12; return;
+    }
+    // standing typing (SYNTAX ERROR / FIREWALL)
+    const syn = sk === 'syntaxerror';
+    tg.lean = .22 + tap(50, .015); tg.head = .2; tg.tN = .35; tg.kN = .55; tg.tF = -.3; tg.kF = .4;
+    if(syn){
+      tg.aN = K(p, [[0,.1],[.12,1.25],[.5,1.25],[.56,-1.1],[.64,2.1],[.8,1.5],[1,.3]]); tg.eN = K(p, [[0,.25],[.12,.5],[.5,.5],[.56,1.1],[.64,.2],[1,.6]]);
+      const typ = p < .5 ? 1 : 0; tg.aF = (p < .5 ? 1.15 : K(p, [[.5,1.15],[.6,.5],[1,.5]])) + typ * tap(45, .14); tg.eF = (p < .5 ? .85 : 1.25) + typ * Math.cos(ty * 45) * .16;
+      tg.lean = K(p, [[0,.1],[.12,.22],[.5,.22],[.56,-.2],[.64,.45],[1,.1]]);
+    }else{                                                                              // firewall: type a command, then hit ENTER
+      tg.aN = K(p, [[0,.1],[.12,1.25],[.9,1.25],[1,.4]]); tg.eN = K(p, [[0,.25],[.12,.5],[.9,.5],[1,.8]]);
+      tg.aF = K(p, [[0,.5],[.12,1.15],[.58,1.15],[.7,1.7],[.76,1.1],[1,.5]]) + (p > .12 && p < .6 ? tap(45, .14) : 0); tg.eF = K(p, [[0,1.25],[.12,.85],[.58,.85],[.7,.4],[1,1.25]]) + (p > .12 && p < .6 ? Math.cos(ty * 45) * .16 : 0);
+    }
+  }
+  // ---- the red code fragment (multi-line text with a glow) ----
+  function codeBlock(cx, lines, alpha, t, trailGlyphs){
+    let mx = 1; lines.forEach(l => mx = Math.max(mx, l.length));
+    const size = Math.min(7.2, 74 / (mx * .6)), lh = size * 1.28, w = mx * size * .6 + 9, h = lines.length * lh + 6;
+    cx.save(); cx.globalAlpha = alpha; cx.font = 'bold ' + size.toFixed(2) + 'px "Courier New", monospace'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
+    cx.fillStyle = 'rgba(45,0,12,.62)'; rr(cx, -w / 2, -h / 2, w, h, 3); cx.fill(); cx.strokeStyle = 'rgba(255,70,100,.85)'; cx.lineWidth = .9; cx.stroke();
+    cx.shadowColor = RED; cx.shadowBlur = 9; cx.fillStyle = '#ff6f86';
+    lines.forEach((l, i) => cx.fillText(l, -w / 2 + 4.5, -h / 2 + 3 + lh * (i + .5)));
+    cx.shadowBlur = 0; cx.fillStyle = RED_L; cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center';
+    for(let i = 0; i < 6; i++){                                                         // floating programming characters orbiting the block
+      const a = t * (1.1 + i * .17) + i * 1.9, rx = w * .62, ry = h * .9 + 4;
+      cx.globalAlpha = alpha * (.35 + .4 * Math.abs(Math.sin(t * 2 + i)));
+      cx.fillText(GLYPHS[Math.floor(hash(i, Math.floor(t * 3 + i)) * GLYPHS.length)], Math.cos(a) * rx, Math.sin(a) * ry);
+    }
+    cx.restore(); return {w, h};
+  }
+  const codeLines = s => (s && s.code) || ['syntax error'];
+  // ---- timed effects (f.tfx entries, see arena.js tfx) ----
+  const pxRing = (cx, x, y, R, n, sz, col, a, ry) => { cx.globalAlpha = a; cx.fillStyle = col; for(let i = 0; i < n; i++){ const an = i / n * 6.2832; cx.fillRect(Math.round((x + Math.cos(an) * R) / sz) * sz, Math.round((y + Math.sin(an) * R * (ry || 1)) / sz) * sz, sz, sz); } };
+  function boomFx(cx, o, t, big){
+    const u = clamp((t - o.t0) / o.life, 0, 1), e = ease(Math.min(1, u * 2)), r = o.r * (.35 + .65 * e), al = 1 - u * u;
+    cx.save(); cx.globalAlpha = al;
+    const g = cx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(.3, '#ffe27a'); g.addColorStop(.65, big ? '#ff5a2a' : '#ff8a1e'); g.addColorStop(1, 'rgba(255,60,40,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(o.x, o.y, r, 0, 7); cx.fill();
+    pxRing(cx, o.x, o.y, o.r * (.4 + .85 * e), big ? 44 : 22, big ? 5 : 3.5, big ? '#ffd36b' : '#ff8a1e', al);
+    if(big){ pxRing(cx, o.x, o.y, o.r * (.2 + .7 * e), 30, 4, '#ffffff', al * .8); pxRing(cx, o.x, o.y, o.r * (.3 + 1.1 * ease(u)), 56, 3, BLU, al * .7); }
+    cx.globalAlpha = al; cx.strokeStyle = '#fff'; cx.lineWidth = (big ? 4 : 2) * (1 - u); cx.beginPath(); cx.arc(o.x, o.y, o.r * (.5 + .9 * e), 0, 7); cx.stroke();
+    for(let i = 0; i < (big ? 18 : 8); i++){ const an = hash(i, o.t0 * 7) * 6.28, d = o.r * (.5 + hash(i, 5) * .9) * e; cx.fillStyle = i % 2 ? '#ffd36b' : '#ff5a2a'; cx.fillRect(o.x + Math.cos(an) * d, o.y + Math.sin(an) * d, 3, 3); }
+    cx.restore();
+  }
+  function dialogFx(cx, o, t, f){
+    const a = t - o.t0, u = a / o.life, sc = a < .12 ? .6 + 3.3 * a : 1, al = u > .8 ? 1 - (u - .8) / .2 : 1, jit = a < .35 ? (hash(Math.floor(a * 40), 2) - .5) * 3 : 0;
+    const w = 134, h = 50, ww = worldW(), x = clamp(o.x, w / 2 + 4, ww - w / 2 - 4) + jit, y = Math.max(h + 6, o.y);
+    cx.save(); cx.globalAlpha = al; cx.translate(x, y); cx.scale(sc, sc);
+    rr(cx, -w / 2, -h, w, h, 2); ink(cx, '#ece9e2', 1);
+    cx.fillStyle = '#1f4fbf'; cx.fillRect(-w / 2 + 1, -h + 1, w - 2, 9);
+    cx.fillStyle = '#fff'; cx.font = 'bold 5.5px sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText('Runtime Exception', -w / 2 + 4, -h + 5.5);
+    cx.fillStyle = '#d6322f'; cx.fillRect(w / 2 - 12, -h + 1.5, 10, 7); cx.fillStyle = '#fff'; cx.font = 'bold 6px sans-serif'; cx.textAlign = 'center'; cx.fillText('x', w / 2 - 7, -h + 5.2);
+    cx.fillStyle = '#d6322f'; cx.beginPath(); cx.arc(-w / 2 + 14, -h + 29, 8, 0, 7); cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 2.2; cx.beginPath(); cx.moveTo(-w / 2 + 10.5, -h + 25.5); cx.lineTo(-w / 2 + 17.5, -h + 32.5); cx.moveTo(-w / 2 + 17.5, -h + 25.5); cx.lineTo(-w / 2 + 10.5, -h + 32.5); cx.stroke();
+    cx.fillStyle = '#111'; cx.font = 'bold 6.6px sans-serif'; cx.textAlign = 'left'; cx.fillText('APPLICATION HAS', -w / 2 + 27, -h + 25); cx.fillText('STOPPED WORKING.', -w / 2 + 27, -h + 34);
+    cx.restore();
+  }
+  function codeEndFx(cx, o, t){
+    const a = t - o.t0, u = clamp(a / o.life, 0, 1); let k = 0;
+    cx.save(); cx.translate(o.x, o.y); cx.rotate(o.rot); cx.globalAlpha = 1 - u; cx.font = 'bold 6px "Courier New", monospace'; cx.textBaseline = 'middle'; cx.fillStyle = RED; cx.shadowColor = RED; cx.shadowBlur = 6;
+    (o.code || []).forEach((l, i) => { for(let c = 0; c < l.length; c++){ const ch = l[c]; if(ch === ' ') continue; const hh = hash(k++, i), an = hh * 6.28, d = a * (30 + hh * 140); cx.fillText(ch, (c - l.length / 2) * 3.6 + Math.cos(an) * d, (i - 1) * 7.5 + Math.sin(an) * d * .7 - a * 20); } });
+    cx.shadowBlur = 0; cx.fillStyle = RED_L;
+    for(let i = 0; i < 4; i++){ const hh = hash(i, o.t0 * 9); cx.fillRect(-26 + hh * 20 + (hash(i, 3) - .5) * a * 80, -12 + i * 7, 14 + hh * 22, 1.6); }   // glitch slices
+    cx.restore();
+  }
+  function tobyTfx(cx, f, t, G){
+    (f.tfx || []).forEach(o => {
+      const a = t - o.t0; if(a < 0 || a > o.life) return;
+      const u = a / o.life;
+      cx.save();
+      if(o.k === 'boom') boomFx(cx, o, t, false);
+      else if(o.k === 'mega') boomFx(cx, o, t, true);
+      else if(o.k === 'dialog') dialogFx(cx, o, t, f);
+      else if(o.k === 'codeEnd') codeEndFx(cx, o, t);
+      else if(o.k === 'shock'){                                                          // ALT + F4: circular PIXELATED shockwave
+        const R = o.r * ease(Math.min(1, u * 1.5)), sz = 4 + 3 * o.cl, n = Math.max(24, Math.round(R * 1.1));
+        pxRing(cx, o.x, o.y - 24, R, n, sz, BLU_L, (1 - u), .62); pxRing(cx, o.x, o.y - 24, R * .93, n, sz, BLU, (1 - u) * .8, .62); pxRing(cx, o.x, o.y - 24, R * .84, Math.round(n * .8), sz * .8, RED, (1 - u) * .6, .62);
+        cx.globalAlpha = (1 - u) * .22; cx.fillStyle = BLU; cx.beginPath(); cx.ellipse(o.x, o.y - 24, R, R * .62, 0, 0, 7); cx.fill();
+        cx.globalAlpha = (1 - u) * .9; cx.fillStyle = '#fff'; for(let i = 0; i < 6; i++){ const hh = hash(i, o.t0 * 3), x = o.x + (hh - .5) * R * 1.8, y = o.y - 24 + (hash(i, 4) - .5) * R * 1.1; cx.fillRect(x, y, 14 * hh + 4, 1.6); }   // glitch slices
+      }
+      else if(o.k === 'pulse'){                                                          // duck: ring of pixels that leaves the duck
+        const d = f._duck || {x:f.x, y:f.y}, R = o.r * ease(Math.min(1, u * 1.4));
+        pxRing(cx, d.x, d.y - 6, R, Math.round(R * .6 + 12), 4, '#ffd23c', 1 - u, .55); pxRing(cx, d.x, d.y - 6, R * .88, Math.round(R * .5 + 10), 3, '#fff', (1 - u) * .8, .55);
+      }
+      else if(o.k === 'fwhit'){ cx.globalAlpha = 1 - u; cx.strokeStyle = BLU_L; cx.lineWidth = 1.4; for(let i = 0; i < 7; i++){ const an = hash(i, o.t0 * 5) * 6.28, d0 = 3 + u * 5, d1 = d0 + 6 + hash(i, 2) * 8 * (1 - u); cx.beginPath(); cx.moveTo(o.x + Math.cos(an) * d0, o.y + Math.sin(an) * d0); cx.lineTo(o.x + Math.cos(an) * d1, o.y + Math.sin(an) * d1); cx.stroke(); } }
+      else if(o.k === 'glitch'){ cx.globalAlpha = (1 - u) * .8; cx.fillStyle = RED; for(let i = 0; i < 6; i++){ const hh = hash(i, Math.floor(a * 40)); cx.fillRect(o.x - 14 + (hash(i, 9) - .5) * 14, o.y - 26 + i * 9 + hh * 3, 18 + hh * 12, 2.2); } }
+      cx.restore();
+    });
+  }
+  // ---- FIREWALL ----
+  function drawFirewall(cx, f, t, G){
+    const F = f.fw, A = t - 0, d = f.K && f.K.skills.find(q => q && q.kind === 'firewall'); if(!F || !d) return;
+    const born = clamp(F.t / .25, 0, 1), dis = F.t > F.dur ? clamp((F.t - F.dur) / F.dying, 0, 1) : 0, h = F.h * ease(born), x0 = F.x, y0 = F.y, y1 = y0 - h;
+    cx.save();
+    if(dis > 0){                                                                          // pixelated disappearance: the wall breaks into cells that vanish at random
+      const cell = 10; cx.fillStyle = BLU;
+      for(let i = 0; i < Math.ceil(F.w / cell); i++) for(let j = 0; j < Math.ceil(F.h / cell); j++){
+        if(hash(i, j) < dis) continue; cx.globalAlpha = (.28 + .3 * hash(i + 3, j)) * (1 - dis * .5); cx.fillRect(x0 + i * cell + 1, y0 - (j + 1) * cell + 1, cell - 2, cell - 2);
+      }
+      cx.restore(); return;
+    }
+    const lowT = F.dur - F.t, flick = lowT < .8 ? (Math.floor(t * 18) % 2 ? .45 : 1) : 1;   // flickers when it is about to expire
+    cx.globalAlpha = flick;
+    const g = cx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(45,123,255,.42)'); g.addColorStop(1, 'rgba(79,195,255,.14)');
+    cx.fillStyle = g; cx.fillRect(x0, y1, F.w, h);
+    cx.save(); cx.beginPath(); cx.rect(x0, y1, F.w, h); cx.clip();
+    cx.strokeStyle = 'rgba(160,225,255,.5)'; cx.lineWidth = 1; cx.beginPath();                // the digital grid, scrolling upward
+    const gs = 14, sc = (t * 26) % gs;
+    for(let x = 0; x <= F.w; x += gs){ cx.moveTo(x0 + x, y1); cx.lineTo(x0 + x, y0); }
+    for(let y = -gs; y <= F.h + gs; y += gs){ cx.moveTo(x0, y0 - y + sc); cx.lineTo(x0 + F.w, y0 - y + sc); }
+    cx.stroke();
+    cx.font = 'bold 7px "Courier New", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for(let i = 0; i < 26; i++){                                                              // binary + programming characters rising through it
+      const sp = 14 + hash(i, 1) * 26, yy = y0 - ((t * sp + hash(i, 2) * F.h) % F.h), xx = x0 + 6 + hash(i, 3) * (F.w - 12), ch = hash(i, Math.floor(t * 2)) < .6 ? (hash(i, Math.floor(t * 5) + 9) < .5 ? '0' : '1') : GLYPHS[Math.floor(hash(i, 4) * GLYPHS.length)];
+      cx.globalAlpha = flick * (.35 + .5 * hash(i, 6)); cx.fillStyle = i % 3 ? BLU_L : '#8fffb0'; cx.fillText(ch, xx, yy);
+    }
+    cx.restore(); cx.globalAlpha = flick;
+    const hot = (G.f || []).filter(q => !q.dead && q.team !== f.team && q.x + q.w / 2 > x0 && q.x - q.w / 2 < x0 + F.w && q.y > y1 && q.y - q.h < y0);   // enemies touching it: red glitch
+    hot.forEach(q => { cx.fillStyle = 'rgba(255,40,70,.5)'; cx.fillRect(clamp(q.x - 20, x0, x0 + F.w - 40), y1, 40, h); for(let i = 0; i < 5; i++){ const hh = hash(i, Math.floor(t * 30)); cx.fillStyle = RED; cx.fillRect(clamp(q.x - 24 + hh * 12, x0, x0 + F.w - 30), y1 + hh * h, 20 + hh * 16, 2.4); } });
+    cx.shadowColor = BLU; cx.shadowBlur = 10; cx.strokeStyle = BLU_L; cx.lineWidth = 1.8; cx.strokeRect(x0, y1, F.w, h);
+    cx.shadowBlur = 0; cx.fillStyle = '#fff'; cx.fillRect(x0 - 1, y1 - 1, 4, 4); cx.fillRect(x0 + F.w - 3, y1 - 1, 4, 4);
+    cx.globalAlpha = flick * .9; cx.fillStyle = BLU_L; cx.font = 'bold 8px "Courier New", monospace'; cx.textAlign = 'center'; cx.fillText('FIREWALL', x0 + F.w / 2, y1 - 7);
+    cx.restore();
+  }
+  // ---- ALT + F4 meter + messages ----
+  function drawAlt(cx, f, t){
+    const S = f.alt; if(!S || S.ph !== 'charge') return;
+    const cl = S.cl || 0, bw = 46, bx = f.x - bw / 2, by = f.y - f.h - 22, hot = cl > .66;
+    cx.save(); rr(cx, bx - 1.5, by - 1.5, bw + 3, 8.5, 2); ink(cx, 'rgba(10,14,28,.85)', 1);
+    const g = cx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, BLU); g.addColorStop(.6, '#ffd36b'); g.addColorStop(1, RED);
+    cx.fillStyle = g; cx.fillRect(bx, by, bw * cl, 5.5);
+    cx.fillStyle = 'rgba(255,255,255,.25)'; cx.fillRect(bx, by, bw * cl, 1.8);
+    cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillStyle = '#e4e9ff'; cx.fillText('ALT + F4', f.x, by - 3);
+    if(cl >= 1){                                                                            // maximum charge
+      const j = (hash(Math.floor(t * 30), 1) - .5) * 2.5; cx.font = 'bold 11px "Courier New", monospace'; cx.shadowColor = RED; cx.shadowBlur = 8;
+      cx.fillStyle = Math.floor(t * 10) % 2 ? RED : '#fff'; cx.fillText('FATAL ERROR', f.x + j, by - 14);
+    }
+    cx.shadowBlur = 0; cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'left';
+    const n = 1 + Math.floor(cl * 4);                                                       // corrupted error messages popping around the laptop
+    for(let i = 0; i < n; i++){ const k = Math.floor(t * 7 + i * 3), hh = hash(i, k), life = (t * 7 + i * 3) % 1; cx.globalAlpha = (1 - life) * (.5 + cl * .5); cx.fillStyle = hh < .5 ? RED : RED_L; cx.fillText(ERRS[Math.floor(hash(k, i + 5) * ERRS.length)], f.x + f.face * (14 + hh * 26) - (f.face < 0 ? 30 : 0), f.y - 20 - hash(k, i) * 36 - life * 10); }
+    cx.restore();
+  }
+  // ---- ULTIMATE overlays: error messages above him + the screen flash ----
+  function drawRte(cx, f, t){
+    const R = f.rte, d = f.K && f.K.ultimate; if(!R || !d || d.kind !== 'runtime') return;
+    const t1 = d.sit, t2 = t1 + d.typeT, t3 = t2 + d.errors, t4 = t3 + d.fatal;
+    const msgs = [[t1 + .1, 'WARNING: UNEXPECTED BEHAVIOR'], [t2 + .05, 'EXCEPTION THROWN'], [t2 + d.errors * .5, 'STACK TRACE FAILED'], [t3 - .05, 'FATAL ERROR']];
+    cx.save(); cx.font = 'bold 7px "Courier New", monospace'; cx.textBaseline = 'middle'; cx.textAlign = 'center';
+    msgs.forEach(([t0, s], i) => {
+      const a = R.t - t0; if(a < 0 || a > .8) return; const shown = s.slice(0, Math.max(1, Math.round(clamp(a / .25, 0, 1) * s.length))), fade = a > .6 ? 1 - (a - .6) / .2 : 1;
+      const jx = a < .3 ? (hash(Math.floor(a * 50), i) - .5) * 3 : 0, y = f.y - f.h - 12 - (i % 2) * 10 - a * 12, w = shown.length * 4.2 + 8, x = clamp(f.x + (i % 2 ? 22 : -22) + jx, w / 2 + 3, worldW() - w / 2 - 3);
+      cx.globalAlpha = fade; cx.fillStyle = 'rgba(30,0,8,.8)'; rr(cx, x - w / 2, y - 6, w, 12, 2); cx.fill(); cx.strokeStyle = RED; cx.lineWidth = .8; cx.stroke();
+      cx.fillStyle = i === 3 ? '#fff' : RED_L; cx.fillText(shown, x, y);
+    });
+    if(R.t > t3 && R.t < t4 + .05){                                                         // the laptop flashes brighter and brighter
+      const k = ease((R.t - t3) / d.fatal), fl = Math.floor(t * 30) % 2 ? 1 : .6, x = f.x + f.face * 14, y = f.y - 14, r = 14 + 54 * k;
+      const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,' + (.95 * fl) + ')'); g.addColorStop(.4, 'rgba(255,190,200,' + (.6 * k) + ')'); g.addColorStop(1, 'rgba(255,60,80,0)');
+      cx.globalAlpha = 1; cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+    }
+    cx.restore();
+  }
+  // ---- duck extras: speech bubble, detection indicator ----
+  function drawDuckExtras(cx, f, t, d){
+    const D = f.dk, P = f.K && f.K.passive; if(!D || !P) return;
+    const dx = d.x, dy = d.y + d.hy - 24;
+    if(D.see){                                                                              // small detection indicator: "!" + a progress ring until the duck is ready
+      const k = clamp(1 - D.t / P.every, 0, 1), ready = D.t <= 0, pu = .5 + .5 * Math.sin(t * 12);
+      cx.save(); cx.translate(dx + 2, dy - 6); cx.lineWidth = 1.6; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.arc(0, 0, 6.2, 0, 7); cx.stroke();
+      cx.strokeStyle = ready ? '#ff5a5a' : '#ffd23c'; cx.beginPath(); cx.arc(0, 0, 6.2, -1.5708, -1.5708 + 6.2832 * k); cx.stroke();
+      cx.fillStyle = ready ? '#ff5a5a' : '#ffd23c'; cx.font = 'bold 8px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('!', 0, .5);
+      if(ready){ cx.globalAlpha = .6 * pu; cx.strokeStyle = '#ff5a5a'; cx.lineWidth = 1; cx.beginPath(); cx.arc(0, 0, 9 + 3 * pu, 0, 7); cx.stroke(); }
+      cx.restore();
+    }
+    const a = t - D.fT;
+    if(a >= 0 && a < 1.5){
+      const txt = P.shout || 'QUACK! BUG FOUND!', sc = a < .15 ? .5 + 3.4 * a + Math.sin(a * 20) * .05 : 1, al = a > 1.2 ? 1 - (a - 1.2) / .3 : 1;
+      cx.save(); cx.font = 'bold 7.5px sans-serif'; const w = cx.measureText(txt).width + 12, h = 15, x = clamp(dx, w / 2 + 3, worldW() - w / 2 - 3), y = dy - 12 - Math.min(a, .3) * 8;
+      cx.globalAlpha = al; cx.translate(x, y); cx.scale(sc, sc);
+      cx.beginPath(); cx.moveTo(clamp(dx - x, -w / 2 + 6, w / 2 - 6) - 3, h / 2 - .5); cx.lineTo(clamp(dx - x, -w / 2 + 6, w / 2 - 6), h / 2 + 5.5); cx.lineTo(clamp(dx - x, -w / 2 + 6, w / 2 - 6) + 3, h / 2 - .5); ink(cx, '#fff9d6', 1);
+      rr(cx, -w / 2, -h / 2, w, h, 4); ink(cx, '#fff9d6', 1.1);
+      cx.fillStyle = '#d9680c'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, 0, .6);
+      cx.restore();
+    }
+  }
+  // ---- the floating red code before the throw (SYNTAX ERROR) ----
+  function drawCodePreview(cx, f, t){
+    const S = f.sx, A = f.A; if(!S || S.fired || !A || !(f.atk > 0)) return;
+    const p = progOf(f), at = A.at || .62, k = ease(clamp((p - .16) / .2, 0, 1)); if(k <= 0) return;
+    const hw = f.handW && f.handW.N, home = {x:f.x + f.face * 18, y:f.y - 62 + Math.sin(t * 6) * 1.5};
+    const to = hw && isFinite(hw.x) ? {x:hw.x, y:hw.y - 4} : home, m = ease(clamp((p - (at - .1)) / .1, 0, 1));
+    cx.save(); cx.translate(lerp(home.x, to.x, m), lerp(home.y, to.y, m)); cx.rotate(Math.sin(t * 4) * .06); cx.scale(.35 + .65 * k, .35 + .65 * k); codeBlock(cx, codeLines(S), k, t); cx.restore();
+  }
+
   Characters.art('toby', {
     body: {
       head:{r:7.4}, headSink:1, torso:{len:11.5, w:9.6}, belt:0,
@@ -383,7 +679,7 @@
     behind(cx, f, t, S){
       const W = f.flash > 0, c = cloth(f, t);
       cx.save(); cx.translate(S.pel.x, S.pel.y); cx.rotate(S.lean + c.bp); cx.lineJoin = 'round';
-      if(!lapInfo(f).out){
+      if(!lapInfo(f).out && !lapMode(f)){
         rr(cx, -11.4, -21, 5.6, 9, 1.2); ink(cx, W ? '#fff' : LAP, 1.1);                  // laptop lid standing in the bag (gone while he swings it)
         if(!W) line(cx, LAP_D, .8, -6.4, -20, -6.4, -13);
       }
@@ -446,7 +742,7 @@
         r = ik({x:Gt.x - fx0 / fl * 3.2, y:Gt.y - fy0 / fl * 3.2});                                    // the fist sits 3.2 px past the rig hand (see sleeve())
         AF = {s:s0, el:lp(S.aF.el, r.el, gripK), hand:lp(S.aF.hand, r.hand, gripK)};
       }
-      const inLap = LI.st >= 1;                                                                      // laptop attacks (hits 2-4, also in the gap between them): no coffee mug, no keyboard
+      const TM = lapMode(f), inLap = LI.st >= 1 || !!TM;                                                                      // laptop attacks (hits 2-4, also in the gap between them): no coffee mug, no keyboard
       const mugK = inLap ? 0 : 1;
       // LEFT (far) arm: holds the coffee by the handle. Hit 1: the mug tips back, then flicks forward and pours out the splash.
       const Lh = sleeve(AF, SLV_F).h, mst = stepOf(f), mp = progOf(f), tilt = mst === 0 ? kf(mp, [[0,0],[.2,-.55],[.34,.2],[.42,1.05],[.6,1.2],[.82,.3],[1,0]]) : 0;
@@ -476,7 +772,8 @@
       // RIGHT (near) arm: carries a keyboard with wires dangling (laptop swings: the laptop instead)
       const Rh = sleeve(S.aN, SLV).h, lap = LI.out;
       let tipN = Rh;
-      if(lap){
+      if(TM){ tipN = tobyLaptop(cx, f, t, S, TM, W, Rh); if(!W) fist(Rh, 0); }                  // v2 kit: typing / sitting with the laptop (see lapPose)
+      else if(lap){
         const hd = S.aN.hand, ba = S.lean + c.bp, bca = Math.cos(ba), bsa = Math.sin(ba), bag = {x:S.pel.x - 8.3 * bca + 17 * bsa, y:S.pel.y - 8.3 * bsa - 17 * bca};   // the mouth of the bag
         const sh = LI.k < 1 ? {x:(bag.x - hd.x) * (1 - LI.k), y:(bag.y - hd.y) * (1 - LI.k)} : null, sw = f.atk > 0, glow = !sw ? 0 : LI.st === 3 ? kf(LI.p, [[.2,0],[.5,1],[.72,1],[.84,0]]) : 0;   // purple glow only on the smash (the two swings are a plain laptop)
         tipN = drawLaptop(cx, hd, S.aN.el, laptopOpen(f), W, sh, glow); if(!W) fist(Rh, 0);
@@ -541,6 +838,7 @@
     // ATTACK POSES. Combo: 0 coffee flick (far arm), 1 laptop swing rising, 2 laptop swing falling, 3 laptop yank from the bag + TWO-HANDED JUMP SMASH. Skills keep the default punch pose.
     // Smash timing (p of the swing, T = .74 s, matches skills.js): yank .05-.15, both hands on it .13-.22, crouch .18-.28, small hop at .30, peak .49, slam .52-.68, LANDING .68 (hit window .62-.78).
     attack(tg, p, A, K){
+      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'altf4' || A.skill === 'runtime'){ lapPose(tg, p, A, K); return; }
       if(A.skill){
         tg.aN = K(p, [[0,.2],[.18,-.55],[.4,1.45],[.7,1.5],[1,.3]]); tg.eN = K(p, [[0,.9],[.18,2.1],[.4,.25],[.7,.2],[1,1.1]]);
         tg.lean = K(p, [[0,.05],[.18,-.18],[.4,.38],[.7,.3],[1,.1]]); tg.head = -tg.lean * .4;
@@ -577,6 +875,7 @@
     },
     // snappier joints for the fast parts (flick, swing, slam); null = normal attack spring
     spring(p, A){
+      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'altf4' || A.skill === 'runtime') return {k:620, d:40};
       if(A.skill) return null;
       const st = A.step || 0;
       if(st === 3){ if(p < .3 || (p > .5 && p < .72)) return {k:1000, d:55}; return {k:520, d:36}; }
@@ -589,12 +888,21 @@
       if(f.dead) return;
       const X = fxOf(f); fxStep(f, t, G, X); drawTrail(cx, X, t); drawParts(cx, X, t);                  // swing trails, splat, landing effects
       const d = duckStep(f, t, G);
+      if(f.dk && d.n !== f.dk.n){ if(d.n != null){ d.hv = -170; d.sq = 1; } d.n = f.dk.n; }   // the shout makes the duck jump
+      drawFirewall(cx, f, t, G); tobyTfx(cx, f, t, G); drawAlt(cx, f, t); drawRte(cx, f, t); drawCodePreview(cx, f, t);
       cx.save(); cx.translate(d.x, d.y + d.hy); drawDuck(cx, {face:d.face, rock:d.rock, tilt:d.tilt, sq:d.sq, flap:d.flap}); cx.restore();
       if(d.hy > -1.5 || d.air < .3){ cx.fillStyle = 'rgba(0,0,0,' + (d.hy < -6 ? .14 : .28) + ')'; ell(cx, d.x, d.y + 1, 8, 2); cx.fill(); }
+      drawDuckExtras(cx, f, t, d);
     },
 
     // THE STRAY SEMICOLON in flight: purple-blue digital shot with glitch pixels
     shot(cx, s, t){
+      if(s.kind === 'code'){                                                        // SYNTAX ERROR in flight: a slowly turning red glowing code block with a trail of characters
+        const age = s.age || 0, rot = (s.sp || 1) * Math.sin(age * 5) * .3 + Math.atan2(s.vy || 0, Math.abs(s.vx) || 1) * .15;
+        cx.save(); cx.translate(s.x, s.y); cx.fillStyle = RED; cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center';
+        for(let i = 1; i <= 6; i++){ const hh = hash(i, Math.floor(t * 18)); cx.globalAlpha = .7 - i * .1; cx.fillText(GLYPHS[Math.floor(hh * GLYPHS.length)], -Math.sign(s.vx || 1) * i * 8 - (s.vx || 0) * .01 * i, -(s.vy || 0) * .012 * i + (hh - .5) * 10); }
+        cx.rotate(rot); codeBlock(cx, codeLines(s), 1, t); cx.restore(); return;
+      }
       if(s.kind === 0) return drawSplash(cx, s, t);    // basic hit 1: coffee splash (its splat is spawned by fx() when it is gone)
       const ang = Math.atan2(s.vy || 0, s.vx || 1), bx = -Math.cos(ang), by = -Math.sin(ang), step = Math.floor(t * 22);
       cx.save(); cx.translate(s.x, s.y);

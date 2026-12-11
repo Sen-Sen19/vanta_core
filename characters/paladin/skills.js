@@ -32,11 +32,13 @@ Characters.skills('paladin', {
   skills: [
     {name:'DIVINE IMPACT', desc:'He smashes his shield into the ground: a holy shockwave damages and slows nearby enemies, then the shield glows for 4 seconds. His first shield hit while it glows (stomp or power smash, not the kick) deals bonus holy damage and uses the glow up. A miss keeps it until it runs out.',
      kind:'divineimpact', aim:false, cd:10, time:1.0, at:.66, radius:120, dmg:1, kbx:.2, kby:.3, stunx:.5, slow:.4, slowDur:2.5, glow:4, bonus:1.5, shake:2, hitstop:.1},
-    // II - SACRED CHARGE: no aim. `windup` s bracing behind the shield (rooted, body + shield vibrate), then he charges forward for `duration` s at `speed` px/s. The joystick only steers left / right, no jumping.
-    //     The first enemy the shield touches (`reach` px in front of him) takes `dmg` once and is pushed along in contact until the charge ends. Pushed into a WALL (platform side): both stop, the enemy takes `wallDmg`
-    //     and is knocked down for `wallStun` s. Getting hit cancels the charge. cd = cooldown from the cast (not given in the design yet).
-    {name:'SACRED CHARGE', desc:'He braces behind his shield, then charges forward. Steer left or right, no jumping. The first enemy his shield hits is pushed along until the charge ends. Slam them into a wall and both stop: extra damage and a knockdown.',
-     kind:'sacredcharge', aim:false, cd:14, windup:.55, duration:2.2, speed:330, reach:12, dmg:1.2, kbx:0, kby:0, stunx:.5, wallDmg:2.5, wallStun:1.6, shake:2, hitstop:.08}
+    // II - SACRED CHARGE: no aim. `windup` s bracing behind the shield (rooted, light gathers into the shield, a rune circle fills in front of him), then he charges forward for `duration` s at `speed` px/s,
+    //     leaving golden shield afterimages. The joystick only steers left / right, no jumping.
+    //     The first enemy the shield touches (`reach` px in front of him) takes `dmg` ONCE and is KNOCKED BACK away from him (`kbx` / `kby` / `stunx`, same meaning as a normal hit: not carried along).
+    //     The charge ends on that hit and he skids to a stop. If a WALL (platform side) is within `wallDist` px behind the enemy they are slammed into it: `wallDmg` extra + knocked down for `wallStun` s.
+    //     Getting hit cancels the charge. cd = cooldown from the cast.
+    {name:'SACRED CHARGE', desc:'He braces behind his shield, then charges forward. Steer left or right, no jumping. The first enemy his shield hits takes damage and is hurled back. Hit them near a wall and they are slammed into it: extra damage and a knockdown.',
+     kind:'sacredcharge', aim:false, cd:14, windup:.55, duration:2.2, speed:330, reach:12, dmg:1.4, kbx:1.8, kby:.5, stunx:1.6, wallDist:90, wallDmg:2.5, wallStun:1.6, shake:4, hitstop:.14}
   ],
   // ULTIMATE - HEAVEN'S VERDICT: no aim, needs an enemy within `range` px (else TOO FAR, cooldown kept). He raises the shield (`cast` s); a giant golden shield appears over the spot where the enemy STANDS and falls for `delay` s
   //   (the spot is fixed, so they can walk out of it; a golden ring on the floor shows the area). When it lands, enemies inside `radius` px take `dmg` (big), are blasted away from the center (kbx/kby/stunx) and get

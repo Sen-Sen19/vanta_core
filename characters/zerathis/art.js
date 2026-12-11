@@ -6,10 +6,11 @@
 //          Heavy crown with asymmetric crystal spikes, long white hair, braided beard with rings + gems, stacked fortress pauldrons, plated arms, gauntlets,
 //          navy tabard, thick white royal cape (navy lining, frost hem). Legs / boots = thick silver + dark-steel body parts (see NOTES at the bottom).
 // KEPT     all poses / timing curves (STEP, COFFIN, AGE, aimPose maths), every release point C = [.5, .5, .56], f.handW, f.flash, farFront, spring, the three shot kinds.
-// HOLD     GLACIER SPEAR (manual aim engine untouched: f.snipe = {kn, ang, ph, rt, ready}). The spear grows from the near palm with the charge value S.kn and flies as 'sniper'.
+// HOLD     BLIZZARD STAR (REDESIGNED): a spinning six-armed snowflake. Manual aim engine untouched: f.snipe = {kn, ang, ph, rt, ready}. It grows arm by arm above the near palm with the charge value S.kn, flies as 'sniper' and bursts into snow in shotHit.
+// ULTIMATE eyes: while f.ice is set (cast / on / fade) the eye blazes white-cyan with a light beam; during the Ice Age he is wrapped in a frost halo with orbiting snowflakes. (The GOD OF SNOW itself is drawn by arena.js.)
 // NOTES    - hooks used: body, colors, farFront, spring, attack, pose, behind, front, torso (shared-ragdoll hook, same one Nethros uses), shot.
 //          - the near-hand projectile origin is never moved: gauntlets / claws are drawn around S.aN.hand / S.aF.hand, f.handW is computed exactly as before.
-//          - TUNE: SPEAR_R0 / SPEAR_R1 = the projectile radius (s.r) range that maps to spear charge 0..1 while it is flying.
+//          - TUNE: SPEAR_R0 / SPEAR_R1 = the projectile radius (s.r) range that maps to snowflake charge 0..1 while it is flying.
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -272,32 +273,36 @@
       cx.fillStyle = 'rgba(241,248,255,' + (.6 * w * Math.sin(Math.PI * ph)) + ')'; cx.fillRect(bx + (rn(i * 7 + 3) - .5) * 120, by - 60 + ph * 66, 1.4, 1.4); }
   }
 
-  // ---- GLACIER SPEAR: one function draws the held spear AND the flying one. Local space: tail at -L/2, tip at +L/2. q = charge 0..1. ----
-  // early: small plain crystal spear. partial: rough edges + shaky look. full: complete crown of blades. max: extra blades + stronger white core.
-  function spear(cx, L, w, q, t, calm){
-    const X = v => v * L;
-    if(!WH){
-      for(let i = 2; i >= 0; i--){                                                                 // CRYSTALLIZATION: translucent outer layers grow in one after another and lock onto the shaft
-        const g = clamp(q * 3.4 - i * .7, 0, 1); if(g <= 0) continue; const m = 1 + (i + 1) * .24 * g, ln = 1 + (i + 1) * .06 * g;
-        poly(cx, [[X(-.5 * ln), 0], [X(-.34), -.5 * w * m], [X(.2), -.5 * w * m], [X(.26), -w * m], [X(.5 * ln), 0], [X(.26), w * m], [X(.2), .5 * w * m], [X(-.34), .5 * w * m]], 'rgba(165,217,242,' + (.16 + .08 * g) + ')', 'rgba(221,245,255,' + (.35 * g) + ')', .5);
-      }
+  // ---- BLIZZARD STAR: one function draws the held snowflake AND the flying one. Local space: centre at 0,0, R = outer radius, q = charge 0..1, rot = spin angle. ----
+  // q low: 2-3 short bare arms, shaky. q mid: all 6 arms + first side branches. q high: second branch pair, hex ring, bright core. q max: counter-rotating inner star + cyan tips + sparkles.
+  function snowflake(cx, R, q, rot, calm){
+    const arms = 6;
+    if(!WH){                                                                                    // soft frost bloom behind the flake
+      const bg = cx.createRadialGradient(0, 0, 1, 0, 0, R * 1.5); bg.addColorStop(0, 'rgba(221,245,255,' + (.28 + .3 * q) + ')'); bg.addColorStop(1, 'rgba(165,217,242,0)');
+      cx.fillStyle = bg; cx.beginPath(); cx.arc(0, 0, R * 1.5, 0, 7); cx.fill();
+      if(q > .8){ cx.strokeStyle = 'rgba(190,240,255,' + (.35 + .3 * q) + ')'; cx.lineWidth = .9; cx.beginPath();                    // outer hexagon ring (turns the other way)
+        for(let i = 0; i <= 6; i++){ const a = -rot * .6 + i * Math.PI / 3 + Math.PI / 6, x = Math.cos(a) * R * .74, y = Math.sin(a) * R * .74; i ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke(); }
     }
-    const shaft = [[X(-.5), 0], [X(-.34), -.5 * w], [X(.18), -.5 * w], [X(.24), -w], [X(.5), 0], [X(.24), w], [X(.18), .5 * w], [X(-.34), .5 * w]];
-    poly(cx, shaft, 'rgba(190,232,255,.96)', Z.ink, 1);
-    if(WH) return;
-    poly(cx, [[X(-.5), 0], [X(-.34), .5 * w], [X(.18), .5 * w], [X(.24), w], [X(.5), 0]], 'rgba(39,75,120,.78)');                     // deep glacier-blue lower facets
-    poly(cx, [[X(-.34), -.5 * w], [X(.18), -.5 * w], [X(.24), -w], [X(.5), 0], [X(.1), -.1 * w]], 'rgba(221,245,255,.55)');             // pale upper facet
-    cx.shadowColor = '#9fe4ff'; cx.shadowBlur = 5 + 11 * q;
-    poly(cx, [[X(-.44), 0], [X(-.2), -.17 * w], [X(.32), -.22 * w], [X(.47), 0], [X(.32), .22 * w], [X(-.2), .17 * w]], 'rgba(255,255,255,' + (.8 + .18 * q) + ')');   // white inner core
-    cx.shadowBlur = 0;
-    line(cx, [[X(-.4), -.46 * w], [X(.17), -.46 * w], [X(.23), -.92 * w], [X(.46), -.05 * w]], 'rgba(241,248,255,.9)', .7);                  // silver-white reflection along the top edge
-    line(cx, [[X(-.2), .34 * w], [X(.12), .34 * w]], 'rgba(201,214,226,.7)', .5);
-    if(q > .22 && q < .8) for(let i = 0; i < 4; i++) crystal(cx, X(-.22 + i * .13), (i % 2 ? .5 : -.5) * w, w * (.55 + rn(i) * .35), .8, (i % 2 ? 1 : -1) * (1.15 + rn(i + 4) * .5), Z.pale);   // rough, unstable edges
-    const nb = q < .2 ? 0 : q < .5 ? 1 : q < .85 ? 2 : q < .97 ? 3 : 4;                          // crown-like blades around the head: 0 / 2 / 4 / 6 / 8 blades
-    for(let i = 0; i < nb; i++) for(let sd = -1; sd <= 1; sd += 2)
-      crystal(cx, X(.17 - i * .028), sd * w * (.46 + i * .05), w * (1.25 + q * .6 - i * .1), w * .3, sd * (.45 + i * .26), i % 2 ? Z.ice : Z.pale);
-    if(q > .2) for(let sd = -1; sd <= 1; sd += 2) crystal(cx, X(-.3), sd * w * .42, w * (.9 + q * .6), w * .26, sd * (Math.PI - .55), Z.pale);   // rear fins
-    if(q > .96){ crystal(cx, X(.5), 0, w * 1.3, w * .35, 0, Z.plat); cx.strokeStyle = 'rgba(80,223,255,.5)'; cx.lineWidth = .6; cx.beginPath(); cx.arc(X(.46), 0, w * .6, 0, 7); cx.stroke(); }   // Sovereign Glacier: restrained cyan only at the tip
+    for(let i = 0; i < arms; i++){
+      const g = clamp(q * 6.6 - i * .78, 0, 1); if(g <= 0) continue;                                    // arms grow in one after another
+      const a = rot + i * Math.PI / 3 + (calm && q < .5 ? Math.sin(rot * 6 + i) * .05 * (1 - q * 2) : 0), len = R * g, w = 1.5 + R * .09;
+      crystal(cx, 0, 0, len, w, a, i % 2 ? Z.ice : Z.pale);                                                   // main spine
+      const b1 = clamp((q - .22) * 3, 0, 1) * g, b2 = clamp((q - .52) * 3, 0, 1) * g;
+      for(let sd = -1; sd <= 1; sd += 2){
+        if(b1 > 0) crystal(cx, Math.cos(a) * len * .42, Math.sin(a) * len * .42, len * .36 * b1, w * .55, a + sd * 1.02, Z.ice);
+        if(b2 > 0) crystal(cx, Math.cos(a) * len * .72, Math.sin(a) * len * .72, len * .26 * b2, w * .42, a + sd * .92, Z.plat);
+      }
+      if(q > .94 && !WH){ cx.fillStyle = Z.cyan; cx.beginPath(); cx.arc(Math.cos(a) * len, Math.sin(a) * len, 1.1, 0, 7); cx.fill(); }   // cyan tip lights at full charge
+    }
+    if(WH){ poly(cx, [[R * .3, 0], [R * .15, R * .26], [-R * .15, R * .26], [-R * .3, 0], [-R * .15, -R * .26], [R * .15, -R * .26]], '#fff'); return; }
+    if(q > .97) for(let i = 0; i < arms; i++){ const a = -rot * 1.5 + i * Math.PI / 3 + Math.PI / 6; crystal(cx, 0, 0, R * .5, R * .07, a, Z.plat); }   // inner counter-rotating star
+    cx.save(); cx.rotate(rot * .5); cx.shadowColor = '#9fe4ff'; cx.shadowBlur = 6 + 12 * q;                  // hexagon core with a white-hot centre
+    poly(cx, [[R * .3, 0], [R * .15, R * .26], [-R * .15, R * .26], [-R * .3, 0], [-R * .15, -R * .26], [R * .15, -R * .26]], 'rgba(235,250,255,.96)', Z.ink, .8);
+    cx.shadowBlur = 0; cx.fillStyle = 'rgba(255,255,255,' + (.7 + .3 * q) + ')'; cx.beginPath(); cx.arc(0, 0, R * .13, 0, 7); cx.fill(); cx.restore();
+  }
+  function miniFlake(cx, x, y, r, rot, al){                                                                  // tiny six-armed snowflake made of three crossing lines
+    cx.strokeStyle = 'rgba(241,248,255,' + al + ')'; cx.lineWidth = .7; cx.lineCap = 'round'; cx.beginPath();
+    for(let i = 0; i < 3; i++){ const a = rot + i * Math.PI / 3; cx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } cx.stroke();
   }
 
   Characters.art('zerathis', {
@@ -412,11 +417,13 @@
       const hold = !!SN && SN.ph === 'aim', thrown = !!SN && SN.ph === 'recover' && SN.rt < .3, casting = f.atk > 0 && !!A.time;
       const c = SK === 'wintergrasp' || SK === 'crystalcoffin' ? .55 : C[st];
       const iu = SK === 'iceage' && p >= 0 && p < .96 ? ease(clamp(p / .12, 0, 1)) : 0, fly = Math.max(s.air * .75, iu);
+      const IA = f.ice, iceOn = !!IA && IA.ph === 'on', eyeG = IA ? (IA.ph === 'cast' ? clamp(IA.t / IA.d.cast, 0, 1) * .85 : iceOn ? 1 : clamp(1 - IA.t / (IA.d.fade || .8), 0, 1)) : 0;   // ETERNAL ICE AGE: the eye blazes (0..1)
       let aura = 0;                                                       // eye + crown glow stronger while a big spell builds
       if(SK === 'iceage') aura = clamp(p / .9, 0, 1);
       else if(hold) aura = SN.ready ? 1 : .4 * clamp(SN.kn, 0, 1);
       else if(casting && (SK === 'wintergrasp' || SK === 'crystalcoffin')) aura = .55 * Math.sin(Math.PI * clamp(p, 0, 1));
       else if(casting) aura = p < c ? .5 * p / c : .5 * (1 - (p - c) / (1 - c));
+      aura = Math.max(aura, eyeG);
       const pm = {x:(S.aN.hand.x + S.aF.hand.x) / 2, y:(S.aN.hand.y + S.aF.hand.y) / 2};
       const clawN = casting && !SK && st === 0 ? (p < c ? clamp(p / c, 0, 1) : clamp(1 - (p - c) / .3, 0, 1)) : 0;
       const clawF = casting && !SK && st === 1 ? (p < c ? clamp(p / c, 0, 1) : clamp(1 - (p - c) / .3, 0, 1)) : 0;
@@ -454,7 +461,7 @@
         cx.fillStyle = 'rgba(55,70,92,.6)'; cx.beginPath(); cx.ellipse(3.8, -1.3, 2.9, 1.9, 0, 0, 7); cx.fill();       // dark eye socket
         line(cx, [[.9, -.4], [2, .5]], 'rgba(70,86,108,.6)', .4); line(cx, [[1.2, -4.4], [2.4, -3.6]], 'rgba(70,86,108,.5)', .4);        // age wrinkles
         line(cx, [[2.2, 1.1], [4.9, 3.5]], 'rgba(95,110,135,.85)', .5); crystal(cx, 3.2, 2, 2.4, .45, -1.9, Z.ice); crystal(cx, 4.4, 3.1, 2, .4, -.9, Z.ice);   // scar with frost
-        cx.shadowColor = Z.cyan; cx.shadowBlur = 3 + 11 * aura;
+        cx.shadowColor = Z.cyan; cx.shadowBlur = 3 + 11 * aura + 4 * eyeG;
         cx.fillStyle = '#E9FAFF'; cx.beginPath(); cx.ellipse(3.9, -1.3, 1.95, 1.2, 0, 0, 7); cx.fill();                      // eye white
         cx.fillStyle = '#35C8F5'; cx.beginPath(); cx.arc(4.35, -1.3, 1, 0, 7); cx.fill(); cx.shadowBlur = 0;               // icy-blue iris
         cx.fillStyle = Z.cyan; cx.beginPath(); cx.arc(4.35, -1.3, .62, 0, 7); cx.fill();
@@ -496,6 +503,14 @@
           poly(cx, [[1.5, -7.6], [2.7, -6.2], [1.5, -4.9], [.3, -6.2]], Z.ice, Z.ink, .5); cx.fillStyle = aura > .3 ? Z.cyan : '#7fd0ff'; cx.beginPath(); cx.arc(1.5, -6.2, .55, 0, 7); cx.fill();   // frost gem
         }
       }
+      if(eyeG > .02 && !WH){                                              // ---- ETERNAL ICE AGE: the eye itself glows (small and tight, no beam) ----
+        const ex = 3.9, ey = -1.3, fl = .88 + .12 * Math.sin(t * 14), surge = iceOn ? Math.max(0, 1 - IA.t / .6) : 0, hr = 3.2 + 2.8 * eyeG + 3.5 * surge;
+        cx.save(); cx.globalCompositeOperation = 'lighter';
+        const g = cx.createRadialGradient(ex, ey, .3, ex, ey, hr); g.addColorStop(0, 'rgba(255,255,255,' + (.95 * eyeG) + ')'); g.addColorStop(.45, 'rgba(110,235,255,' + (.55 * eyeG * fl) + ')'); g.addColorStop(1, 'rgba(60,200,255,0)');
+        cx.fillStyle = g; cx.beginPath(); cx.arc(ex, ey, hr, 0, 7); cx.fill();                                                    // small soft glow around the eye
+        cx.fillStyle = 'rgba(255,255,255,' + eyeG + ')'; cx.beginPath(); cx.ellipse(ex, ey, 2.3, 1.4, 0, 0, 7); cx.fill();         // the eye turns white-hot
+        cx.restore();
+      }
       cx.restore();
 
       if(WH){ WH = false; return; }
@@ -504,16 +519,17 @@
       if(hold){
         // GLACIER SPEAR charge (Monarch's Command): ice fragments gather over the palm and assemble into a spear along the aim. Size follows S.kn. Dotted guide = flight line.
         const hd = S.aN.hand, th = SN.ang, dxv = Math.cos(th), dyv = -Math.sin(th), kn = clamp(SN.kn, 0, 1), rdy = !!SN.ready, pu = .5 + .5 * Math.sin(t * 16), q = rdy ? 1 : Math.min(.96, kn);
-        const L = 14 + 34 * ease(q), w = 3.2 + 4.6 * ease(q), cxm = hd.x + dxv * (L * .5 + 3), cym = hd.y + dyv * (L * .5 + 3), aa = Math.atan2(dyv, dxv);
+        const L = 18 + 30 * ease(q), w = 3.2 + 4.6 * ease(q), R = L * .5, cxm = hd.x + dxv * (R + 5), cym = hd.y + dyv * (R + 5), aa = Math.atan2(dyv, dxv);   // R = snowflake radius
         cx.save(); cx.strokeStyle = 'rgba(190,240,255,' + (rdy ? .35 + .4 * pu : .22) + ')'; cx.lineWidth = rdy ? 1.6 : 1; cx.setLineDash([3, 6]);
-        cx.beginPath(); cx.moveTo(hd.x + dxv * (L + 8), hd.y + dyv * (L + 8)); cx.lineTo(hd.x + dxv * 230, hd.y + dyv * 230); cx.stroke(); cx.setLineDash([]); cx.restore();
+        cx.beginPath(); cx.moveTo(hd.x + dxv * (L + 12), hd.y + dyv * (L + 12)); cx.lineTo(hd.x + dxv * 230, hd.y + dyv * 230); cx.stroke(); cx.setLineDash([]); cx.restore();
         for(let i = 0; i < 3 + Math.round(6 * q); i++){                                                  // fragments gather toward the spear; at max charge they orbit faster and tremble
-          const kk = (t * (1.1 + q * 1.4) + i / 9) % 1, a = t * (3 + q * 5) + i * 1.9, rr = (L * .28 + w * 1.6) * (.8 + (1 - kk) * .7), tr = rdy ? Math.sin(t * 45 + i * 3) * .5 : 0;
+          const kk = (t * (1.1 + q * 1.4) + i / 9) % 1, a = t * (3 + q * 5) + i * 1.9, rr = (R * 1.1 + 3) * (.8 + (1 - kk) * .7), tr = rdy ? Math.sin(t * 45 + i * 3) * .5 : 0;
           crystal(cx, cxm + Math.cos(a) * rr * 1.2 + tr, cym + Math.sin(a) * rr * .55 + tr, 2.4 + q * 1.8, .9, a + 1.57, i % 2 ? Z.ice : Z.pale); }
         for(let j = 0; j < 3; j++){ const kk = (t * 1.2 + j / 3) % 1;                                    // FROZEN RESONANCE: faint circular frost ripples pulse out of the spear
-          cx.strokeStyle = 'rgba(190,235,255,' + ((1 - kk) * .32 * q) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(cxm, cym, L * .22 + kk * 16, w + kk * 10, aa, 0, 7); cx.stroke(); }
-        cx.save(); cx.translate(cxm, cym); cx.rotate(aa); spear(cx, L, w, q, t, true); cx.restore();
-        if(rdy){ cx.strokeStyle = 'rgba(220,245,255,' + (.4 + .4 * pu) + ')'; cx.lineWidth = 1.3; cx.beginPath(); cx.ellipse(cxm, cym, L * .62 + 3 + pu * 2, w + 6, aa, 0, 7); cx.stroke();
+          cx.strokeStyle = 'rgba(190,235,255,' + ((1 - kk) * .32 * q) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(cxm, cym, R * .6 + kk * 16, R * .6 + kk * 16, 0, 0, 7); cx.stroke(); }
+        cx.save(); cx.translate(cxm, cym); snowflake(cx, R, q, t * (1.2 + 2.6 * q), true); cx.restore();
+        if(rdy){ cx.strokeStyle = 'rgba(220,245,255,' + (.4 + .4 * pu) + ')'; cx.lineWidth = 1.3; cx.beginPath(); cx.ellipse(cxm, cym, R + 5 + pu * 2, R + 5 + pu * 2, 0, 0, 7); cx.stroke();
+          for(let i = 0; i < 4; i++){ const a = t * 2.2 + i * 1.571; miniFlake(cx, cxm + Math.cos(a) * (R + 11), cym + Math.sin(a) * (R + 11), 3, -t * 3 + i, .9); }
           if(f.gr) for(let i = 0; i < 6; i++){ const u = (i - 2.5) * 5.2, wob = rn(i) * 3 - 1.5;                // HEAVY PRESSURE: tiny frost cracks under his feet at max charge
             line(cx, [[u, -.8], [u + 2.2, -1.7 + wob * .3], [u + 3.6, -.5 + wob * .2], [u + 5.8, -1.6]], 'rgba(190,235,255,' + (.35 + .3 * pu) + ')', .6); } }
         cx.fillStyle = 'rgba(221,245,255,' + (.2 + .3 * q) + ')'; cx.beginPath(); cx.arc(hd.x + dxv * 2, hd.y + dyv * 2, 3 + 3 * q, 0, 7); cx.fill();   // frost gathering in the palm
@@ -556,6 +572,13 @@
       }
       // Phase 5 aftermath of Eternal Ice Age (the cast has ended): fragments, floor mist and weakening blizzard for ~3 s
       const ta = t - s.iceEnd; if(ta >= 0 && ta < 3.2 && !(casting && SK === 'iceage')) aftermath(cx, f, t, S, ta);
+      if(f.ice && eyeG > .05){                                            // ETERNAL ICE AGE: frost halo + orbiting snowflakes around the Monarch while the arena is frozen
+        const bx = S.sh.x, by = (S.sh.y + S.pel.y) / 2, e = clamp(eyeG * (iceOn ? 1 : .6), 0, 1), R0 = 34 + 10 * Math.sin(t * 3) * e;
+        const hg = cx.createRadialGradient(bx, by, 6, bx, by, R0 + 18); hg.addColorStop(0, 'rgba(221,245,255,' + (.28 * e) + ')'); hg.addColorStop(.6, 'rgba(120,200,245,' + (.18 * e) + ')'); hg.addColorStop(1, 'rgba(80,180,240,0)');
+        cx.fillStyle = hg; cx.beginPath(); cx.arc(bx, by, R0 + 18, 0, 7); cx.fill();
+        for(let i = 0; i < 7; i++){ const a = t * (1.3 + (i % 3) * .35) + i * .898, rr = 24 + (i % 3) * 8; miniFlake(cx, bx + Math.cos(a) * rr, by + Math.sin(a) * rr * .55, 2.6 + (i % 2) * 1.4, t * 2 + i, .85 * e); }
+        if(f.gr){ cx.fillStyle = 'rgba(190,235,255,' + (.28 * e) + ')'; cx.beginPath(); cx.ellipse(bx, -1, 30 + 18 * e, 3.4, 0, 0, 7); cx.fill(); }
+      }
       WH = false;
     },
 
@@ -587,13 +610,22 @@
       WH = false;
     },
 
+    // the Blizzard Star bursts where it lands (arena.js: shotHit(s, o, G)): six shards + a puff of snow. (The shatter ring / freeze / chill are done by arena.js.)
+    shotHit(s, o, G){
+      if(s.kind !== 'sniper') return;
+      const cols = ['#ffffff', '#DDF5FF', '#A5D9F2', '#50DFFF'];
+      for(let i = 0; i < 30; i++){ const a = i / 30 * 6.283 + Math.random() * .2, sp = 180 + Math.random() * 260; G.parts.push({x:s.x, y:s.y, vx:Math.cos(a) * sp, vy:Math.sin(a) * sp * .8 - 60, life:.35 + Math.random() * .3, col:cols[i % 4]}); }
+      for(let i = 0; i < 18; i++) G.parts.push({x:s.x + (Math.random() - .5) * 26, y:s.y + (Math.random() - .5) * 20, vx:(Math.random() - .5) * 120, vy:-30 - Math.random() * 90, life:.7 + Math.random() * .5, col:'#f1f8ff'});   // slow snow puff
+    },
+
     // the flying ice (arena.js calls this; s = {x, y, r, vx, age, kind, cl}). kind 0/1 = shard, 2 = frost wave, 'sniper' = the Glacier Spear.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       WH = false;
       const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y;
       cx.save(); cx.translate(x, y); cx.scale(d, 1); cx.translate(-x, -y);   // draw everything as if flying right
-      if(s.kind === 'sniper'){                                               // GLACIER SPEAR: oriented along the real flight line, long frost trail, jagged ice behind it, sparkles
-        const a = Math.atan2(s.vy || 0, Math.abs(s.vx)), q = clamp((s.r - SPEAR_R0) / (SPEAR_R1 - SPEAR_R0), 0, 1), L = 22 + 34 * q, w = 3.4 + 4.8 * q;
+      if(s.kind === 'sniper'){                                               // BLIZZARD STAR: a spinning snowflake along the real flight line, a long snow trail, small flakes shed behind it, sparkles
+        const a = Math.atan2(s.vy || 0, Math.abs(s.vx)), q = clamp((s.r - SPEAR_R0) / (SPEAR_R1 - SPEAR_R0), 0, 1), L = 30 + 30 * q, w = 3.4 + 4.8 * q;
         cx.translate(x, y); cx.rotate(a); cx.translate(-x, -y);
         const tl = 60 + 120 * q, g = cx.createLinearGradient(x, y, x - tl, y);
         g.addColorStop(0, 'rgba(165,217,242,.6)'); g.addColorStop(.5, 'rgba(165,217,242,.22)'); g.addColorStop(1, 'rgba(165,217,242,0)');
@@ -602,7 +634,8 @@
         const nt = q < .35 ? 4 : 7;                                                                                // jagged ice spreading along the flight path (rougher + shorter when under-charged)
         for(let i = 0; i < nt; i++){ const k = (s.age * 2.4 + i / nt) % 1, ux = x - L * .45 - k * tl * .8, sd = i % 2 ? 1 : -1;
           crystal(cx, ux, y + sd * w * .7, (w * (1.5 - k)) * (q < .35 ? .7 : 1), w * .25, sd * (-Math.PI / 2 + .35 * (1 - k)), 'rgba(190,232,255,' + (.9 * (1 - k)) + ')'); }
-        cx.translate(x, y); spear(cx, L, w, q, t, false); cx.translate(-x, -y);
+        cx.translate(x, y); snowflake(cx, L * .44, Math.max(q, .75), s.age * 13, false); cx.translate(-x, -y);
+        for(let i = 0; i < 5; i++){ const k = (s.age * 2.2 + i / 5) % 1; miniFlake(cx, x - L * .5 - k * tl * .7, y + Math.sin(i * 2.7 + s.age * 6) * w * 2.2, 2.4 + (1 - k) * 1.8, s.age * 5 + i, .85 * (1 - k)); }
         for(let i = 0; i < 3 + Math.round(5 * q); i++){ const aa = s.age * (7 + q * 6) + i * 6.283 / 8; crystal(cx, x + Math.cos(aa) * L * .38, y + Math.sin(aa) * w * 1.7, 2.2 + q, .8, aa + 1.57, Z.ice); }   // orbiting fragments
         for(let i = 0; i < 8; i++){ const k = (s.age * 3 + i * .13) % 1; cx.fillStyle = 'rgba(241,248,255,' + (1 - k) + ')'; cx.fillRect(x - L * .5 - k * 70, y + Math.sin(i * 2.1 + s.age * 9) * w * 1.8, 2, 2); }
         cx.restore(); return;

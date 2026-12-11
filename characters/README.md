@@ -44,3 +44,20 @@ Drawing space for `behind`/`front`: origin = feet, x = forward (auto-flipped), y
 (`shockwave`, `rush`, `quake` are in `SKILLS` in `arena.js`; a new kind = one small function there). `aim:true` = drag the button to aim, a tap goes straight ahead.
 `charges` + `recharge` = several charges that each recharge on their own, `cd` = a normal cooldown. Poses/effects for a skill: `art.js` `attack()` checks `A.skill` (= the kind), `shot()` draws projectiles.
 Look at `characters/titan/skills.js` as the example.
+
+## Combo rules (optional `chain` override in skills.js)
+Every fighter already has a combo counter (`f.cmb`) and the chaining rules; heroes need NO edits. The defaults are `CHAIN` in `arena.js`. A hero may override any key:
+
+    Characters.skills('hero', { ..., chain:{buf:.3, whiffCancel:true} });
+
+| key | default | meaning |
+|---|---|---|
+| `buf` | .2 | a skill pressed while he is busy (swing / skill animation) is queued this many s and fires as soon as he can act |
+| `cancel` | true | a basic hit that LANDS lets the rest of that swing be cancelled into a skill |
+| `whiffCancel` | false | true = old behaviour: a skill may cancel ANY swing, hit or miss |
+| `link` | .9 | after a skill HITS, the basic string it interrupted stays alive this many s (next basic = next step, not step 1) |
+| `scaleFree` / `scaleStep` / `scaleMin` | 3 / .03 / .6 | hits 1..3 of a combo are full damage, then -3% per hit, never below 60% (damage only: knockback, hit-stop and shake never change) |
+| `finBasic` | .1 | bonus on the LAST step of a basic combo (needs 2+ steps) |
+| `finSkillAt` / `finSkillStep` / `finCap` | 5 / .04 / .2 | a skill landed at combo >= 5 gets +4% per hit above that, capped at +20% |
+
+A flat-damage attack (`fixed`) is never scaled. Held-key stances (aegis, roller, vomit...) keep their old skill rules.

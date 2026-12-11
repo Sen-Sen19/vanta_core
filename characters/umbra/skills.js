@@ -25,18 +25,20 @@ Characters.skills('umbra', {
   passive: {name:'ABYSSAL HUNGER', kind:'hunger', max:5, lift:.25, liftH:90, hover:1, slamDmg:1.6, slamStun:1,
     desc:'Every hit steals a Shadow Fragment from the enemy, and so does a successful Shadow Step. At 5 fragments the next hit that lands is empowered: the enemy is lifted, hangs for 1 second, then is slammed into the ground. Missing keeps the charge.'},
   skills: [
-    // SKILL I - VOID CLAW: drag to aim a GROUND spot (drag sideways = how far, within `range` px; a tap = the enemy's spot if in range). He reaches out (`cast` s, the spot is marked on the ground = fair warning), then a giant
-    //   shadow claw bursts out of the ground (`swipe` s) in a column `halfW` px each side and `height` px tall: dmg + the enemy is launched up (kby) and KNOCKED DOWN `kd` s when they land. The claw stays `linger` s.
-    {name:'VOID CLAW', kind:'voidclaw', aim:true, cd:9, range:340, cast:.45, swipe:.18, linger:1, halfW:52, height:240, dmg:1.8, kbx:0, kby:2.6, stunx:2, kd:1, failTxt:'NO GROUND',
-     desc:'Drag to pick a spot on the ground (a tap targets the enemy). A giant shadow claw bursts out of the ground and swipes upward, launching the enemy. When they land they are knocked down. The claw lingers for a second.'},
+    // SKILL I - SINGULARITY: drag to aim a GROUND spot (drag sideways = how far, within `range` px; a tap = the enemy's spot if in range). He reaches out (`cast` s, the spot is marked = fair warning), a tiny black hole forms
+    //   there (`form` s, floats `lift` px above the ground) and for `pull` s it DRAGS the enemy toward it if they are within `radius` px (a drift of `pullSpd` px/s, strongest near the center: slower than a walk, so they can still
+    //   walk / jump out). Then it COLLAPSES: everything within `blastR` px of it takes dmg and is launched up (kby), knocked down `kd` s when they land.
+    {name:'SINGULARITY', kind:'singularity', aim:true, cd:9, range:340, cast:.4, form:.3, pull:.9, lift:50, radius:120, pullSpd:170, blastR:70, dmg:1.8, kbx:0, kby:2.4, stunx:2, kd:1, failTxt:'NO GROUND',
+     desc:'Drag to pick a spot on the ground. A tiny black hole forms there and drags the enemy toward it for about a second, then collapses in a violent implosion that launches them. When they land they are knocked down.'},
     // SKILL II - SHADOW STEP: drag to pick a spot (within `range` px; it snaps to the nearest ground), he dissolves into smoke and appears there at once, leaving a shadow afterimage for a moment. Cannot go through or into the
     //   enemy. `evade` s of dodge frames (not invulnerable afterwards). Failed = nothing happens (no cooldown, no fragment). Success = +1 Shadow Fragment.
     {name:'SHADOW STEP', kind:'shadowstep', aim:true, cd:6, range:300, evade:.3, failTxt:'BLOCKED',
      desc:'Drag to choose a spot nearby and dissolve into smoke, reappearing there instantly. You cannot step through or into the enemy. Gives a Shadow Fragment.'}
   ],
-  // ULTIMATE - HAND OF THE ABYSS: no aim, needs the enemy within `range` px. A rift opens under them (`rift` s, it follows them), a giant shadow hand rises (`rise` s) and GRABS them (from here they cannot move, jump,
-  //   attack or use skills), lifts them (`lift` s, `liftH` px), the fingers slowly close (`close` s, `ticks` squeezes of `tickDmg`), it CRUSHES (`crushDmg`), slams them into the ground (`slam` s, `slamDmg`, knocked down `kd` s)
-  //   and sinks back into the rift (`sink` s). If Abyssal Hunger is READY at the grab it is spent once and the slam hits harder (+ the passive's slamDmg, longer knockdown) - no second lift or slam.
-  ultimate: {name:'HAND OF THE ABYSS', kind:'abysshand', aim:false, cd:60, range:300, rift:.55, rise:.5, lift:.5, close:1, crush:.3, slam:.22, sink:.6, liftH:140, ticks:4, tickDmg:.2, crushDmg:1, slamDmg:2, kd:1.2, failTxt:'TOO FAR',
-    desc:'Only works when the enemy is in range. A rift opens under them and a colossal shadow hand grabs them, lifts them, slowly closes its fingers, crushes them and slams them into the ground. They cannot escape once grabbed.'}
+  // ULTIMATE - ABYSSAL CARESS: no aim, needs the enemy within `range` px. A rift opens under them (`rift` s, it follows them) and a colossal shadow ENTITY rises out of it behind them (`rise` s). It takes hold of them in one hand
+  //   (from here they cannot move, jump, attack or use skills) and lifts them (`lift` s, `liftH` px). Its other hand then drags its claws down them in `strokes` slow cuts (`strokeT` s each); every stroke drains them (`tickDmg`).
+  //   It lets go (`finale` s): they snap back (`finishDmg`), then it throws them down (`slam` s, `slamDmg`, knocked down `kd` s) and sinks back into the rift (`sink` s).
+  //   If Abyssal Hunger is READY at the grab it is spent once and the slam hits harder (+ the passive's slamDmg, longer knockdown) - no second lift or slam.
+  ultimate: {name:'ABYSSAL CARESS', kind:'caress', aim:false, cd:60, range:300, rift:.55, rise:.8, lift:.5, strokes:3, strokeT:.7, stretch:.9, tickDmg:.33, finale:.45, finishDmg:1, slam:.2, sink:.7, liftH:130, slamDmg:2, kd:1.2, failTxt:'TOO FAR',
+    desc:'Only works when the enemy is in range. A rift opens under them and a colossal shadow entity rises behind them, holds them in one hand and grips their head with the other and stretches them like rubber, draining them, then lets go with a snap and throws them into the ground. They cannot escape once held.'}
 });

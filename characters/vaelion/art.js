@@ -166,7 +166,7 @@
       const env = roll ? KEYS(p, [[0, 0], [.07, 1], [.8, 1], [1, 0]]) : cast ? KEYS(p, [[0, 0], [.1, 1], [.84, 1], [1, 0]]) : thr ? KEYS(p, [[0, 0], [.14, 1], [.74, 1], [1, 0]]) : 0;   // the pose fades in / out at both ends: nothing pops
       W.sk = roll ? 'R' : cast ? 'C' : 'T'; W.sp = p;
       W.rec = roll ? .5 + .5 * Math.sin(t * 26) : thr ? KEYS(p, [[.36, 0], [.42, 1], [.62, 0]]) : cast ? KEYS(p, [[.46, 0], [.52, 1], [.8, 0]]) : 0;   // recoil kick at the moment the feathers leave
-      const aim = cast ? clamp(((A.aimEl != null ? A.aimEl : 0) / DEG), -78, 78) : 0; W.aim = (W.aim == null ? aim : W.aim + (aim - W.aim) * Math.min(1, dt * 24));
+      const aim = cast || (thr && A.aimOn) ? clamp(((A.aimEl != null ? A.aimEl : 0) / DEG), -78, 78) : 0;   // thr + A.aimOn = an AIMED feather throw (arena.js): the wing swings up / down along the aim W.aim = (W.aim == null ? aim : W.aim + (aim - W.aim) * Math.min(1, dt * 24));
       W.wN = (W.wN || 0) + (env * (thr && st === 1 ? 0 : 1) - (W.wN || 0)) * k;                                  // hit 2 = the far wing works, the near one only follows a little
       W.wF = (W.wF || 0) + (env * (thr && st === 0 ? 0 : 1) - (W.wF || 0)) * k;
       W.tri = thr && st === 2 ? 1 : 0; W.triK = (W.triK || 0) + (W.tri - (W.triK || 0)) * Math.min(1, dt * 12);   // hit 3 = both wings, bigger
@@ -204,10 +204,10 @@
         ext:KEYS(q, [[0, 1], [.36, 1.08], [.46, 1.12], [.58, 1.04], [1, 1]])
       };
     }
-    const tri = W.triK || 0, dl = far ? .02 : 0, q = clamp(p - dl, 0, 1);   // FEATHER THROW
+    const tri = W.triK || 0, dl = far ? .02 : 0, q = clamp(p - dl, 0, 1), am = (W.aim || 0) * KEYS(q, [[0, 0], [.22, .3], [.38, 1], [.56, .85], [1, 0]]);   // FEATHER THROW (am = the aimed basic: the strike angle follows the aim, 0 for a plain tap)
     return {
-      d1:KEYS(q, [[0, -122], [.22, -140 - tri * 6], [.38, -26 + fo * 8], [.56, -42], [1, -80]]),
-      d2:KEYS(q, [[0, -160], [.22, -180], [.38, 6 + fo * 4], [.56, -8], [1, -58]]),
+      d1:KEYS(q, [[0, -122], [.22, -140 - tri * 6], [.38, -26 + fo * 8], [.56, -42], [1, -80]]) + am,
+      d2:KEYS(q, [[0, -160], [.22, -180], [.38, 6 + fo * 4], [.56, -8], [1, -58]]) + am,
       fan:KEYS(q, [[0, 22], [.22, 28], [.38, 7], [.46, 24 + tri * 6], [.7, 18], [1, 22]]),   // tight blade on the strike, then the feathers burst open as they leave
       ext:KEYS(q, [[0, 1], [.22, 1.04], [.4, 1.1 + tri * .04], [.7, 1.02], [1, 1]])
     };
@@ -468,6 +468,7 @@
     },
 
     // ATTACK poses. Feather throw (no A.skill): arms fling out with the flap. BIG FLAP charge (A.skill 'bigflap', A.cl = charge 0..1): he crouches, arms back, wings up.
+    aimLift:false,   // his aim is done by the wings (strikePose), not by the arms
     attack(tg, p, A){
       if(A.skill === 'bigflap'){
         const c = clamp(A.cl || 0, 0, 1), w = .9, sink = .55 + .45 * c;

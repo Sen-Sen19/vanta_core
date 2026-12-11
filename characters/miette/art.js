@@ -85,12 +85,63 @@
   // ---------- per-fighter state (kept on f.mi): smoothed brush angle, trail points, paint color, drips ----------
   const M = f => f.mi || (f.mi = {ang:IDLE_B, last:null, pts:[], A:null, sp:null, col:0, face:f.face, drips:[], dripT:0});
 
+  // ---------- PRIMARY COLORS: the BRISTLES take the color she has ready (light brown = no color / used up). Paint hangs from the bristles, stretches and drips; drops fall to the floor and leave splats ----------
+  // Kept on f.mi.pg: smoothed bristle color, last rotation seen, hanging drips (hang), falling drops in WORLD coordinates (pp).
+  const BR_BROWN = [214, 168, 112], BR_COL = [[227, 32, 45], [42, 98, 255], [255, 214, 26]];
+  const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const rgbs = c => 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+  const brPt = (h, ang, s, w) => ({x:h.x + Math.sin(ang) * s - Math.cos(ang) * w, y:h.y + Math.cos(ang) * s + Math.sin(ang) * w});
+  const newHang = () => ({s:25 + Math.random() * 12, w:(Math.random() - .5) * 9, len:0, max:5 + Math.random() * 9});
+  function bombCol(t, k){   // Paint Bomb: the bristles cycle red -> blue -> yellow, faster and brighter the longer she charges
+    const ph = (t * (1.4 + 2 * k)) % 3, i0 = Math.floor(ph), c = mixc(BR_COL[i0], BR_COL[(i0 + 1) % 3], ph - i0);
+    return mixc(c, [255, 255, 255], k * (.15 + .3 * (.5 + .5 * Math.sin(t * 14))));
+  }
+  function primaryBrush(f, mi, S, h, t){   // updates the bristle color / drips, returns what drawBrush needs
+    const ready = S.col >= 0, tg = ready ? BR_COL[S.col] : BR_BROWN, ci = ready ? S.col : -1;
+    const g = mi.pg || (mi.pg = {c:tg.slice(), rot:S.rot, t0:-9, lt:t, pp:[], hang:[newHang(), newHang()], at:0});
+    const dt = Math.min(.1, Math.max(0, t - g.lt)); g.lt = t;
+    const W = (x, y) => ({x:f.x + x * f.face, y:f.y + y});                                       // local (this hook) -> world
+    const drop = (x, y, vx, vy, r) => { if(g.pp.length < 40) g.pp.push({x, y, vx, vy, r, c:ci >= 0 ? ci : (S.last >= 0 ? S.last : 0)}); };
+    if(g.rot !== S.rot){ g.rot = S.rot; g.t0 = t; const w = W(brPt(h, mi.ang, 36, 0).x, brPt(h, mi.ang, 36, 0).y); for(let i = 0; i < 9; i++) drop(w.x, w.y, (Math.random() - .5) * 150, -30 - Math.random() * 90, 1 + Math.random() * 1.6); }   // new color: a few droplets fly off
+    const k = 1 - Math.exp(-dt * 6);
+    for(let i = 0; i < 3; i++) g.c[i] += (tg[i] - g.c[i]) * k;                                  // gradual blend to the new color
+    g.hang.forEach(hd => {
+      if(!ready){ hd.len = Math.max(0, hd.len - dt * 40); return; }
+      hd.len += dt * (9 + hd.max * .6);
+      if(hd.len >= hd.max){ const q = brPt(h, mi.ang, hd.s, hd.w), w = W(q.x, q.y + hd.len); drop(w.x, w.y, (Math.random() - .5) * 14, 20, 2 + Math.random() * 1.2); hd.len = 0; hd.max = 5 + Math.random() * 9; hd.s = 25 + Math.random() * 12; hd.w = (Math.random() - .5) * 9; }
+    });
+    if(ready && Math.random() < dt * 4){ const q = brPt(h, mi.ang, 24 + Math.random() * 14, (Math.random() - .5) * 10), w = W(q.x, q.y); drop(w.x, w.y, (Math.random() - .5) * 20, 0, 1.2 + Math.random() * 1.3); }   // loose drips
+    for(let i = g.pp.length - 1; i >= 0; i--){                                                  // falling drops (world space): they splat on the floor and stay there
+      const d = g.pp[i], py = d.y; d.vy += 760 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+      let gone = d.y > 1400;
+      if(!gone && d.vy > 0 && typeof G === 'object' && G && G.P && typeof pcLand === 'function'){
+        const pl = G.P.find(p => d.x > p.x && d.x < p.x + p.w && py <= p.y + 1 && d.y >= p.y);
+        if(pl){ pcLand(pcL(), {x:d.x, r:d.r, col:d.c}, pl); gone = true; }   // lands like any other splash (and mixes with the paint already there)
+      }
+      if(gone) g.pp.splice(i, 1);
+    }
+    const pop = Math.max(0, 1 - (t - g.t0) / .4);
+    g.cur = mixc(g.c, [255, 255, 255], .45 * pop);
+    return {c:g.cur, hang:g.hang, ready};
+  }
+  function primaryDrops(cx, f, mi){   // the falling drops, drawn in front of her
+    const g = mi.pg; if(!g || !g.pp.length) return;
+    cx.save();
+    g.pp.forEach(d => {
+      const x = (d.x - f.x) * f.face, y = d.y - f.y, c = BR_COL[d.c], st = 1 + Math.min(1.2, Math.max(0, d.vy) / 500), r = d.r;
+      cx.fillStyle = rgbs(mixc(c, [0, 0, 0], .35)); cx.beginPath(); cx.ellipse(x, y, r + .7, (r + .7) * st, 0, 0, 7); cx.fill();
+      cx.fillStyle = rgbs(c); cx.beginPath(); cx.ellipse(x, y, r, r * st, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.7)'; cx.beginPath(); cx.arc(x - r * .3, y - r * .3 * st, r * .32, 0, 7); cx.fill();
+    });
+    cx.restore();
+  }
+
   // ---------- drawing helpers ----------
   const poly = (cx, pts) => { cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.closePath(); };
 
   // the giant brush. h = hand position, ang = brush angle, pa = current paint color (pink / teal / yellow). Butt end is behind the hand, the scoop tip is at BRUSH_LEN.
   // Dark walnut handle + gold carvings + leather grip, gold ferrule, and a smooth ICE-CREAM-SCOOP tip (one rounded shape, blended rainbow, glossy). pa only tints the paint marks.
-  function drawBrush(cx, h, ang, pa){
+  function drawBrush(cx, h, ang, pa, pcd){
     const ux = Math.sin(ang), uy = Math.cos(ang), nx = -uy, ny = ux, t = NOWT;
     const pt = (s, w) => ({x:h.x + ux * s + nx * w, y:h.y + uy * s + ny * w});
     const cap = (a, b, w, col) => Body.capsule(cx, a, b, w, col);
@@ -177,7 +228,8 @@
     // Smooth blended rainbow gradient.
     const g0 = pt(21, -8), g1 = pt(38, 8);
     const g = cx.createLinearGradient(g0.x, g0.y, g1.x, g1.y);
-    RAINBOW.forEach(([o, c]) => g.addColorStop(o, c));
+    if(pcd){ g.addColorStop(0, rgbs(mixc(pcd.c, [255, 255, 255], .3))); g.addColorStop(.55, rgbs(pcd.c)); g.addColorStop(1, rgbs(mixc(pcd.c, [0, 0, 0], .28))); }   // PRIMARY COLORS: one wet color (light brown when no color is ready)
+    else RAINBOW.forEach(([o, c]) => g.addColorStop(o, c));
 
     bristle();
     cx.fillStyle = g;
@@ -229,6 +281,15 @@
     cx.beginPath();
     cx.arc(sp2.x, sp2.y, .8, 0, 7);
     cx.fill();
+
+    if(pcd) pcd.hang.forEach(hd => {   // paint hanging from the bristles: a thick drip with a heavy drop at its end
+      if(hd.len < .6) return;
+      const q = pt(hd.s, hd.w), w = 1.5 + hd.len * .05, e = q.y + hd.len, dk = rgbs(mixc(pcd.c, [0, 0, 0], .35));
+      cx.lineCap = 'round'; cx.strokeStyle = dk; cx.lineWidth = w + 1.2; cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(q.x, e); cx.stroke();
+      cx.strokeStyle = rgbs(pcd.c); cx.lineWidth = w; cx.beginPath(); cx.moveTo(q.x, q.y); cx.lineTo(q.x, e); cx.stroke();
+      cx.fillStyle = dk; cx.beginPath(); cx.arc(q.x, e, w * .85 + .9, 0, 7); cx.fill(); cx.fillStyle = rgbs(pcd.c); cx.beginPath(); cx.arc(q.x, e, w * .85, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.7)'; cx.beginPath(); cx.arc(q.x - w * .3, e - w * .3, w * .28, 0, 7); cx.fill();
+    });
 
   }
 
@@ -429,6 +490,8 @@
       if(A.skill === 'masterpiece') return {k:300, d:26};                                // Masterpiece: smooth, a bit floaty
       if(A.skill === 'paintquake') return {k:420, d:30};                                  // Paintquake: snappy
       if(A.skill === 'colorsweep') return {k:520, d:34};                                 // Colorful Sweep: quick and snappy
+      if(A.skill === 'paintbomb') return {k:380, d:24};                                 // Paint Bomb charge: tense, holds still
+      if(A.skill === 'bombslam') return {k:540, d:34};                                  // Paint Bomb slam: very snappy
       if(A.skill === 'roller') return {k:230, d:22};                                     // Paint Roller: steady, a little floppy
       const c = CONTACT[(A.step || 0) % 3];
       if(A.chg > 0 && p <= CHARGE_P[(A.step || 0) % 3] + .004) return {k:170, d:16};
@@ -455,6 +518,18 @@
       if(A.skill === 'colorsweep'){   // COLORFUL SWEEP: arms flung wide, a small crouch while she spins. Legs are left alone
         const w = Math.sin(clamp(p, 0, 1) * Math.PI);
         tg.aN = 1.35; tg.eN = .12; tg.aF = -1.25; tg.eF = .12; tg.lean = .12 + .1 * w; tg.head = -.05;
+        return;
+      }
+      if(A.skill === 'paintbomb'){   // PAINT BOMB charge: both hands hold the brush close, she trembles harder the longer she charges (A.bk = charge 0..1, written by arena.js). Legs are left alone
+        const k = A.bk || 0, sh = Math.sin(NOWT * (22 + 20 * k)) * (.02 + .05 * k);
+        tg.aN = 1.1 + sh; tg.eN = 1.75; tg.aF = .75 - sh; tg.eF = 1.6; tg.lean = -.04 + sh * .8; tg.head = .08;
+        return;
+      }
+      if(A.skill === 'bombslam'){   // PAINT BOMB slam: A.f1 = the explosion (0..1 of the whole move). Brush up and back, a fast swing down, then she holds the pose
+        const f1 = A.f1 || .4, w = f1 * .55;
+        if(p < w){ const k = p / w; tg.aN = 1.1 + 1.7 * k; tg.eN = .3; tg.aF = .75 + .8 * k; tg.eF = .4; tg.lean = -.05 - .12 * k; tg.head = -.1; }
+        else if(p < f1){ const u = (p - w) / (f1 - w), s = u * u * (3 - 2 * u); tg.aN = 2.8 - 2.2 * s; tg.eN = .2; tg.aF = 1.55 - 1.05 * s; tg.eF = .3; tg.lean = -.17 + .45 * s; tg.head = -.1 + .12 * s; }
+        else{ const k = clamp((p - f1) / (1 - f1), 0, 1); tg.aN = .6 - .2 * k; tg.eN = .25; tg.aF = .5; tg.eF = .3; tg.lean = .28 - .1 * k; tg.head = .02; }
         return;
       }
       if(A.skill === 'roller'){   // PAINT ROLLER: leans into it, the near hand holds the brush low in front so the bristles drag on the floor. Legs are left alone: the walk cycle keeps running
@@ -492,8 +567,8 @@
       const p = atk ? clamp(1 - f.atk / A.time, 0, 1) : -1, mi = M(f), dt = mi.last == null ? 0 : clamp(t - mi.last, 0, .05);
       mi.last = t;
       if(mi.face !== f.face){ mi.pts.length = 0; mi.drips.length = 0; if(mi.tp) mi.tp.length = 0; mi.face = f.face; }
-      const roll = atk && !hurt && A.skill === 'roller', spin = atk && !hurt && A.skill === 'colorsweep', pq = atk && !hurt && A.skill === 'paintquake', mpq = atk && !hurt && A.skill === 'masterpiece';
-      if(atk && !hurt){ if(mi.A !== A){ mi.A = A; mi.sp = null; } mi.col = roll ? (f.roller ? f.roller.col : mi.col) : mpq ? (p < (A.f1 || .85) ? Math.floor(t * 4) % 3 : 1) : pq ? (p < (A.f1 || .7) ? 0 : 1) : spin ? Math.min(2, Math.floor(p * 3)) : step; }
+      const roll = atk && !hurt && A.skill === 'roller', spin = atk && !hurt && A.skill === 'colorsweep', pq = atk && !hurt && A.skill === 'paintquake', mpq = atk && !hurt && A.skill === 'masterpiece', pbc = atk && !hurt && A.skill === 'paintbomb', pbs = atk && !hurt && A.skill === 'bombslam', bk = pbc ? (A.bk || 0) : 0;
+      if(atk && !hurt){ if(mi.A !== A){ mi.A = A; mi.sp = null; } mi.col = pbc || pbs ? Math.floor(t * 6) % 3 : roll ? (f.roller ? f.roller.col : mi.col) : mpq ? (p < (A.f1 || .85) ? Math.floor(t * 4) % 3 : 1) : pq ? (p < (A.f1 || .7) ? 0 : 1) : spin ? Math.min(2, Math.floor(p * 3)) : step; }
       const pa = PAINT[mi.col], run = clamp(Math.abs(f.vx) / 170, 0, 1);
 
       // 1) face, hair, beret
@@ -505,6 +580,8 @@
       // 3) brush angle: keyed while attacking, smoothed in every other state
       let tgt, rate = 12;
       if(roll) mi.ang += (ROLL_B + Math.sin(t * 13) * .035 - mi.ang) * Math.min(1, dt * 14);      // Paint Roller: the brush drags along the floor
+      else if(pbc) mi.ang += (2.85 + Math.sin(t * (20 + 18 * bk)) * (.03 + .06 * bk) - mi.ang) * Math.min(1, dt * 14);      // Paint Bomb charge: the brush stands upright in front of her and trembles
+      else if(pbs){ const f1 = A.f1 || .4, w = f1 * .55, u = clamp((p - w) / (f1 - w), 0, 1); mi.ang = p < w ? 2.85 + .3 * (p / w) : p < f1 ? 3.15 - 3.0 * u * u * (3 - 2 * u) : .12; }   // Paint Bomb slam: back a little, then down hard
       else if(mpq){ const f0 = A.f0 || .15, f1 = A.f1 || .85; mi.ang = p < f0 ? 1.3 + 1.6 * (p / f0) : p < f1 ? .25 + Math.sin(t * 11) * .45 : .1; }   // Masterpiece: brush up, then scribbles under her, then smashed down
       else if(pq){ const f0 = A.f0 || .2, f1 = A.f1 || .7; mi.ang = p < f0 ? 2.9 - 2.8 * clamp(p / f0, 0, 1) * clamp(p / f0, 0, 1) : p < f1 ? 2.75 : .12 - .1 * Math.sin(clamp((p - f1) * 6, 0, 1) * Math.PI / 2); }   // Paintquake: brush up, stomped down, up in the air, smashed down
       else if(spin){ const e = clamp((p - .06) / .84, 0, 1); mi.ang = 1.3 + Math.PI * 2 * e * e * (3 - 2 * e); }   // Colorful Sweep: one full 360 turn of the brush
@@ -521,7 +598,7 @@
       // 4) paint trail behind the brush (only around the hit)
       if(atk && !hurt){ const last = mi.pts[mi.pts.length - 1]; if(!last || last.t !== t) mi.pts.push({x:tipP.x, y:tipP.y, t}); }
       while(mi.pts.length && t - mi.pts[0].t > .16) mi.pts.shift();
-      if(atk && !hurt && (pq || mpq ? false : spin ? p > .1 && p < .95 : p > CONTACT[step] - .24 && p < CONTACT[step] + .3) && mi.pts.length > 1){
+      if(atk && !hurt && (pq || mpq || pbc ? false : pbs ? p > .06 && p < .6 : spin ? p > .1 && p < .95 : p > CONTACT[step] - .24 && p < CONTACT[step] + .3) && mi.pts.length > 1){
         cx.lineCap = 'round';
         for(let pass = 0; pass < 2; pass++) for(let i = 1; i < mi.pts.length; i++){
           const k = i / mi.pts.length; cx.strokeStyle = pass ? pa.l : pa.c; cx.globalAlpha = pass ? .35 + .5 * k : .25 + .6 * k;
@@ -531,10 +608,27 @@
       }
 
       // 5) the brush + the hand gripping it
-      drawBrush(cx, h, mi.ang, pa);
+      const pcOn = f.pc && f.K && f.K.passive && f.K.passive.kind === 'primary';
+      drawBrush(cx, h, mi.ang, pa, pbc || pbs ? {c:bombCol(t, bk), hang:[]} : pcOn ? primaryBrush(f, mi, f.pc, h, t) : null);      // PRIMARY COLORS: the bristles show the ready color (light brown = none ready) and drip
+      if(pcOn && !(pbc || pbs)) primaryDrops(cx, f, mi);
       if(roll){ cx.fillStyle = pa.c; cx.beginPath(); cx.ellipse(tipP.x, tipP.y - 1, 4.2, 2.6, 0, 0, 7); cx.fill(); cx.fillStyle = pa.l; cx.beginPath(); cx.ellipse(tipP.x - 1, tipP.y - 2, 1.8, 1, 0, 0, 7); cx.fill(); }   // a fat dab of paint where the bristles touch the floor
       cx.fillStyle = OUT; cx.beginPath(); cx.arc(h.x, h.y, 4.6, 0, 7); cx.fill();
       cx.fillStyle = white ? '#fff' : P.hand; cx.beginPath(); cx.arc(h.x, h.y, 3, 0, 7); cx.fill();
+
+      // 5a) PAINT BOMB charge: red / blue / yellow droplets spiral into the bristles, bubbles rise off the brush, a glow grows (more of everything the longer she charges)
+      if(pbc){
+        const tx = tipP.x, ty = tipP.y, bc = bombCol(t, bk), n = 6 + Math.floor(10 * bk), rgba = (c, al) => 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + al + ')';
+        cx.save();
+        const gr = cx.createRadialGradient(tx, ty, 1, tx, ty, 10 + 26 * bk); gr.addColorStop(0, 'rgba(255,255,255,' + (.35 + .45 * bk) + ')'); gr.addColorStop(.45, rgba(bc, .25 + .3 * bk)); gr.addColorStop(1, rgba(bc, 0));
+        cx.fillStyle = gr; cx.beginPath(); cx.arc(tx, ty, 10 + 26 * bk, 0, 7); cx.fill();
+        for(let i = 0; i < n; i++){
+          const u = (t * (.7 + .8 * bk) + i / n) % 1, an = t * (3 + 4 * bk) + i * 2.4, rad = (46 + 14 * rnd(i)) * (1 - u) + 5, x = tx + Math.cos(an) * rad, y = ty + Math.sin(an) * rad * .8, r = (1.4 + 1.8 * rnd(i + 9)) * (.6 + .6 * u);
+          cx.fillStyle = OUT; cx.beginPath(); cx.arc(x, y, r + .9, 0, 7); cx.fill(); cx.fillStyle = rgbs(BR_COL[i % 3]); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
+          cx.fillStyle = 'rgba(255,255,255,.8)'; cx.beginPath(); cx.arc(x - r * .3, y - r * .3, r * .3, 0, 7); cx.fill();
+        }
+        for(let i = 0; i < 4; i++){ const u = (t * .9 + i * .27) % 1; cx.strokeStyle = 'rgba(255,255,255,' + (.8 * (1 - u)) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.arc(tx + (rnd(i) - .5) * 14, ty - u * 34, 2 + 2 * rnd(i + 3), 0, 7); cx.stroke(); }
+        cx.restore();
+      }
 
       // 5b) COLORFUL SWEEP: a circle of paint bursts out around her at SWEEP_AT (ring in the three colors + blobs flying outward)
       if(spin && p >= SWEEP_AT && p < SWEEP_AT + .42){

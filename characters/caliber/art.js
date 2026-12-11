@@ -430,6 +430,7 @@
       else if(s.kind === 're'){ s.trT = .045; CFX.spark(s.x, s.y, rd(-30, 30), rd(-40, 40), .2, AMBER, .03, 300); }
     },
     // the flying bullet (arena.js calls this; s = {x, y, r, vx, age, kind, cl}). cl > 0 = snipe bullet.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1;
       if(s.kind === 'bomb'){                                                         // EXPLOSIVE SHOT shell: spinning charcoal shell, green band, golden amber energy core + amber tail

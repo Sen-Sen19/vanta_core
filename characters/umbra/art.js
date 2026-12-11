@@ -684,6 +684,7 @@
     },
 
     // the flying sphere (arena.js calls this; s = {x, y, r, vx, age, kind}). Dark core, bright violet rim, tail, orbiting motes. Bigger for the combined cast.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1, big = s.kind >= 2, pulse = 1 + Math.sin(s.age * 18) * .06;
       const r = s.r * pulse, tail = r * (big ? 4.5 : 3.5);

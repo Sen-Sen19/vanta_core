@@ -658,6 +658,7 @@ const g = K ? fade('#ffffff', '#f3f6fc', 'rgb(236,241,250)') : fade('#1a1a1d', '
       });
     },
 
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y, r = s.r * (1 + Math.sin(s.age * 16) * .06), big = s.kind >= 2;
       cx.save(); cx.translate(x, y); if(s.ang != null) cx.rotate(s.ang); else cx.scale(d, 1); cx.translate(-x, -y);

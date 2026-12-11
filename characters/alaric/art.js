@@ -83,39 +83,53 @@
   }
 
   // ---------------- WIND LOOKS (Wind's Guidance empowered arrow + Gale Piercer). Looks only: the numbers are in skills.js / arena.js ----------------
-  // galeFx = what is drawn on him while he holds the key (wind spiral, compressed air on the bow, the aim line). Local space: origin = feet, x = forward, y = down.
+  // galeFx = what is drawn while he holds the key. The wind turns AROUND THE BOW (not round his body): sliding air rings spin down the bow's axis, streaks orbit the limbs, the bow glows, air is drawn into the arrow, and the aim line shows the shot.
+  // Local space: origin = feet, x forward, y down. grip = centre of the bow, D = the aim direction (unit), the limbs run along the perpendicular.
   function galeFx(cx, f, st, S, grip, D, t){
-    const k = st.k, rec = st.since >= 0, rdy = !!st.ready && !rec, a = rec ? clamp(1 - st.since * 1.8, 0, 1) : clamp(.15 + k * 1.3, 0, 1);
-    const bx = S.pel.x, by = S.pel.y - 9, tip = {x:grip.x + D.x * 9, y:grip.y + D.y * 9}, pu = .5 + .5 * Math.sin(t * 18);
+    const k = st.k, rec = st.since >= 0, rdy = !!st.ready && !rec, a = rec ? clamp(1 - st.since * 1.8, 0, 1) : clamp(.15 + k * 1.3, 0, 1), pu = .5 + .5 * Math.sin(t * 18);
+    const px = -D.y, py = D.x, rot = Math.atan2(py, px), Rb = 11 + 15 * k + (rdy ? 2 * pu : 0), spin = 5 + 9 * k, tip = {x:grip.x + D.x * 9, y:grip.y + D.y * 9};
     cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
-    if(!rec){                                                                       // 1. wind spirals up round his body, faster and wider as the wind gathers
-      for(let r = 0; r < 3; r++){
+    const bg = cx.createRadialGradient(grip.x, grip.y, 0, grip.x, grip.y, Rb * 1.9);                              // 1. the whole bow glows with the wind that is packed into it
+    bg.addColorStop(0, 'rgba(232,251,255,' + (.28 * a + (rdy ? .12 * pu : 0)) + ')'); bg.addColorStop(.6, 'rgba(143,227,255,' + (.14 * a) + ')'); bg.addColorStop(1, 'rgba(143,227,255,0)');
+    cx.fillStyle = bg; cx.beginPath(); cx.arc(grip.x, grip.y, Rb * 1.9, 0, 7); cx.fill();
+    if(!rec){
+      for(let i = 0; i < 4; i++){                                                                                  // 2. air rings slide down the bow's axis (behind the bow -> past the arrow) and spin, like a barrel of wind
+        const u = (t * (.9 + 1.6 * k) + i / 4) % 1, c = {x:grip.x + D.x * (-16 + 38 * u), y:grip.y + D.y * (-16 + 38 * u)}, sc = Math.sin(u * PI), r0 = Rb * (.55 + .6 * sc);
+        cx.strokeStyle = 'rgba(214,249,255,' + (.75 * a * sc) + ')'; cx.lineWidth = 1 + k * 1.3; cx.setLineDash([9, 6]); cx.lineDashOffset = -t * 90 * (i % 2 ? 1 : -1);
+        cx.beginPath(); cx.ellipse(c.x, c.y, r0, r0 * .3, rot, 0, 7); cx.stroke();
+      }
+      cx.setLineDash([]);
+      for(let i = 0; i < 9; i++){                                                                                  // 3. streaks of wind orbit the limbs: bright head + fading tail, brighter on the front half of the orbit
+        const base = t * spin + i * .698;
         cx.beginPath();
-        for(let i = 0; i <= 20; i++){
-          const u = i / 20, an = t * (4 + k * 6) + r * 2.094 + u * 5.4, rr = (12 + 9 * Math.sin(u * PI)) * (.65 + .55 * k), x = bx + Math.cos(an) * rr, y = by + 26 - u * 54 + Math.sin(an) * 3;
-          if(i) cx.lineTo(x, y); else cx.moveTo(x, y);
-        }
-        cx.strokeStyle = 'rgba(205,246,255,' + (.14 + .42 * a) + ')'; cx.lineWidth = 1 + k * 1.2; cx.stroke();
+        for(let j = 0; j <= 6; j++){ const an = base - j * .17, x = grip.x + px * Math.cos(an) * Rb * 1.05 + D.x * (Math.sin(an) * Rb * .38 - 3), y = grip.y + py * Math.cos(an) * Rb * 1.05 + D.y * (Math.sin(an) * Rb * .38 - 3); if(j) cx.lineTo(x, y); else cx.moveTo(x, y); }
+        const fr = .5 + .5 * Math.sin(base); cx.strokeStyle = 'rgba(232,251,255,' + ((.25 + .55 * fr) * a) + ')'; cx.lineWidth = 1.2 + fr * (.6 + k); cx.stroke();
+        const hx = grip.x + px * Math.cos(base) * Rb * 1.05 + D.x * (Math.sin(base) * Rb * .38 - 3), hy = grip.y + py * Math.cos(base) * Rb * 1.05 + D.y * (Math.sin(base) * Rb * .38 - 3);
+        cx.fillStyle = 'rgba(255,255,255,' + (.8 * fr * a) + ')'; cx.beginPath(); cx.arc(hx, hy, 1 + fr * .9, 0, 7); cx.fill();
       }
     }
-    const R = (4 + 15 * k) * (rec ? 1 + st.since * 1.6 : 1) + (rdy ? 2 * pu : 0);        // 2. compressed air gathers on the bow: a glowing ball + streaks that are drawn in
-    const gg = cx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, R + 5); gg.addColorStop(0, 'rgba(240,253,255,' + (.7 * a) + ')'); gg.addColorStop(.5, 'rgba(143,227,255,' + (.35 * a) + ')'); gg.addColorStop(1, 'rgba(143,227,255,0)');
+    const R = (4 + 13 * k) * (rec ? 1 + st.since * 1.6 : 1) + (rdy ? 2 * pu : 0);                               // 4. compressed air gathers at the arrow head + streaks are drawn into it
+    const gg = cx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, R + 5); gg.addColorStop(0, 'rgba(240,253,255,' + (.75 * a) + ')'); gg.addColorStop(.5, 'rgba(143,227,255,' + (.35 * a) + ')'); gg.addColorStop(1, 'rgba(143,227,255,0)');
     cx.fillStyle = gg; cx.beginPath(); cx.arc(tip.x, tip.y, R + 5, 0, 7); cx.fill();
     if(!rec){
       for(let i = 0; i < 7; i++){
         const an = t * 2.4 + i * .897, ph = (t * 1.7 + i * .19) % 1, d0 = 8 + (34 - 22 * k) * (1 - ph), d1 = d0 * .55;
         cx.strokeStyle = 'rgba(220,250,255,' + (.55 * a * (1 - ph * .5)) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(tip.x + Math.cos(an) * d0, tip.y + Math.sin(an) * d0); cx.lineTo(tip.x + Math.cos(an) * d1, tip.y + Math.sin(an) * d1); cx.stroke();
       }
-    }
-    if(!rec){                                                                       // 3. aim line: faint + dashed while gathering, solid + pulsing when READY (it points exactly where the arrow flies, through walls too)
-      const len = 640, g2 = cx.createLinearGradient(tip.x, tip.y, tip.x + D.x * len, tip.y + D.y * len);
+      const len = 640, g2 = cx.createLinearGradient(tip.x, tip.y, tip.x + D.x * len, tip.y + D.y * len);                // 5. aim line: faint + dashed while gathering, solid + pulsing when READY
       g2.addColorStop(0, 'rgba(232,251,255,' + (rdy ? .9 : .25 + .35 * k) + ')'); g2.addColorStop(1, 'rgba(143,227,255,0)');
       cx.strokeStyle = g2; cx.lineWidth = rdy ? 1.6 + pu * .8 : 1.1; cx.setLineDash(rdy ? [] : [7, 9]); cx.lineDashOffset = -t * 70;
       cx.beginPath(); cx.moveTo(tip.x, tip.y); cx.lineTo(tip.x + D.x * len, tip.y + D.y * len); cx.stroke(); cx.setLineDash([]);
-      if(rdy){ const nx = -D.y, ny = D.x; for(let i = 0; i < 3; i++){ const q = 30 + i * 22 + ((t * 120) % 22), w = 4 - i; cx.strokeStyle = 'rgba(232,251,255,' + (.7 - i * .2) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(tip.x + D.x * q - D.x * 5 + nx * w, tip.y + D.y * q - D.y * 5 + ny * w); cx.lineTo(tip.x + D.x * q, tip.y + D.y * q); cx.lineTo(tip.x + D.x * q - D.x * 5 - nx * w, tip.y + D.y * q - D.y * 5 - ny * w); cx.stroke(); } }
+      if(rdy){ for(let i = 0; i < 3; i++){ const q = 30 + i * 22 + ((t * 120) % 22), w = 4 - i; cx.strokeStyle = 'rgba(232,251,255,' + (.7 - i * .2) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(tip.x + D.x * q - D.x * 5 + px * w, tip.y + D.y * q - D.y * 5 + py * w); cx.lineTo(tip.x + D.x * q, tip.y + D.y * q); cx.lineTo(tip.x + D.x * q - D.x * 5 - px * w, tip.y + D.y * q - D.y * 5 - py * w); cx.stroke(); } }
     }
-    if(rdy){ cx.strokeStyle = 'rgba(191,245,230,' + (.35 + .4 * pu) + ')'; cx.lineWidth = 1.6; cx.beginPath(); cx.ellipse(bx, by, 19 + pu * 2, 32 + pu * 2, 0, 0, 7); cx.stroke(); }   // READY: a pulsing ring round the whole body
-    if(rec){ cx.strokeStyle = 'rgba(232,251,255,' + (.8 * a) + ')'; cx.lineWidth = 2.4 * a + .4; cx.beginPath(); cx.arc(tip.x, tip.y, 6 + st.since * 46, 0, 7); cx.stroke(); }                 // the release: a pressure ring leaves the bow
+    if(rdy){                                                                                                       // READY: a pulsing ring + sparkles on the BOW (not on him)
+      cx.strokeStyle = 'rgba(191,245,230,' + (.4 + .45 * pu) + ')'; cx.lineWidth = 1.8; cx.beginPath(); cx.ellipse(grip.x, grip.y, Rb * 1.35, Rb * .5, rot, 0, 7); cx.stroke();
+      for(let i = 0; i < 4; i++){ const an = t * 5 + i * 1.571; cx.fillStyle = 'rgba(255,255,255,' + (.5 + .5 * Math.sin(t * 20 + i)) + ')'; cx.beginPath(); cx.arc(grip.x + px * Math.cos(an) * Rb * 1.35 + D.x * Math.sin(an) * Rb * .5, grip.y + py * Math.cos(an) * Rb * 1.35 + D.y * Math.sin(an) * Rb * .5, 1.6, 0, 7); cx.fill(); }
+    }
+    if(rec){                                                                                                       // the release: pressure rings leave the bow along the shot + the wind that was circling is thrown forward
+      for(let i = 0; i < 3; i++){ const u = clamp(st.since * 2.2 - i * .15, 0, 1); if(u <= 0 || u >= 1) continue; const c = {x:tip.x + D.x * u * 70, y:tip.y + D.y * u * 70}, r0 = Rb * (.6 + u * 1.2); cx.strokeStyle = 'rgba(232,251,255,' + (.8 * (1 - u)) + ')'; cx.lineWidth = 2.2 * (1 - u) + .4; cx.beginPath(); cx.ellipse(c.x, c.y, r0, r0 * .32, rot, 0, 7); cx.stroke(); }
+      cx.strokeStyle = 'rgba(232,251,255,' + (.7 * a) + ')'; cx.lineWidth = 1.2; for(let i = 0; i < 8; i++){ const sd = (i - 3.5) * .22 * Rb, l0 = 8 + st.since * 120, l1 = l0 + 22 + (i % 3) * 8; cx.beginPath(); cx.moveTo(grip.x + px * sd + D.x * l0, grip.y + py * sd + D.y * l0); cx.lineTo(grip.x + px * sd + D.x * l1, grip.y + py * sd + D.y * l1); cx.stroke(); }
+    }
     cx.restore();
   }
   // Verdant Shackles arrow: a green-gold enchanted arrow with a leafy wind trail (looks only)
@@ -176,13 +190,14 @@
               tsec:rec ? S.rt * .4 : 0, since:rec ? S.rt : -1, mN:rec ? 1 : kn, mF:rec ? K(S.rt, [[0, 1], [.6, 1], [1, 0]]) : kn,
               L:rec ? K(S.rt, [[0, 16], [.3, 8], [1, 5]]) : 3 + 13 * ea * ea * (3 - 2 * ea), nocked:!rec, kick:rec ? K(S.rt, [[0, 0], [.08, 1], [.5, 0]]) : 0};
     }
-    if(A.skill === 'shockwave' || A.skill === 'shackle'){   // SKILL I: the arrow leaves at once; the bow holds the aim, the draw hand is flung back
+    if(A.skill === 'shockwave' || A.skill === 'shackle' || A.skill === 'ricochet' || A.skill === 'elvenbarrage'){   // SKILL I: the arrow leaves at once; the bow holds the aim, the draw hand is flung back
       return {skill:true, phi:(A.aimA == null ? PI / 2 : A.aimA) - PI / 2, c:0, p, tsec:p * (A.time || .4), since:p,
               mN:K(p, [[0, 1], [.7, 1], [1, 0]]), mF:K(p, [[0, 1], [.3, 0], [1, 0]]), L:20, nocked:false};
     }
     if(A.skill) return null;                          // skills with no archer pose yet: the idle bow carry
     const step = A.step || 0, c = C[step] == null ? C[0] : C[step], hv = step === 2 ? 1 : 0;       // hv = the HEAVY arrow (third)
-    return {skill:false, phi:0, c, p, step, hv, tsec:Math.max(0, p - c) * (A.time || .6), since:p - c,
+    return {skill:false, phi:A.aimOn && A.aimEl != null ? clamp(A.aimEl, -1.25, 1.35) : 0, c, p, step, hv,   // phi = the AIM elevation of an aimed basic arrow (arena.js sets A.aimOn / A.aimEl); a plain tap stays 0 = level, as before
+            tsec:Math.max(0, p - c) * (A.time || .6), since:p - c,
             mN:K(p, [[0, 0], [.16, 1], [.8, 1], [1, 0]]), mF:K(p, [[0, 0], [.06, 1], [1, 1]]),      // the draw arm stays on the job for the WHOLE shot (no hand-off to the idle pose = no whip round)
             L:K(p, [[0, 3], [.3, 3], [c - .04, 13 + hv * 1.5], [c, 13 + hv * 1.5], [c + .06, 14 + hv * 2], [1, 14 + hv * 2]]), nocked:p > .3 && p < c,
             carry:(p > .06 && p < .3) || p > c + .12};                                              // carry = an arrow is held in the draw hand (not on the string yet / again)
@@ -201,17 +216,17 @@
   // DRAW HAND PATH (basic arrows). The hand is moved as a POINT (relative to the near shoulder) and the arm is solved with an ELBOW-DOWN 2-bone IK,
   // so the upper arm only ever swings a little under the shoulder (-1.4 .. +.8 rad) and can NEVER wrap round over his head.
   //   draw -> release -> flick back -> REACH TO THE QUIVER -> grab an arrow -> bring it back to the string (ready for the next arrow)
-  const BOWH = (() => { const aB = PI / 2 + .1, eB = .04; return {x:SHF + Math.sin(aB) * LEN + Math.sin(aB + eB) * LEN, y:Math.cos(aB) * LEN + Math.cos(aB + eB) * LEN}; })();
-  const NOCK = L => ({x:BOWH.x - L - SHN, y:BOWH.y});
+  const bowH = (phi = 0) => { const aB = PI / 2 + phi + .1, eB = .04; return {x:SHF + Math.sin(aB) * LEN + Math.sin(aB + eB) * LEN, y:Math.cos(aB) * LEN + Math.cos(aB + eB) * LEN}; };   // the bow hand for an aim elevation phi (+ = up); same maths as aimJoints
+  const NOCK = (L, phi = 0) => { const b = bowH(phi); return {x:b.x - Math.cos(phi) * L - SHN, y:b.y + Math.sin(phi) * L}; };   // the string, drawn back L px ALONG THE AIM (phi = 0: straight back, as before)
   // QUIVER: mouth position relative to the shoulder (kept close enough that the draw arm, 18 px, can reach the arrow tops). QDIR = axis of the quiver, pointing up and back.
   const QB = {x:-12.5, y:-5.4}, QDIR = (() => { const dx = QB.x - -2.4, dy = QB.y - 14.3, l = Math.hypot(dx, dy); return {x:dx / l, y:dy / l}; })();
   const QANG = Math.atan2(-QDIR.y, -QDIR.x);            // angle of an arrow sitting in the quiver (head down into it, fletching at the top)
   // the hand grabs the fletched TOP of the arrows (above the mouth), pulls it UP and out, then brings it over the shoulder down to the string
   const QUIV = {x:QB.x + QDIR.x * 1.5 - SHN, y:QB.y + QDIR.y * 1.5}, PULL = {x:-9.5, y:-12.2}, ARC = {x:-2, y:-7.5};
   function handAt(p, s){
-    const c = s.c, e0 = NOCK(13 + s.hv * 1.5), n0 = NOCK(3);
+    const c = s.c, ph = s.phi || 0, e0 = NOCK(13 + s.hv * 1.5, ph), n0 = NOCK(3, ph);
     if(p < .3) return {x:K(p, [[0, QUIV.x], [.1, QUIV.x], [.18, PULL.x], [.24, ARC.x], [.3, n0.x]]), y:K(p, [[0, QUIV.y], [.1, QUIV.y], [.18, PULL.y], [.24, ARC.y], [.3, n0.y]])};   // the arrow comes OUT OF THE QUIVER: hand grabs the top of the arrows, pulls it UP and out, carries it over the shoulder to the string
-    if(p < c) return NOCK(s.L);                                                                                                                                  // nock + draw
+    if(p < c) return NOCK(s.L, ph);                                                                                                                                  // nock + draw
     return {x:K(p, [[c, e0.x], [c + .13, QUIV.x], [1, QUIV.x]]), y:K(p, [[c, e0.y], [c + .13, QUIV.y], [1, QUIV.y]])};                                           // release -> hand goes straight back to the quiver for the next arrow
   }
   function ikDown(tx, ty){
@@ -223,7 +238,7 @@
     const e = fb - a;               // keep the elbow angle in one fixed range (no jump)
     return {a, e};
   }
-  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave' || f.A.skill === 'shackle' || f.A.skill === 'gale');   // true while the draw arm (near) is over the bow / string
+  const FF = f => f.atk > 0 && !!f.A && !(f.stun > 0) && (!f.A.skill || f.A.skill === 'shockwave' || f.A.skill === 'shackle' || f.A.skill === 'ricochet' || f.A.skill === 'elvenbarrage' || f.A.skill === 'gale');   // true while the draw arm (near) is over the bow / string
 
   // ---------------- bracer / armor pieces ----------------
   function bracer(cx, arm, far, white){
@@ -367,6 +382,7 @@
       tg.lean += .02; tg.head += -.02;
     },
 
+    aimLift:false,   // the bow arm / draw arm already follow the aim by themselves (stateOf phi): body.js must not lift the arms on top of that
     attack(tg, p, A){
       const s = stateOf(p, A); if(!s) return;
       const j = aimJoints(s.phi, s.L), kick = s.gale ? s.kick : K(p, [[s.c, 0], [s.c + .05, 1], [s.c + .3, 0]]);
@@ -431,7 +447,16 @@
     behind(cx, f, t, S, P){
       CUR = f;
       const c = cloth(f, t, S), white = f.flash > 0, A = f.A || {};
-      if(f.atk > 0 && A.skill){
+      if(f.atk > 0 && A.skill === 'elvenbarrage'){                                         // ELVEN ONSLAUGHT: a turning moon-rune on the ground under him (rings counter-rotate, ticks + a few runes)
+        const rx = 50, ry = 13, gy = 0, spin = t * 1.4;
+        cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+        const rg = cx.createRadialGradient(S.pel.x, gy, 4, S.pel.x, gy, rx); rg.addColorStop(0, 'rgba(180,220,255,.28)'); rg.addColorStop(1, 'rgba(180,220,255,0)'); cx.fillStyle = rg; cx.beginPath(); cx.ellipse(S.pel.x, gy, rx, ry, 0, 0, 7); cx.fill();
+        cx.strokeStyle = 'rgba(217,239,255,.75)'; cx.lineWidth = 1.4; cx.beginPath(); cx.ellipse(S.pel.x, gy, rx, ry, 0, 0, 7); cx.stroke();
+        cx.strokeStyle = 'rgba(142,201,255,.6)'; cx.setLineDash([6, 5]); cx.lineDashOffset = -t * 40; cx.beginPath(); cx.ellipse(S.pel.x, gy, rx * .72, ry * .72, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+        for(let i = 0; i < 12; i++){ const an = spin + i * .5236, x = S.pel.x + Math.cos(an) * rx * .86, y = gy + Math.sin(an) * ry * .86, sz = i % 3 ? 1.2 : 2.4; cx.fillStyle = 'rgba(232,248,255,' + (.45 + .4 * Math.sin(t * 6 + i)) + ')'; cx.beginPath(); cx.arc(x, y, sz, 0, 7); cx.fill(); }
+        cx.restore();
+      }
+      if(f.atk > 0 && A.skill && A.skill !== 'gale'){
         const g = cx.createRadialGradient(S.pel.x, S.pel.y - 8, 4, S.pel.x, S.pel.y - 8, 40);
         g.addColorStop(0, 'rgba(142,201,255,.28)'); g.addColorStop(1, 'rgba(142,201,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(S.pel.x, S.pel.y - 8, 40, 0, 7); cx.fill();
       }
@@ -570,7 +595,7 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
     shot(cx, s, t){
       if(s.kind === 'shackle'){ shackleArrow(cx, s, t); return; }                      // Verdant Shackles: green-gold enchanted arrow
       if(s.kind === 'gale'){ galeArrow(cx, s, t); return; }                          // Gale Piercer: the long wind spear
-      const ang = Math.atan2(s.vy || 0, s.vx), skill = s.kind === 'skill', heavy = s.kind === 2, len = skill ? 34 : heavy ? 28 : 24, tail = skill ? 170 : heavy ? 100 : 60;
+      const ang = Math.atan2(s.vy || 0, s.vx), skill = s.kind === 'skill' || s.kind === 'ricochet', heavy = s.kind === 2, len = skill ? 34 : heavy ? 28 : 24, tail = skill ? 170 : heavy ? 100 : 60;
       cx.save(); cx.translate(s.x, s.y); cx.rotate(ang);
       const w = skill ? 2.6 : heavy ? 2.1 : 1.5, g = cx.createLinearGradient(0, 0, -tail, 0);                    // moonlight trail
       g.addColorStop(0, 'rgba(217,239,255,' + (skill ? .8 : .6) + ')'); g.addColorStop(.4, 'rgba(142,201,255,.3)'); g.addColorStop(1, 'rgba(142,201,255,0)');
@@ -591,8 +616,9 @@ pauldron(cx, S, white, S.aN, 1);                 // near (draw) arm: the main en
 
     // wind arrows shed a few pale sparks as they fly (looks only; arena.js calls it every frame)
     shotTrail(s, dt, G){
-      if(!s.wind && s.kind !== 'gale') return;
-      s.trT = (s.trT || 0) - dt; if(s.trT > 0) return; s.trT = s.kind === 'gale' ? .012 : .022;
+      if(!s.wind && s.kind !== 'gale' && s.kind !== 'ricochet' && s.kind !== 'elvenbarrage' && s.kind !== 'shackle') return;
+      s.trT = (s.trT || 0) - dt; if(s.trT > 0) return; s.trT = s.kind === 'gale' ? .012 : s.kind === 'elvenbarrage' ? .03 : .022;
+      if(s.kind === 'shackle'){ G.parts.push({x:s.x, y:s.y, vx:(Math.random() - .5) * 90, vy:-20 - Math.random() * 60, life:.4, col:Math.random() < .5 ? '#7be07a' : '#ffd86b'}); return; }   // leaves drift off the shackle arrow
       G.parts.push({x:s.x - (s.vx || 0) * .01, y:s.y - (s.vy || 0) * .01, vx:(Math.random() - .5) * 140, vy:(Math.random() - .5) * 140, life:.28 + Math.random() * .16, col:Math.random() < .5 ? '#e8fbff' : (Math.random() < .5 ? '#8fe3ff' : '#bff5e6')});
     },
 

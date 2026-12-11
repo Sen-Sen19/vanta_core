@@ -39,7 +39,15 @@ Characters.skills('alaric', {
     //   A full Wind's Guidance bar empowers this arrow too. TUNE HERE: cd, dur, range (chain length), speed / life (arrow range), dmg (the arrow hit).
     {name:'VERDANT SHACKLES', kind:'shackle', aim:true, cd:12, time:.4, speed:1500, life:.7, r:6, dmg:.9, kbx:.1, kby:0, stunx:.5, shake:.4, hitstop:.02, dur:6, range:250,
       type:'Aimed piercing arrow - tether', desc:'Aim an enchanted arrow that pierces every enemy on its line and binds them together with wind shackles. Bound enemies can still fight and move, but never further apart than the chain allows: if one runs, the others are held back. A single enemy is tied to the spot where he was hit.'},
-    {desc:'Placeholder Skill 2', name:"SENTINEL'S MARK", kind:'buff', cd:10, time:.5, dmg:0}
+    // SKILL II - RICOCHET (kind 'ricochet', code in arena.js SKILLS.ricochet / ricoStep). DRAG to aim (a tap = straight ahead). The enchanted arrow stops at the first enemy it touches, then curves on to the NEAREST enemy it has not hit yet
+    //   (within bounce.range, up to bounce.max times) and never hits the same target twice. Every bounce does `decay` x the previous hit. Before it touches anyone it also ricochets off solid walls and platform tops (up to wallBounces times):
+    //   a bank shot, and the way to use it in a 1v1. A full Wind's Guidance bar empowers it too. TUNE HERE: cd, dmg, decay, bounce.range / max / speed, wallBounces, speed / life.
+    {name:'RICOCHET', kind:'ricochet', aim:true, cd:9, time:.35, speed:1500, life:1.4, r:5, dmg:.8, kbx:.25, kby:.1, stunx:.7, shake:.4, hitstop:.02, decay:.9, wallBounces:2, bounce:{range:340, max:4, speed:1700},
+      type:'Aimed arrow - bounces between enemies', desc:'Fires an enchanted arrow that bounces from enemy to enemy, never hitting the same target twice. Each bounce hits a little softer. It also ricochets off walls and platforms, so you can bank it around cover.'}
   ],
-  ultimate: {desc:'Placeholder Ultimate', name:'MOONLIGHT BARRAGE', kind:'area', aim:false, cd:60, windup:1.0, at:.6, radius:150, dmg:3, kbx:1.5, kby:.8, stunx:1.8, shake:2.5, hitstop:.1}
+  // ULTIMATE - ELVEN ONSLAUGHT (kind 'elvenbarrage', code in arena.js SKILLS.elvenbarrage / barrageStep / fireBarrage). No aim. He raises the bow (he can still WALK and JUMP the whole time: root is false) (`wind` s) and then, for `dur` s, fires an arrow every `gap` s BY HIMSELF at the nearest
+  //   enemy within `range` px. Each arrow leaves the bow in a fan (`spread` rad) and curves in on its target (`turn`), so nearly all of them land. He is ARMORED while it lasts (hits do not knock him back or stop it); only a freeze, a grab or a KO ends it.
+  //   The arrows are small and nearly knock-less (so the target is not stunlocked) and give no Wind charge. Damage if everything lands = dmg x dur / gap x 33 (balance.js scales every dmg key of this ultimate x1.4: ~120).
+  //   TUNE HERE: dur, gap (fire rate), dmg (each arrow), range, turn / spread / speed (how they fly), cd.
+  ultimate: {desc:'He raises his bow and unleashes a relentless, automatic barrage of homing arrows at the nearest enemy in range. He can still WALK and JUMP the whole time, and he cannot be knocked back while it lasts.', name:'ELVEN ONSLAUGHT', type:'Channel - homing barrage', kind:'elvenbarrage', aim:false, cd:60, root:false, wind:.4, dur:4.5, gap:.1, range:560, dmg:.06, kbx:.03, kby:0, stunx:.15, speed:1400, turn:9, spread:1.4, r:4, shake:0}
 });

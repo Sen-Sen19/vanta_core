@@ -619,6 +619,7 @@
     },
 
     // the flying ice (arena.js calls this; s = {x, y, r, vx, age, kind, cl}). kind 0/1 = shard, 2 = frost wave, 'sniper' = the Glacier Spear.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       WH = false;
       const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y;

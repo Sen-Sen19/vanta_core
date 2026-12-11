@@ -301,7 +301,7 @@ const Net = (() => {
   // ------------------------------------------------------------------ HOST: run the match, send snapshots, read every guest's inputs
   let sentCache = {}, sentObj = {}, snapAcc = 0, snapN = 0, remoteIn = {}, sentParts = new WeakSet();
   function dropSub(key){ const p = key + '.'; for(const k in sentCache) if(k.startsWith(p)) delete sentCache[k]; }
-  function resetRemote(i){ remoteIn[i] = {l:0, r:0, held:false, aim:null, skAim:null, ay:0, jq:false, dq:false, aq:false, skq:null}; }
+  function resetRemote(i){ remoteIn[i] = {l:0, r:0, held:false, aim:null, bAim:null, dragB:false, skAim:null, ay:0, jq:false, dq:false, aq:false, skq:null}; }
   function hostStart(g){
     inMatch = true; sentCache = {}; sentObj = {}; sentParts = new WeakSet(); snapAcc = 0; snapN = 0; remoteIn = {}; buildStatic();
     const picks = g.f.map(f => f.c.id), n = g.cfg.size || 1;
@@ -314,7 +314,7 @@ const Net = (() => {
   }
   function onInput(i, m){
     const R = remoteIn[i]; if(!R) return;
-    R.l = m.l ? 1 : 0; R.r = m.r ? 1 : 0; R.held = !!m.held; R.aim = m.aim || null; R.skAim = m.skAim || null; R.ay = +m.ay || 0;
+    R.l = m.l ? 1 : 0; R.r = m.r ? 1 : 0; R.held = !!m.held; R.aim = m.aim || null; R.bAim = m.bAim || null; R.dragB = !!m.dragB; R.skAim = m.skAim || null; R.ay = +m.ay || 0;
     if(m.jq) R.jq = true; if(m.dq) R.dq = true; if(m.aq) R.aq = true;
     if(m.sk && m.sk.length){ const s = m.sk[m.sk.length - 1]; R.skq = {i:s.i, ax:s.ax, ay:s.ay, drag:!!s.drag, m:s.m}; }
   }
@@ -393,6 +393,8 @@ const Net = (() => {
   function guestFrame(dt){
     const now = performance.now();
     // 1) inputs out
+    if(typeof mouseAimTick === 'function') mouseAimTick();
+    if(typeof ctlAimSync === 'function') ctlAimSync();   // aimed basic attack: which hero I am + Ctl.bAim for this frame
     const I = worldIn();   // MIRRORED VIEW: left / right and horizontal aim are turned back into WORLD directions here, so the host just gets plain inputs
     if(Ctl.jump){ pend.jq = true; Ctl.jump = false; }
     if(Ctl.drop){ pend.dq = true; Ctl.drop = false; }
@@ -400,7 +402,8 @@ const Net = (() => {
     [0, 1, 2].forEach(i => { if(I.sk[i]){ pend.sk.push({i, ax:I.sk[i].ax, ay:I.sk[i].ay, drag:I.sk[i].drag, m:I.sk[i].m}); Ctl.sk[i] = null; } });
     const aim = I.atkV || (Math.hypot(I.sx, I.sy) > .4 ? {x:I.sx, y:I.sy} : null);
     const skAim = I.aim && I.aim.drag && !I.aim.cancel ? I.aim : null;
-    const st = {l:I.l, r:I.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
+    const bAim = I.bAim, st = {l:I.l, r:I.r, held:Ctl.held, ay:Ctl.dn - Ctl.up, aim:aim ? {x:R2(aim.x), y:R2(aim.y)} : null, bAim:bAim ? {x:R2(bAim.x), y:R2(bAim.y)} : null, dragB:!!Ctl.dragBeforeHold,   // aimed basic attack (ranged heroes): the aim + the 'dragged before the held-key time' flag
+       skAim:skAim ? {i:skAim.i, x:R2(skAim.ax), y:R2(skAim.ay)} : null};
     const ss = JSON.stringify(st), flags = pend.jq || pend.dq || pend.aq || pend.sk.length;
     if(flags || (now - lastIn >= INPUT_MS && (ss !== lastInStr || now - lastIn >= 150))){
       send({t:'in', ...st, jq:pend.jq, dq:pend.dq, aq:pend.aq, sk:pend.sk});

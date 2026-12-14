@@ -8843,9 +8843,7 @@ function drawIceScreenFrame(k){
 function drawIceAgeFront(){
   const {k, f} = iceAgeInfo(); if(k <= 0){ hideIceFrame(); return; }
   const t = G.t, I = f && f.ice, bolt = stormBolt(t); cx.save();
-  const v = cx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .72); v.addColorStop(0, 'rgba(120,160,215,0)'); v.addColorStop(1, 'rgba(70,105,165,' + (.5 * k) + ')');
-  cx.fillStyle = v; cx.fillRect(-300, -300, W + 600, H + 600);
-  drawIceScreenFrame(k);   // the frozen frame lives on its own full-window overlay canvas (the game canvas is only the arena box)
+
   // ---- THUNDERSTORM: wind-driven sleet slamming in at a slant, thick fast bits, rolling fog banks, violent gusts (no gentle falling snow) ----
   const gust = .8 + .25 * Math.sin(t * .9) + .4 * Math.max(0, Math.sin(t * .37 + 1)) + .15 * Math.sin(t * 3.1);
   cx.lineCap = 'round';

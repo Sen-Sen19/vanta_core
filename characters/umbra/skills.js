@@ -1,55 +1,44 @@
-// NETHROS skills - The Eternal Dread. Pure RANGE: every attack is a DARK SOUL thrown from BOTH hands. No melee box, nothing comes from the chest.
-// He stays planted (root) while casting. Press ATK again to keep the combo going: 1 small soul, 2 small soul, 3 BIG soul (knocks up, longer stun).
-// shot = {p, hand, r, speed, life}: p = swing progress when the soul leaves the hands (MUST match C in art.js = .5), hand 'B' = both hands,
-//   r = size px, speed = px/s, life = seconds it flies (speed x life = range).
-// No hold-to-charge yet (no chargeP / chargeShot). Skill I = REAPING RIP (a horizontal scythe slash), skill II = SOUL SWARM, ultimate = FALLEN DESCENT, an AIMED angel dive (balance numbers: see balance.js).
-// TUNE HERE: dmg (main balance knob), speed + life (range), r (hit size), cd (fire rate).
-Characters.skills('nethros', {
-  basic: {time:.6, cd:.6, root:true, noSlash:true, hitFrom:0, hitTo:0, dmg:.8, kbx:.3, kby:.2, stunx:1.2, shake:.4, hitstop:0,
+// UMBRA - The Abyssal Sovereign. Basic attack = VOID PROJECTILES (long range). He shoots dark energy spheres from his hands.
+//   1 = LEFT hand sphere   2 = RIGHT hand sphere   3 = BOTH hands join into ONE BIGGER sphere (knocks up).
+// Press ATK again to keep the combo going. He stays planted (root) while casting.
+// HOLD ATK = VOID ORB (charge): after the coil he freezes (chargeP = .3, must match CP in art.js), both hands go above his head and a dark sphere grows. While charging he can still walk SLOWLY (chargeMove = fraction
+//   of his move speed; 0 / missing = planted). chargeMin / chargeMax = seconds held for 0% / 100% charge (a hold shorter than ~.15 s is a tap = the normal combo; between that and chargeMin = a small weak orb).
+//   Let go = he throws it (chargeShot). chargeShot = {p (when it leaves the hands, swing progress, .5), hand, rMin..rMax (radius at 0%..100% charge), speed, life, dmg (x (1 + dmgGrow x charge)), kbx, kby, stunx, shake, hitstop,
+//   slow (0.4 = 40% slower), slowMin..slowMax (seconds of slow at 0%..100% charge), explode (explosion size: hit radius grows by r x explode x .5 and the burst is that big)}.
+// shot = {p, hand, r, speed, life}: p = swing progress when the sphere leaves the hand (MUST match C in art.js: .50, .50, .525),
+//   hand = 'N' left (near) / 'F' right (far) / 'B' both, r = sphere radius px, speed = px/s, life = seconds it flies (speed x life = range).
+// hitFrom:0 hitTo:0 = no melee box, only the sphere hits. dmg / kbx / kby / stunx work like a melee hit. TUNE HERE: dmg, speed, r.
+Characters.skills('umbra', {
+  basic: {time:.5, cd:.4, root:true, noSlash:true, hitFrom:0, hitTo:0, dmg:.7,
+    chargeP:.3, chargeMin:.2, chargeMax:1.2, chargeMove:.35,
+    chargeShot: {p:.5, hand:'B', rMin:14, rMax:40, speed:480, life:2.1, dmg:1.2, dmgGrow:1.6, kbx:.6, kby:.9, stunx:1.6, shake:2.5, hitstop:.12, slow:.4, slowMin:1.0, slowMax:3.0, explode:1.2},
     combo: [
-      {time:.6, cd:.6, hitFrom:0, hitTo:0, dmg:.8, kbx:.3, kby:.2, stunx:1.2, shot:{p:.5, hand:'B', r:7,  speed:620, life:1.7}},   // 1 dark soul
-      {time:.6, cd:.6, hitFrom:0, hitTo:0, dmg:.8, kbx:.3, kby:.2, stunx:1.2, shot:{p:.5, hand:'B', r:7,  speed:620, life:1.7}},   // 2 dark soul
-      {time:.8, cd:.8, hitFrom:0, hitTo:0, dmg:1.8, kbx:.4, kby:1.0, stunx:1.8, shake:1.5, hitstop:.08, shot:{p:.5, hand:'B', r:14, speed:440, life:2.0}}   // 3 big soul (knocks up)
+      {time:.5,  cd:.4,  hitFrom:0, hitTo:0, dmg:.7,  kbx:.3,  kby:.2,  shot:{p:.5,   hand:'N', r:9,  speed:560, life:1.5}},   // 1 left sphere
+      {time:.5,  cd:.4,  hitFrom:0, hitTo:0, dmg:.7,  kbx:.3,  kby:.2,  shot:{p:.5,   hand:'F', r:9,  speed:560, life:1.5}},   // 2 right sphere
+      {time:.8,  cd:.7,  hitFrom:0, hitTo:0, dmg:1.8, kbx:.35, kby:1.0, stunx:1.4, shake:1.5, hitstop:.08,
+        shot:{p:.525, hand:'B', r:20, speed:430, life:1.9}}                                                                      // 3 BIG combined sphere
     ]
   },
-  // PASSIVE - DEATH'S EMBRACE: PROGRESSIVE EXECUTION. Every hit of his (basic, held key, skills, ultimate) does more damage the lower that enemy's HP is. Each enemy is checked on its own. Full HP = no bonus.
-  //   curve = [[enemy HP share, bonus], ...] (1 = full HP). In between two points the bonus rises in a straight line. At or below the last point it stays at the last bonus. cap = the highest bonus allowed.
-  //   TUNE HERE: curve, cap (0.3 = +30%).
-  passive: {name:"DEATH'S EMBRACE", kind:'execute', cap:.3, curve:[[1, 0], [.75, .05], [.5, .1], [.25, .2], [.1, .3]], type:'Passive - Progressive Execution',
-    desc:'The weaker the enemy is, the harder he hits. His damage grows as the enemy loses HP: +5% at 75% HP, +10% at 50%, +20% at 25%, and the most, +30%, at 10% HP or lower. It works on every attack he has, and every enemy is counted on its own. At full HP there is no bonus.'},
-  // HELD KEY - RISE OF THE DAMNED (was DREAD RITUAL, the smoke): HOLD ATK for `after` s to ACTIVATE it (a quicker tap is still the normal combo). After that you can let go: it runs by itself.
-  //   CAST (`cast` s): he floats slowly (`speed` x his normal speed), can still change direction, cannot attack, while a cloud of dark smoke grows around him. A hit during the cast stops it (`cancelCd`).
-  //   When the cast is over THREE UNDEAD climb out of the ground (see `summon`): a SWORDSMAN (melee, in front of him), an ARCHER (arrows from far away) and a MAGE (a slow dark SPHERE that bursts). They have their own HP (bar over their head),
-  //   fight for him until they die or `summon.life` s pass, and their hits count as his (Death's Embrace works on them). Enemy melee swings and projectiles hurt them. Summoning again replaces the old ones.
-  //   The smoke fades after `dur` s; then `cd` s until it can be used again. (The old smoke effects, fear + armor down, are switched off: fearChance 0 / armMax 0.)
-  //   summon.units: type, hp, dmg (x his usual damage per hit), spd (walk speed px/s), off (px in front (+) / behind (-) of him when they rise), cd (s between attacks), atkDur (length of the attack),
-  //     reach (sword) or range [too close, too far] (archer / mage keep that distance), shotSpd + shotLife (arrow / sphere speed px/s and seconds in the air), expl (size of the sphere burst).
-  //   TUNE HERE: after, cast, cd, summon.life, and every unit's hp / dmg / cd.
-  hold: {name:'RISE OF THE DAMNED', kind:'ritual', after:.22, cast:2.4, dur:3.4, cd:14, cancelCd:2.5, speed:.5, radius:150, r0:30, fearEvery:.7, fearChance:0, fearDur:.45, armMax:0, armRamp:4, leaveGrace:.12, type:'Held key - Summon 3 undead',
-    summon:{life:22, units:[
-      {type:'swordsman', hp:60, dmg:.4, spd:170, off:66, cd:.55, atkDur:.32, reach:34},
-      {type:'archer', hp:36, dmg:.35, spd:130, off:-46, cd:1.15, atkDur:.5, range:[220, 380], shotSpd:780, shotLife:.95},
-      {type:'mage', hp:36, dmg:.6, spd:110, off:-94, cd:2.1, atkDur:.7, range:[260, 430], shotSpd:380, shotLife:2.2, expl:28}
-    ]},
-    desc:'HOLD ATK to activate it, then let go. He casts for 2.4 seconds, floating slowly and unable to attack, while dark smoke gathers around him. Then three undead climb out of the ground: a SWORDSMAN who fights in melee, an ARCHER who shoots arrows from afar and a MAGE who throws a slow dark sphere. They have their own health, fight for him for up to 22 seconds, and can be killed. Being hit during the cast stops it.'},
-  // SKILL I - SPECTRAL SCYTHE (kind spectralscythe, aim:true): drag (PC: mouse) to aim, a tap throws it at the enemy. A spinning scythe flies out `range` px at `speed` px/s, turns round (also on a pillar) and comes back to his hands at 1.2x speed.
-  //   It hurts every enemy it touches once on the way OUT (`out`) and once on the way BACK (`back`); the trip back DRAGS them toward him (kbx pulls). hitR = how big the blade hits (px). time = cast.
-  //   TUNE HERE: out.dmg / back.dmg (damage), range + speed, cd.
-  // SKILL II - SOUL SWARM (kind soulswarm, no aim): `count` souls circle him for `orbit` s, then fly off `gap` s apart and HOME in on the nearest enemy (turn = how sharply they steer, speed px/s, life = seconds before they fade). Each soul hurts once (`hit`).
-  //   TUNE HERE: count, hit.dmg, speed, turn, cd.
+  // PASSIVE - ABYSSAL HUNGER: every landed damaging hit (orbs, claw, ...) steals 1 Shadow Fragment (max `max`), a successful Shadow Step gives 1 too. At full fragments the passive is READY: the NEXT hit that lands
+  //   (a basic orb or any skill) is empowered and eats all fragments: ABYSSAL SLAM = the enemy is lifted `liftH` px (in `lift` s), hangs there for `hover` s, then is slammed into the ground (`slamDmg` + knocked down `slamStun` s).
+  //   A miss does not use the charge. One fragment per attack (multi-hit attacks count once). Fragments show as pips over his head.
+  passive: {name:'ABYSSAL HUNGER', kind:'hunger', max:5, lift:.25, liftH:90, hover:1, slamDmg:1.6, slamStun:1,
+    desc:'Every hit steals a Shadow Fragment from the enemy, and so does a successful Shadow Step. At 5 fragments the next hit that lands is empowered: the enemy is lifted, hangs for 1 second, then is slammed into the ground. Missing keeps the charge.'},
   skills: [
-    {name:'REAPING RIP', kind:'reapslash', aim:false, cd:6, time:.62, hitFrom:.37, hitTo:.31, reach:92, lunge:240, lungeP:.3, dmg:1.7, kbx:.5, kby:.12, stunx:1.3, shake:1.4, hitstop:.08,
-      type:'Melee - horizontal scythe rip', desc:'He pulls the scythe back, lunges forward and rips it across in a wide, almost flat sweep at chest height. Whatever the blade catches is torn open, thrown back and staggered. Short range, but it hits hard.'},
-    {name:'SOUL SWARM', kind:'soulswarm', aim:false, cd:10, time:.5, count:5, orbit:.45, gap:.12, speed:560, turn:5, life:2.6, dmg:1.75,   // (dmg here = 5 x hit, only for the info panel)
-      hit:{dmg:.35, kbx:.25, kby:.15, stunx:.6, shake:.3, hitstop:.02},
-      type:'Homing souls', desc:'He calls 5 souls that circle him for a moment and then race out one after another, curving after the nearest enemy wherever it goes. Each soul that connects deals damage and a small flinch. Hard to dodge, but weak on its own: they all need to land.'}
+    // SKILL I - SINGULARITY: drag to aim a GROUND spot (drag sideways = how far, within `range` px; a tap = the enemy's spot if in range). He reaches out (`cast` s, the spot is marked = fair warning), a tiny black hole forms
+    //   there (`form` s, floats `lift` px above the ground) and for `pull` s it DRAGS the enemy toward it if they are within `radius` px (a drift of `pullSpd` px/s, strongest near the center: slower than a walk, so they can still
+    //   walk / jump out). Then it COLLAPSES: everything within `blastR` px of it takes dmg and is launched up (kby), knocked down `kd` s when they land.
+    {name:'SINGULARITY', kind:'singularity', aim:true, cd:9, range:340, cast:.4, form:.3, pull:.9, lift:50, radius:120, pullSpd:170, blastR:70, dmg:1.8, kbx:0, kby:2.4, stunx:2, kd:1, failTxt:'NO GROUND',
+     desc:'Drag to pick a spot on the ground. A tiny black hole forms there and drags the enemy toward it for about a second, then collapses in a violent implosion that launches them. When they land they are knocked down.'},
+    // SKILL II - SHADOW STEP: drag to pick a spot (within `range` px; it snaps to the nearest ground), he dissolves into smoke and appears there at once, leaving a shadow afterimage for a moment. Cannot go through or into the
+    //   enemy. `evade` s of dodge frames (not invulnerable afterwards). Failed = nothing happens (no cooldown, no fragment). Success = +1 Shadow Fragment.
+    {name:'SHADOW STEP', kind:'shadowstep', aim:true, cd:6, range:300, evade:.3, failTxt:'BLOCKED',
+     desc:'Drag to choose a spot nearby and dissolve into smoke, reappearing there instantly. You cannot step through or into the enemy. Gives a Shadow Fragment.'}
   ],
-  // ULTIMATE - FALLEN DESCENT (aim:true): AIM where he lands (PC: mouse, then click / phone: drag the button, a tap = at the enemy). `range` = how far sideways you can aim (px).
-  //   He turns into a WHITE ANGEL (wings spread), shoots up out of the arena (ascend s) and is invulnerable the whole dive. While he is up there (ascend + vanish) you can still slide the landing spot
-  //   with LEFT / RIGHT (`steer` px/s). Then he falls as a white angel (descend s) and crashes: the angel falls, the black REAPER stands up in a BLACK aura (recover s) and a BLACK shockwave
-  //   (radius px) hurts everyone inside. Fully benefits from Death's Embrace. A pit under the aimed spot = no cast (failTxt).
-  //   TUNE HERE: range, steer, ascend / vanish / descend / recover (phase times; time = their sum), radius, dmg, kbx / kby / stunx, cd.
-  ultimate: {name:'FALLEN DESCENT', kind:'fallendescent', aim:true, range:460, steer:280, failTxt:'NO GROUND THERE', cd:42, failCd:15, time:2.22, ascend:.5, vanish:.55, descend:.32, recover:.85, radius:240, dmg:3.4, kbx:1.4, kby:1.0, stunx:1.5, shake:3, hitstop:.12,
-    type:'Aimed dive - Black Shockwave',
-    desc:"AIM where he lands. He turns into a white angel with spread wings and shoots up out of the arena, completely invulnerable (you can still slide the landing spot with left / right while he is in the sky). He falls like a white angel, and when he hits the ground the angel falls apart: the black reaper rises again in a black aura, and a massive black shockwave erupts in every direction with heavy damage and strong knockback. Fully benefits from Death's Embrace."}
+  // ULTIMATE - ABYSSAL CARESS: no aim, needs the enemy within `range` px. A rift opens under them (`rift` s, it follows them) and a colossal shadow ENTITY rises out of it behind them (`rise` s). It takes hold of them in one hand
+  //   (from here they cannot move, jump, attack or use skills) and lifts them (`lift` s, `liftH` px). Its other hand then drags its claws down them in `strokes` slow cuts (`strokeT` s each); every stroke drains them (`tickDmg`).
+  //   It lets go (`finale` s): they snap back (`finishDmg`), then it throws them down (`slam` s, `slamDmg`, knocked down `kd` s) and sinks back into the rift (`sink` s).
+  //   If Abyssal Hunger is READY at the grab it is spent once and the slam hits harder (+ the passive's slamDmg, longer knockdown) - no second lift or slam.
+  ultimate: {name:'ABYSSAL CARESS', kind:'caress', aim:false, cd:60, range:300, rift:.55, rise:.8, lift:.5, strokes:3, strokeT:.7, stretch:.9, tickDmg:.33, finale:.45, finishDmg:1, slam:.2, sink:.7, liftH:130, slamDmg:2, kd:1.2, failTxt:'TOO FAR',
+    desc:'Only works when the enemy is in range. A rift opens under them and a colossal shadow entity rises behind them, holds them in one hand and grips their head with the other and stretches them like rubber, draining them, then lets go with a snap and throws them into the ground. They cannot escape once held.'}
 });

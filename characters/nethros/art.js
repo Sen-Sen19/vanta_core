@@ -58,15 +58,40 @@
   const legK = (th, Y) => { const a = Math.acos(clamp((Y - T * Math.cos(th)) / SH, -1, 1)); const k = th - a; return k > .05 ? k : th + a; };
   const legs = (tg, Y) => { tg.tN = .04; tg.tF = -.04; Y = Math.min(Y, YMAX); tg.kN = legK(tg.tN, Y); tg.kF = legK(tg.tF, Y); };
 
-  const ATK = {
-    aN:   [[0,.3],[.14,.05],[.34,-.55],[.46,-.6],[.5,1.45],[.62,1.5],[.82,.95],[1,.3]],
-    eN:   [[0,.35],[.34,1.4],[.46,1.45],[.5,.1],[.62,.08],[.82,.6],[1,.35]],
-    aF:   [[0,-.2],[.14,-.3],[.36,-.75],[.46,-.8],[.5,1.35],[.62,1.45],[.84,.9],[1,-.2]],
-    eF:   [[0,.3],[.36,1.35],[.46,1.4],[.5,.14],[.62,.1],[.84,.6],[1,.3]],
-    lean: [[0,.22],[.34,.06],[.46,.04],[.5,.44],[.62,.48],[.82,.32],[1,.22]],
-    head: [[0,.2],[.34,.3],[.5,.24],[.7,.14],[1,.2]],
-    Y:    [[0,23.5],[.4,22.4],[.5,24],[1,23.5]]
-  };
+  // SOUL THROWS (skills.js basic.combo, picked by A.step): every step throws in its own way. All of them release at C (= shot.p).
+  //   0 = quick flick from the REAR hand        1 = FRONT hand, forearm snaps out of the chest (backhand)
+  //   2 = both arms flung wide, then thrust together (TWIN souls)        3 = both hands raised high, then slammed down (BIG soul)
+  const IDLE_F = [[0,.28],[1,.28]], IDLE_N = [[0,-.3],[1,-.3]], ZERO = [[0,0],[1,0]];
+  const ATKS = [
+    {aN:[[0,.3],[.14,.05],[.34,-.55],[.46,-.6],[.5,1.45],[.62,1.5],[.82,.95],[1,.3]],
+     eN:[[0,.35],[.34,1.4],[.46,1.45],[.5,.1],[.62,.08],[.82,.6],[1,.35]],
+     aF:IDLE_F, eF:ZERO,
+     lean:[[0,.22],[.34,.06],[.46,.04],[.5,.4],[.62,.44],[.82,.3],[1,.22]], head:[[0,.2],[.34,.3],[.5,.24],[.7,.14],[1,.2]], Y:[[0,23.5],[.4,22.4],[.5,24],[1,23.5]]},
+    {aN:IDLE_N, eN:ZERO,
+     aF:[[0,.28],[.3,.15],[.46,.1],[.5,1.55],[.64,1.6],[.84,1.0],[1,.28]],
+     eF:[[0,0],[.3,1.7],[.46,1.8],[.5,.05],[.64,.04],[.84,.5],[1,0]],
+     lean:[[0,.22],[.3,.12],[.46,.1],[.5,.38],[.64,.4],[.84,.3],[1,.22]], head:[[0,.2],[.4,.26],[.5,.2],[.7,.14],[1,.2]], Y:[[0,23.5],[.4,23],[.5,24.2],[1,23.5]]},
+    {aN:[[0,-.3],[.3,-1.35],[.46,-1.45],[.5,1.2],[.66,1.3],[.86,.7],[1,-.3]],
+     eN:[[0,0],[.3,.5],[.46,.55],[.5,.1],[.66,.1],[.86,.4],[1,0]],
+     aF:[[0,.28],[.3,-1.2],[.46,-1.3],[.5,1.15],[.66,1.25],[.86,.65],[1,.28]],
+     eF:[[0,0],[.3,.5],[.46,.55],[.5,.1],[.66,.1],[.86,.4],[1,0]],
+     lean:[[0,.22],[.3,-.12],[.46,-.16],[.5,.46],[.66,.5],[.86,.3],[1,.22]], head:[[0,.2],[.4,.08],[.5,.28],[.7,.14],[1,.2]], Y:[[0,23.5],[.4,25.5],[.5,23],[1,23.5]]},
+    {aN:[[0,-.3],[.42,2.85],[.48,2.9],[.5,1.15],[.7,1.2],[.9,.7],[1,-.3]],
+     eN:[[0,0],[.42,.25],[.48,.2],[.5,.12],[.7,.12],[.9,.4],[1,0]],
+     aF:[[0,.28],[.42,2.65],[.48,2.7],[.5,1.1],[.7,1.15],[.9,.7],[1,.28]],
+     eF:[[0,0],[.42,.25],[.48,.2],[.5,.12],[.7,.12],[.9,.4],[1,0]],
+     lean:[[0,.22],[.42,-.34],[.48,-.38],[.5,.62],[.7,.66],[.9,.4],[1,.22]], head:[[0,.2],[.42,-.05],[.5,.34],[.8,.18],[1,.2]], Y:[[0,23.5],[.42,27],[.5,21],[.7,21.5],[1,23.5]]}
+  ];
+
+  // BASIC SCYTHE STRING (skills.js basic.near, A.scy 0..3): W = wind-up ends, H = the swing ends (share of the swing). a1 = shaft angle at the end of the wind-up, a2 = at the end of the swing (0 = forward, -PI/2 = up).
+  //   w / e = arm pose [aF, eF, aN, eN, lean, head] at the end of the wind-up / of the swing. flat = the blade turns edge-on while it travels. sgn = -1 flips the blade (backhand).
+  //   cr = the light crescent drawn behind the blade {rot, dir, rx, ry, ox, oy}.
+  const SCYB = [
+    {W:.3,  H:.58, a1:-2.9, a2:.25,  flat:1, sgn:1,  w:[-1.25,-.25,-.95,-.2,-.24,-.16], e:[1.5,.15,.8,.1,.5,.3],      cr:{rot:-.1, dir:1,  rx:66, ry:15, ox:8,  oy:4}},   // horizontal slash
+    {W:.3,  H:.58, a1:.5,   a2:-2.7, flat:1, sgn:-1, w:[1.2,.1,.6,.1,.3,.2],       e:[-1.1,-.2,-.9,-.2,-.26,-.14],  cr:{rot:-.1, dir:-1, rx:66, ry:15, ox:8,  oy:4}},   // backhand return
+    {W:.34, H:.6,  a1:1.35, a2:-1.2, flat:0, sgn:1,  w:[1.35,.2,.9,.15,.45,.3],    e:[-.7,.1,-.3,.1,-.2,-.12],      cr:{rot:.8,  dir:-1, rx:64, ry:20, ox:12, oy:-2}},  // rising diagonal cut
+    {W:.5,  H:.7,  a1:-2.25, a2:1.15, flat:0, sgn:1, w:[-2.3,-.2,-1.8,-.2,-.4,-.3], e:[1.35,.1,1.05,.1,.62,.4],     cr:{rot:1.35, dir:1, rx:62, ry:22, ox:16, oy:-14}}   // overhead slam
+  ];
 
   function poly(cx, pts, fill, stroke, lw){
     cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.closePath();
@@ -193,6 +218,52 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
     if(S._ang) sleeve(cx, A, white, t, tr, '#ffffff', near ? '#dde4f2' : '#d2dbed'); else sleeve(cx, A, white, t, tr, near ? '#2e2e32' : '#242427', near ? '#161618' : '#121214');
   };
 
+  // ---- THE SCYTHE: he always carries one. In the hand (idle / run / REAPING RIP) or floating behind his back while he casts something else (souls, ritual, summon, dive). ----
+  const eas = k => k * k * (3 - 2 * k);
+  const SC_W = .34, SC_H = .5;                      // REAPING RIP phases (share of the cast): wind-up ends at SC_W, the sweep ends at SC_H (hit window is in skills.js: p .4 - .5)
+  // x, y = the point the shaft is gripped at, phi = shaft angle (0 = forward, -PI/2 = up), bk = blade side / squash (1 = blade on the front side, -1 = flipped, ~0 = edge-on = "flat")
+  const drawScythe = (cx, x, y, phi, bk, o) => {   // slim reaper's scythe: thin dark shaft, a long narrow blade that tapers to a needle point, a bright cutting edge, a tattered rag at the collar
+    o = o || {};
+    const white = !!o.white, al = o.alpha == null ? 1 : o.alpha, tt = Date.now() / 1000;
+    cx.save(); cx.globalAlpha *= al; cx.translate(x, y); cx.rotate(phi);
+    cx.lineCap = 'round'; cx.lineJoin = 'round';
+    cx.strokeStyle = white ? '#fff' : '#050507'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(-22, 0); cx.lineTo(60, 0); cx.stroke();            // shaft outline
+    cx.strokeStyle = white ? '#fff' : '#1f1f25'; cx.lineWidth = 1.7; cx.beginPath(); cx.moveTo(-22, 0); cx.lineTo(60, 0); cx.stroke();          // shaft (thin)
+    cx.strokeStyle = white ? '#fff' : 'rgba(140,140,152,.45)'; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(-20, -.5); cx.lineTo(58, -.5); cx.stroke();
+    cx.fillStyle = white ? '#fff' : '#8a8a96'; cx.beginPath(); cx.moveTo(-22, 0); cx.lineTo(-29, -1); cx.lineTo(-29, 1); cx.closePath(); cx.fill();   // butt spike
+    cx.fillStyle = white ? '#fff' : '#050507'; cx.beginPath(); cx.moveTo(60, -1.4); cx.lineTo(70, 0); cx.lineTo(60, 1.4); cx.closePath(); cx.fill();   // finial spike above the blade
+    cx.strokeStyle = white ? '#fff' : '#0a0a0d'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(52, 0); cx.lineTo(52, 0); cx.stroke();
+    if(!white){   // tattered rag tied under the blade, flutters
+      const fw = Math.sin(tt * 5 + x * .05) * 3;
+      cx.fillStyle = 'rgba(8,8,10,.92)'; cx.beginPath(); cx.moveTo(48, 0); cx.quadraticCurveTo(40, 4 + fw * .3, 30 + fw, 8 + fw * .5); cx.lineTo(34 + fw, 4); cx.lineTo(26 + fw * 1.3, 5 + fw * .4); cx.quadraticCurveTo(38, -1, 48, 0); cx.fill();
+    }
+    cx.save(); cx.translate(56, 0); cx.scale(1, bk);                                                                                             // the blade hangs off the top of the shaft
+    if(!white){ cx.shadowColor = 'rgba(170,170,200,.4)'; cx.shadowBlur = o.glow === 0 ? 0 : 4; }
+    const g = cx.createLinearGradient(0, 0, 0, 48); g.addColorStop(0, white ? '#fff' : '#16161b'); g.addColorStop(.5, white ? '#fff' : '#5c5c68'); g.addColorStop(1, white ? '#fff' : '#d4d4de');
+    cx.beginPath(); cx.moveTo(2, -1.6); cx.bezierCurveTo(24, -2, 34, 18, 6, 50); cx.bezierCurveTo(21, 26, 16, 7, 0, 3.4); cx.closePath();
+    cx.fillStyle = g; cx.fill(); cx.shadowBlur = 0; cx.strokeStyle = white ? '#fff' : '#050507'; cx.lineWidth = 1; cx.stroke();
+    cx.strokeStyle = white ? '#fff' : 'rgba(246,246,255,.95)'; cx.lineWidth = .8; cx.beginPath(); cx.moveTo(3, -1.4); cx.bezierCurveTo(24, -1.8, 33, 17, 7, 49); cx.stroke();   // bright cutting edge
+    cx.fillStyle = white ? '#fff' : '#2a2a31'; cx.fillRect(-2.5, -2.6, 4, 6);                                                                    // small socket where blade meets shaft
+    cx.restore(); cx.restore();
+  };
+  // Where the scythe is this frame (smoothly moves between "in the hand" and "behind his back"). Called once per frame from behind(); front() draws it when it is in the hand.
+  const scythePose = (f, S, t) => {
+    const A = f.A || {}, atk = f.atk > 0 && A.time, p = atk ? clamp(1 - f.atk / A.time, 0, 1) : -1, sb = atk && A.scy != null ? SCYB[A.scy] : null, slash = atk && (A.skill === 'reapslash' || !!sb);
+    const sW = sb ? sb.W : SC_W, sH = sb ? sb.H : SC_H, a1 = sb ? sb.a1 : -2.9, a2 = sb ? sb.a2 : .25, flat = sb ? sb.flat : 1, sg = sb ? sb.sgn : 1;
+    const up = !!(atk && (A.skill === 'damned' || A.skill === 'ritual' || A.skill === 'gravebound')), stow = !!(atk && !slash && !up), dt = clamp(t - (f._scT == null ? t : f._scT), 0, .05); f._scT = t;
+    f._sy = clamp((f._sy == null ? 1 : f._sy) + ((stow ? 0 : 1) - (f._sy == null ? 1 : f._sy)) * Math.min(1, dt * 9), 0, 1);
+    const run = clamp(Math.abs(f.vx || 0) / 220, 0, 1), hand = S.aF.hand;
+    let phi = lerp(-1.4, -1.95, run) + Math.sin(t * 1.3) * .025, bk = 1, trail = 0;
+    if(up) phi = -1.57 + Math.sin(t * 2.2) * .06;   // arms raised (Rise of the Damned etc.): the scythe stands upright in the hand
+    if(slash){
+      if(p < sW){ const k = eas(p / sW); phi = lerp(-1.4, a1, k); bk = sg; }
+      else if(p < sH){ const k = eas((p - sW) / (sH - sW)); phi = lerp(a1, a2, k); bk = sg * (1 - (flat ? .85 : .25) * Math.sin(k * Math.PI)); trail = k; }   // the blade turns edge-on while it travels = a flat, horizontal sweep
+      else { const k = eas(clamp((p - sH) / (1 - sH), 0, 1)); phi = lerp(a2, -1.4, k); bk = lerp(sg, 1, k); }
+    }
+    const s = f._sy, bx = S.sh.x - 5, by = S.sh.y + 9;
+    return {x:lerp(bx, hand.x, s), y:lerp(by, hand.y, s), phi:lerp(-2.2, phi, s), bk:lerp(-1, bk, s), layer:s > .5 ? 'front' : 'back', p, slash, trail, hx:hand.x, hy:hand.y, s, sb, W:sW, H:sH, dir:Math.sign(a2 - a1) || 1};
+  };
+
   Characters.art('nethros', {
     // shN / shF = shoulder offsets (near / far). Moved in from 4.8 / -5.6 so the arms come out of the capelet, not out past it.
     body: {head:{r:5.6}, torso:{len:19, w:11}, uArm:{len:12.5, w:.01}, fArm:{len:12.5, w:.01}, hand:{r:.01},
@@ -205,6 +276,8 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
 
     spring(p, A){
       if(A.skill === 'fallendescent') return {k:380, d:26};
+      if(A.scy != null){ const q = SCYB[A.scy]; return p < q.W ? {k:130, d:15} : p < q.H + .04 ? {k:620, d:36} : {k:150, d:17}; }
+      if(A.skill === 'reapslash') return p < SC_W ? {k:130, d:15} : p < SC_H + .04 ? {k:620, d:36} : {k:150, d:17};
       if(A.skill === 'damned') return {k:160, d:18};
       if(A.skill === 'ritual') return {k:120, d:15};
       if(A.skill === 'gravebound') return p < (A.at || .5) ? {k:100, d:13} : {k:420, d:30};
@@ -214,6 +287,19 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
     },
 
     attack(tg, p, A, K){
+      if(A.scy != null){   // BASIC SCYTHE STRING: wind-up pose -> swing pose -> back to rest (arms follow SCYB)
+        const q = SCYB[A.scy], R = [.28, 0, -.3, 0, 0, 0], set = (a, b, k) => { tg.aF = lerp(a[0], b[0], k); tg.eF = lerp(a[1], b[1], k); tg.aN = lerp(a[2], b[2], k); tg.eN = lerp(a[3], b[3], k); tg.lean = lerp(a[4], b[4], k); tg.head = lerp(a[5], b[5], k); };
+        if(p < q.W){ const k = eas(p / q.W); set(R, q.w, k); legs(tg, HOVER + k * 1.2); }
+        else if(p < q.H){ const k = eas((p - q.W) / (q.H - q.W)); set(q.w, q.e, k); legs(tg, HOVER + 1.2 - 3 * k); }
+        else { const k = eas(clamp((p - q.H) / (1 - q.H), 0, 1)); set(q.e, R, k); legs(tg, HOVER - 1.8 + k * 1.8); }
+        return;
+      }
+      if(A.skill === 'reapslash'){   // REAPING RIP: both arms haul the scythe back, then sweep it across, then it settles
+        if(p < SC_W){ const k = eas(p / SC_W); tg.aF = lerp(.28, -1.25, k); tg.eF = lerp(0, -.25, k); tg.aN = lerp(-.3, -.95, k); tg.eN = lerp(0, -.2, k); tg.lean = lerp(0, -.24, k); tg.head = lerp(0, -.16, k); legs(tg, HOVER + k * 1.2); }
+        else if(p < SC_H){ const k = eas((p - SC_W) / (SC_H - SC_W)); tg.aF = lerp(-1.25, 1.5, k); tg.eF = lerp(-.25, .15, k); tg.aN = lerp(-.95, .8, k); tg.eN = lerp(-.2, .1, k); tg.lean = lerp(-.24, .5, k); tg.head = lerp(-.16, .3, k); legs(tg, HOVER + 1.2 - 3 * k); }
+        else { const k = eas(clamp((p - SC_H) / (1 - SC_H), 0, 1)); tg.aF = lerp(1.5, .28, k); tg.eF = lerp(.15, 0, k); tg.aN = lerp(.8, -.3, k); tg.eN = lerp(.1, 0, k); tg.lean = lerp(.5, 0, k); tg.head = lerp(.3, 0, k); legs(tg, HOVER - 1.8 + k * 1.8); }
+        return;
+      }
       if(A.skill === 'damned'){   // RISE OF THE DAMNED: arms spread into a Y, hood stays visible between them
         const w = Math.sin(Date.now() / 1000 * 4);
         tg.aN = 2.45 + w * .06; tg.eN = .45; tg.aF = -2.35 - w * .06; tg.eF = -.45; tg.lean = -.14; tg.head = -.25;
@@ -249,8 +335,9 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         legs(tg, HOVER + (up ? 3 : 0));
         return;
       }
-      ['aN', 'eN', 'aF', 'eF', 'lean', 'head'].forEach(j => tg[j] = K(p, ATK[j]));
-      legs(tg, K(p, ATK.Y));
+      const AT = ATKS[clamp(A.step || 0, 0, ATKS.length - 1)];   // each soul throw has its own arms
+      ['aN', 'eN', 'aF', 'eF', 'lean', 'head'].forEach(j => tg[j] = K(p, AT[j]));
+      legs(tg, K(p, AT.Y));
     },
 
     // Idle: almost motionless, both sleeves hang in front, forearms folded so the hands rest low near the waist. Running: arms trail behind.
@@ -270,6 +357,8 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
       const rec = ph === 'recover' ? clamp((D.t - (D.T_up + D.T_van + D.T_down)) / D.T_rec, 0, 1) : -1;
       const lk = rec >= 0 ? 1 - rec * .45 : (f.dkUntil && !D ? clamp((f.dkUntil - G.t) / 1.6, 0, 1) * .55 : 0);   // black aura strength
       S._ang = ANG ? 1 : 0; setPal(ANG);
+      const SCY = scythePose(f, S, t); f._sc = SCY;
+      if(!ANG && SCY.layer === 'back') drawScythe(cx, SCY.x, SCY.y, SCY.phi, SCY.bk, {white, alpha:.55 + .45 * SCY.s});
 
       if(f.gr){
         for(let i = 0; i < 7; i++){
@@ -436,8 +525,20 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         cx.strokeStyle = '#ffe28a'; cx.lineWidth = 1.8; cx.stroke(); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = .7; cx.stroke();
         cx.restore();
       }
+      // 2b) the SCYTHE in his hand (+ afterimages and the flat sweep while he rips)
+      const SCY = f._sc;
+      if(SCY && !K && SCY.layer === 'front'){
+        if(SCY.slash && SCY.trail > 0 && SCY.p < SCY.H) for(let g = 3; g >= 1; g--) drawScythe(cx, SCY.x, SCY.y, SCY.phi - SCY.dir * g * .42 * Math.min(1, SCY.trail * 3), SCY.bk, {alpha:.16 - g * .035, glow:0});
+        drawScythe(cx, SCY.x, SCY.y, SCY.phi, SCY.bk, {white});
+      }
       // 3) near arm ON TOP of the hood
       arm(cx, S.aF, white, t, tr, true, S);   // FRONT arm = skeleton aF, on top of the body + hood
+      if(SCY && SCY.slash && !K && SCY.p > SCY.W - .02 && SCY.p < SCY.H + .2){   // the sweep itself: a wide, flat, tapering crescent at chest height
+        const cr = SCY.sb ? SCY.sb.cr : {rot:-.1, dir:1, rx:66, ry:15, ox:8, oy:4}, k = clamp((SCY.p - SCY.W) / (SCY.H - SCY.W), 0, 1), fade = SCY.p < SCY.H ? 1 : 1 - (SCY.p - SCY.H) / .2, lead = Math.PI - k * Math.PI, tail = Math.min(Math.PI, lead + 1.05 + k * .6);
+        cx.save(); cx.translate(SCY.hx + cr.ox, SCY.hy + cr.oy); cx.rotate(cr.rot); cx.scale(cr.dir, 1); cx.lineCap = 'round';
+        [[8, .16], [5.4, .3], [3.2, .55], [1.5, .95]].forEach(([w, a], j) => { cx.strokeStyle = 'rgba(' + (j > 1 ? '236,236,246' : '176,176,200') + ',' + (a * fade).toFixed(2) + ')'; cx.lineWidth = w; cx.beginPath(); cx.ellipse(0, 0, cr.rx - j * 2, cr.ry - j, 0, lead, tail, false); cx.stroke(); });
+        cx.restore();
+      }
 
       if(white) return;
 
@@ -447,12 +548,13 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
         hs.forEach((hd, hi) => { for(let i = 0; i < 4; i++){ const kk = (t * .9 + i / 4 + hi * .35) % 1; cx.fillStyle = 'rgba(255,238,170,' + (.9 * (1 - kk)) + ')'; cx.beginPath(); cx.arc(hd.x + Math.sin(t * 3 + i * 2 + hi) * 3, hd.y + 2 - kk * 12, 1 + (1 - kk) * 1.1, 0, 7); cx.fill(); } });
         return;
       }
-      if(f.atk > 0 && A.time && A.skill !== 'ritual' && A.skill !== 'fallendescent'){
+      if(f.atk > 0 && A.time && A.skill !== 'ritual' && A.skill !== 'fallendescent' && A.skill !== 'reapslash' && A.scy == null){
+        const st = A.step || 0, hu = st === 0 ? [hs[0]] : st === 1 ? [hs[1]] : hs, gs = st === 3 ? 1.5 : 1;   // single-hand throws gather in ONE hand; the last throw gathers a bigger soul
         if(p < C){
           const k = clamp(p / C, 0, 1);
-          hs.forEach((hd, hi) => {
+          hu.forEach((hd, hi) => {
             for(let i = 0; i < 9; i++){
-              const a = t * 7 + i * .7 + hi * 2, r = (1 - k) * 20 + 3.5;
+              const a = t * 7 + i * .7 + hi * 2, r = ((1 - k) * 20 + 3.5) * gs;
               cx.fillStyle = (i % 2 ? 'rgba(165,165,171,' : 'rgba(14,14,17,') + (.25 + .55 * k) + ')';
               cx.beginPath(); cx.arc(hd.x + Math.cos(a) * r, hd.y + Math.sin(a) * r * .75, 1 + k * 1.1, 0, 7); cx.fill();
             }
@@ -461,11 +563,11 @@ const cuff = [], ln = [3, 13, 4, 11, 3];
             const gl = cx.createRadialGradient(hd.x, hd.y, 1, hd.x, hd.y, 10 + 8 * k);
             gl.addColorStop(0, 'rgba(0,0,0,' + (.5 + .3 * k) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
             cx.fillStyle = gl; cx.beginPath(); cx.arc(hd.x, hd.y, 10 + 8 * k, 0, 7); cx.fill();
-            cx.fillStyle = '#010102'; cx.beginPath(); cx.arc(hd.x, hd.y, 1.8 + k * 4.2, 0, 7); cx.fill();
+            cx.fillStyle = '#010102'; cx.beginPath(); cx.arc(hd.x, hd.y, (1.8 + k * 4.2) * gs, 0, 7); cx.fill();
             cx.strokeStyle = 'rgba(165,165,171,' + (.35 + .45 * k) + ')'; cx.lineWidth = 1; cx.stroke();
           });
         } else if(p < C + .16){
-          const k = (p - C) / .16, mx = (hs[0].x + hs[1].x) / 2, my = (hs[0].y + hs[1].y) / 2;
+          const k = (p - C) / .16, mx = (hu[0].x + hu[hu.length - 1].x) / 2, my = (hu[0].y + hu[hu.length - 1].y) / 2;
           cx.strokeStyle = 'rgba(170,170,176,' + (.8 * (1 - k)) + ')'; cx.lineWidth = 2 * (1 - k) + .5;
           cx.beginPath(); cx.arc(mx + 4, my, 5 + k * 22, 0, 7); cx.stroke();
           for(let i = 0; i < 7; i++){ const a = i * .9 + .2; cx.fillStyle = (i % 2 ? 'rgba(6,6,8,' : 'rgba(165,165,171,') + (1 - k) + ')'; cx.fillRect(mx + 4 + Math.cos(a) * (6 + k * 20), my + Math.sin(a) * (6 + k * 20), 2.2, 2.2); }
@@ -660,8 +762,23 @@ const g = K ? fade('#ffffff', '#f3f6fc', 'rgb(236,241,250)') : fade('#1a1a1d', '
 
     tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
-      const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y, r = s.r * (1 + Math.sin(s.age * 16) * .06), big = s.kind >= 2;
+      const d = s.vx > 0 ? 1 : -1, x = s.x, y = s.y, r = s.r * (1 + Math.sin(s.age * 16) * .06), big = s.kind >= 3;
       cx.save(); cx.translate(x, y); if(s.ang != null) cx.rotate(s.ang); else cx.scale(d, 1); cx.translate(-x, -y);
+      if(s.kind === 'dmarrow'){                                                // the undead ARCHER's arrow: a thin bone arrow with a violet glint
+        cx.strokeStyle = 'rgba(179,136,255,.35)'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - 30, y); cx.lineTo(x - 12, y); cx.stroke();
+        cx.strokeStyle = '#e9e4d8'; cx.lineWidth = 1.8; cx.beginPath(); cx.moveTo(x - 14, y); cx.lineTo(x + 8, y); cx.stroke();
+        cx.fillStyle = '#f8fafc'; cx.beginPath(); cx.moveTo(x + 8, y - 3); cx.lineTo(x + 15, y); cx.lineTo(x + 8, y + 3); cx.closePath(); cx.fill();
+        cx.fillStyle = '#7c3aed'; cx.beginPath(); cx.moveTo(x - 14, y); cx.lineTo(x - 19, y - 3); cx.lineTo(x - 16, y); cx.lineTo(x - 19, y + 3); cx.closePath(); cx.fill();
+        cx.restore(); return;
+      }
+      if(s.kind === 'dmorb'){                                                  // the undead MAGE's sphere: a dark core with a violet rim, swirling rings and a smoky tail
+        const R = s.r * (1 + Math.sin(s.age * 12) * .07);
+        for(let i = 0; i < 10; i++){ const k = i / 10, px = x - k * R * 5, py = y + Math.sin(s.age * 12 + i) * R * .4 * k; cx.fillStyle = 'rgba(60,24,110,' + (.5 * (1 - k)) + ')'; cx.beginPath(); cx.arc(px, py, R * (.9 - .55 * k), 0, 7); cx.fill(); }
+        const gg = cx.createRadialGradient(x, y, R * .3, x, y, R * 2.3); gg.addColorStop(0, 'rgba(160,100,255,.5)'); gg.addColorStop(1, 'rgba(160,100,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(x, y, R * 2.3, 0, 7); cx.fill();
+        cx.fillStyle = '#07030f'; cx.beginPath(); cx.arc(x, y, R, 0, 7); cx.fill(); cx.strokeStyle = '#b388ff'; cx.lineWidth = 1.8; cx.stroke();
+        cx.strokeStyle = 'rgba(210,180,255,.6)'; cx.lineWidth = 1; for(let i = 0; i < 3; i++){ const a = s.age * 7 + i * 2.1; cx.beginPath(); cx.arc(x, y, R * (.4 + i * .17), a, a + 1.3); cx.stroke(); }
+        cx.restore(); return;
+      }
       for(let i = 0; i < 12; i++){
         const k = i / 12, px = x - k * r * (big ? 8 : 6.5), py = y + Math.sin(s.age * 14 + i * .9) * r * .55 * k, pr = r * (.95 - .6 * k), a = .6 * (1 - k);
         cx.fillStyle = 'rgba(22,22,26,' + a + ')'; cx.beginPath(); cx.arc(px, py, pr, 0, 7); cx.fill();

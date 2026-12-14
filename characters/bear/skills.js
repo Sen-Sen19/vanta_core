@@ -1,4 +1,4 @@
-// BEAR#012123 skills - PHASE 5: 5-hit basic combo + PASSIVE Bouncy Bear + HELD KEY Belly Stomp + SKILL I Goo Punch + SKILL II Super Jump & Shicka Toss. Still no ultimate.
+// BEAR#012123 skills - PHASE 5: 5-hit basic combo + PASSIVE Bouncy Bear + HELD KEY Belly Stomp + SKILL I Goo Punch + SKILL II Trampoline Bounce. Still no ultimate.
 // COMBO: 1 LEFT punch -> 2 RIGHT punch -> 3 LEFT punch -> 4 RIGHT punch (a little harder) -> 5 DIVE (leaps forward and dives head first, launches the foe).
 // Same rules as every other combo character: press ATK again in time to chain (a short pause resets it to hit 1). Knockback is the shared KB in arena.js, kbx / kby only scale it.
 // REACH matches the big fist: the hit box starts at the body edge and `reach` ends about where the swollen fist ends (art.js FIST_R). Raise reach AND FIST_R together if you want longer punches.
@@ -24,15 +24,15 @@ Characters.skills('bear', {
       slow: .40, slowDur: 3.5, dps: .025, dotDur: 4,
       desc: 'Bear coats himself in green or purple goo (50 / 50). The goo stays on him until a punch connects, then it jumps onto the enemy. Green goo slows them down, purple goo burns them over time. Missing keeps the goo, and the cooldown only starts once it has been passed on.'},
 
-    // SKILL II SUPER JUMP & SHICKA TOSS (kind 'superjump', code in arena.js SKILLS.superjump / shkStep / shkThrow). Press + drag the button to pick the LANDING SPOT (dotted arc + marker; a tap = the enemy's column if in range), release = he crouches and launches.
-    //   1) SUPER JUMP: high arc to the chosen ground spot (range = how far you can pick). 2) After landing ONLY: he takes Shicka off his backpack (grab) and stands still aiming (no moving, no jumping).
-    //   3) AIM by dragging Skill II (or W S keys); LET GO (or tap skill II) = Shicka is thrown in a STRAIGHT line (no gravity, no arc) and hurts the first enemy it touches. After aimMax s he throws by himself.
-    //   COOLDOWN (cd) starts when Shicka is THROWN (toggle:true = none on the cast). Shicka is gone from his back until the cooldown ends, then it returns. A hit on Bear before the throw cancels it: Shicka stays with him, only cancelCd is spent.
-    //   TUNE HERE: range (landing reach), crouch / flight / height (the jump), grab (take Shicka), minAim / aimMax / turn (aiming), recover (after the throw), cd, cancelCd, shot {speed, life, r (hit radius), dmg, kbx, kby, stunx}.
-    {name: 'SUPER JUMP & SHICKA TOSS', kind: 'superjump', toggle: true, aim: true, failTxt: 'NO GROUND', cd: 10, cancelCd: 0,
-      range: 460, crouch: .18, flight: .5, height: 210, grab: .34, minAim: .12, aimMax: 5, turn: 6, recover: .28,
-      shot: {speed: 1150, life: 1.0, r: 11, dmg: 1.7, kbx: .9, kby: .45, stunx: 1.2, shake: 1.3, hitstop: .07},
-      desc: 'Bear leaps high to the spot you choose. Only after landing does he take Shicka off his backpack and stand still, aiming (he cannot move or jump). Drag Skill II to aim and release to throw Shicka in a straight line: no gravity, no curve, it hurts the first enemy it touches. The cooldown starts when Shicka is thrown, and Shicka returns to his backpack when it ends. A hit before the throw cancels it and Shicka stays with him.'}
+    // SKILL II TRAMPOLINE BOUNCE (kind 'trampoline', code in arena.js SKILLS.trampoline / tbStep). AIMED: press + drag the button to pick the LANDING SPOT (dotted arc + marker, same as Super Jump; a tap = the enemy's column if in range), release = he crouches and hops there.
+    //   1) He crouches (`crouch`), then hops along an arc to the spot (range = how far you can pick; hopT + distance / hopSpd = flight time, hopH + a bit per px = arc height).
+    //   2) The FIRST enemy he touches on the way takes a hit (dmg / kbx / kby / stunx) and he is squashed on them for `squash` s like a trampoline. 3) Then he is flung STRAIGHT UP (bounceV = launch speed; the height is bounceV^2 / 4600 px, never above the top of the screen). ONE bounce only, no sideways push.
+    //   If he reaches the spot without touching anybody he just lands and only `missCd` s of the cooldown is left. After the launch he falls back by normal physics (the passive Bouncy Bear shockwave still fires on the landing, but without its small bounce).
+    //   TUNE HERE: range, hopT / hopSpd / hopH (the hop), reachX / reachY (how forgiving the hit box is), squash, bounceV (how big the bounce is), dmg + kb numbers (the hit), cd, missCd.
+    {name: 'TRAMPOLINE BOUNCE', kind: 'trampoline', aim: true, cd: 10, missCd: 3, failTxt: 'NO GROUND',
+      range: 380, crouch: .16, hopT: .3, hopSpd: 1400, hopH: 70, reachX: 8, reachY: 6, squash: .10, bounceV: 1500, popTxt: 'BOING!',
+      dmg: 1.0, kbx: .25, kby: .35, stunx: .8, shake: 1.2, hitstop: .06,
+      desc: 'Drag to aim where Bear hops (a tap hops at the enemy). He crouches and hops to that spot. If he hits an enemy on the way, the impact squashes him like a trampoline and flings him straight up in one huge vertical bounce, then he falls back down on his own. Only one bounce, and it never goes sideways. Miss and he just lands, with most of the cooldown refunded.'}
   ],
 
   // PASSIVE BOUNCY BEAR (kind 'bouncy', code in arena.js bearAirStep / bearWave): every landing after a fall of at least `minFall` px = a 360 degree shockwave around him + a small bounce. He never hurts himself.

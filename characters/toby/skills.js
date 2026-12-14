@@ -2,7 +2,7 @@
 //   PASSIVE  DEBUGGING INSIGHT   the rubber duck follows him; every `every` s (once an enemy is within `range` px) it shouts "QUACK! BUG FOUND!" and knocks every enemy in range away.
 //   SKILL I  SYNTAX ERROR        types, then lobs a random piece of broken code in an arc. ONE projectile: it vanishes on an enemy / wall / ground (no explosion, nothing left behind).
 //   SKILL II FIREWALL            a blue wall of code in front of him: eats enemy projectiles, burns enemies that touch it (they can still walk through). One at a time.
-//   HOLD ATK ALT + F4            types frantically while a meter fills, then slams the laptop shut: a round shockwave around him (bigger radius / damage / knockback the longer the charge).
+//   HOLD ATK CTRL + Z            types frantically while it RECORDS, then on release he rewinds to where he was ~5 s ago (position, HP and skill cooldowns). No damage, pure escape + recovery.
 //   ULTIMATE RUNTIME EXCEPTION   sits down, laptop overheats: 5-7 small blasts around him, then one huge blast. Rules + numbers are explained next to each entry; the code is in arena.js (search TOBY).
 Characters.skills('toby', {
   // BASIC COMBO (4 hits, press ATK again to chain). ALL MELEE. Poses, laptop, effects are in art.js.
@@ -64,11 +64,12 @@ Characters.skills('toby', {
     {name:'FIREWALL', kind:'firewall', aim:false, cd:12, cast:.55, at:.7, dur:4, fade:.5, w:220, h:150, gap:34, dmg:.3, tick:.45, failTxt:'FIREWALL UP',
       desc:'Toby opens his laptop and types a command: a wall of blue code appears in front of him for 4 seconds. It destroys enemy projectiles and burns enemies that touch it (they can still walk through). His own shots pass through. One at a time.'}
   ],
-  // HELD KEY - ALT + F4 (hold ATK for `after` s; a quick tap is still the combo): he opens the laptop and types (rooted, no jumping) while the meter fills over `charge` s. LET GO = he slams the lid (`slam` s) and the shockwave goes off
-  //   centred on him: radius rMin..rMax, damage dmgMin..dmgMax, knockback kbMin..kbMax (side) / kbyMin..kbyMax (up) by how long he charged. Let go before `minCharge` = cancelled (cancelCd). Holding `maxHold` s past full = it slams by itself.
-  //   A hit on him during the charge cancels it. It never hurts his own team. recover = rest after the slam. cd = cooldown (starts when the charge ends).
-  hold: {name:'ALT + F4', kind:'altf4', type:'Held key - charge + shockwave', after:.3, minCharge:.3, charge:1.6, maxHold:.9, slam:.22, recover:.38, rMin:70, rMax:230, dmgMin:.6, dmgMax:1.6, kbMin:.7, kbMax:2.0, kbyMin:.3, kbyMax:.9, stunx:1, cd:10, cancelCd:1.2,
-    desc:'Hold ATK: Toby opens his laptop and types frantically while a meter fills and the screen falls apart. Let go and he slams it shut in a rage: a round digital shockwave around him that hurts and throws back enemies. The longer the charge, the bigger and stronger. He cannot move while charging and a hit cancels it.'},
+  // HELD KEY - CTRL + Z (hold ATK for `after` s; a quick tap is still the combo): he opens the laptop and types (rooted, no jumping) while the recording bar fills over `charge` s. LET GO = he slams the lid (`slam` s) and REWINDS:
+  //   he snaps back to where he stood `back` s ago (the oldest sample if the fight is younger), takes that moment's HP back if it was higher (`healOnly`) and gets every skill / ultimate cooldown back to what it was then if that was shorter (`refund`).
+  //   No explosion, no damage. He is untouchable for `inv` s afterwards. A faint marker shows the spot he will return to while he records. Let go before `minCharge` = cancelled (cancelCd). Holding `maxHold` s past full = it rewinds by itself.
+  //   A hit on him during the recording cancels it. recover = rest after the slam. cd = cooldown (starts when the recording ends). sample = how often the history is saved. aiRange = how close an enemy must be for the bot to use it.
+  hold: {name:'CTRL + Z', kind:'ctrlz', type:'Held key - record, then rewind', after:.3, minCharge:.3, charge:1.6, maxHold:.9, slam:.22, recover:.38, back:5, sample:.1, inv:.35, healOnly:true, refund:true, cd:16, cancelCd:1.2, aiRange:260,
+    desc:'Hold ATK: Toby opens his laptop and types frantically, recording. Let go and he hits CTRL + Z: he rewinds to where he was about 5 seconds ago, getting back that moment\'s HP and any skill cooldowns he has spent since. No damage, pure escape and recovery. He cannot move while recording and a hit cancels it.'},
   // ULTIMATE - RUNTIME EXCEPTION (no aim, he must stand on the floor). Timeline (s): sit (sits down, opens the laptop) -> typeT (frantic typing, errors, sparks) -> errors (minisMin..minisMax small blasts at different spots within `spread` px of him,
   //   radius miniR, each hits for miniDmg with a small shove; the same enemy can be hit by several) -> fatal (the laptop flashes) -> ONE big blast radius finalR (finalDmg / finalKbx / finalKby / finalStunx) -> recover (closes the laptop, gets up).
   //   Total = sit + typeT + errors + fatal + recover = 2.85 s. His own blasts never hurt his team. A hit on him interrupts it (no more blasts) unless armor:true. cd = cooldown.

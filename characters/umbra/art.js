@@ -13,6 +13,7 @@
 // HOW THE LEGS ARE HIDDEN (same trick as Nethros - do not change thigh.w / shin.w / foot / outline in `body`)
 //   The ragdoll always has legs. Here they are invisible. They only decide how high the waist floats (H0). T + SH = leg length, YS = H0 / 21 rescales the old pose heights (Y) to the new waist height.
 //
+// REDESIGN (flat ink look): the old purple nebula texture, stretched star dashes, scratchy cracks and glow haze are gone. See `LOOK` near the entity code below.
 // Hooks used: body, colors, foot (none), pose() = float + glide, attack() + spring() = the 3 sphere casts + the charge, torso() = the whole cosmic body + head,
 //             behind() = lensing, tendrils, back particles, front() = arm textures, hands, eyes, cast glow, shot() = flying sphere, fxBack()/fx() = claw / rift / hand.
 // SETTINGS: FLOAT = how much he sways in idle (0 = none)   LAG = how late the head follows the body (0 = none)   COSMIC = strength of the nebula / stars / distortion (0 = plain black, 1 = default)
@@ -107,50 +108,58 @@
     const a = (l1 * l1 - l2 * l2 + dm * dm) / (2 * dm), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     return {ex:sx + ux * a - uy * h * side, ey:sy + uy * a + ux * h * side, hx:sx + ux * dm, hy:sy + uy * dm};
   };
-  const limb = (cx, x0, y0, x1, y1, w) => {
-    cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1);
-    cx.strokeStyle = 'rgba(150,100,255,.55)'; cx.lineWidth = w + 3; cx.stroke(); cx.strokeStyle = '#06030c'; cx.lineWidth = w; cx.stroke();
+  // ---- LOOK (redesign): ink-black surface and ONE crisp pale rim on the lit (front) edge. No glow haze, no nebula smear. The only light on him: the rim, a few still stars,
+  //      the void core in his chest, the eclipse ring around his head and the two white eyes. Violet is a single accent (under the cracks, the black hole). ----
+  const INK = '#050408';
+  const RIMC = a => 'rgba(232,226,250,' + a + ')';
+  const VIOC = a => 'rgba(122,92,230,' + a + ')';
+  // a tapered capsule (round ends, w0 -> w1) as a filled shape
+  const taper = (cx, x0, y0, x1, y1, w0, w1, fill) => {
+    const an = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(an), ny = Math.cos(an), r0 = w0 / 2, r1 = w1 / 2;
+    cx.beginPath(); cx.moveTo(x0 + nx * r0, y0 + ny * r0); cx.lineTo(x1 + nx * r1, y1 + ny * r1); cx.arc(x1, y1, r1, an + Math.PI / 2, an - Math.PI / 2, true);
+    cx.lineTo(x0 - nx * r0, y0 - ny * r0); cx.arc(x0, y0, r0, an - Math.PI / 2, an + Math.PI / 2, true); cx.closePath(); cx.fillStyle = fill; cx.fill();
   };
-  const armDraw = (cx, sx, sy, k, t, fx) => {   // upper arm + forearm + a faint cosmic shimmer along it
-    limb(cx, sx, sy, k.ex, k.ey, 15); limb(cx, k.ex, k.ey, k.hx, k.hy, 10);
-    cx.fillStyle = '#06030c'; cx.strokeStyle = 'rgba(150,100,255,.55)'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(k.ex, k.ey, 6.2, 0, 7); cx.fill(); cx.stroke();
-    cx.fillStyle = 'rgba(190,150,255,.55)';
-    for(let i = 0; i < 4; i++){ const u = (t * .5 + i * .27 + fx) % 1, px = lerp(sx, k.ex, u < .5 ? u * 2 : 1) + (u < .5 ? 0 : (k.hx - k.ex) * (u - .5) * 2), py = lerp(sy, k.ey, u < .5 ? u * 2 : 1) + (u < .5 ? 0 : (k.hy - k.ey) * (u - .5) * 2); cx.beginPath(); cx.arc(px, py, 1.1, 0, 7); cx.fill(); }
+  // the entity's arm: shoulder (sx, sy) -> elbow -> wrist, thick at the shoulder and thin at the wrist, pale rim, ink inside, a few still stars
+  const armDraw = (cx, sx, sy, k, t, fx) => {
+    const W0 = 27, W1 = 17, W2 = 9.5, R = 2.8;
+    taper(cx, sx, sy, k.ex, k.ey, W0 + R, W1 + R, RIMC(.5)); taper(cx, k.ex, k.ey, k.hx, k.hy, W1 + R, W2 + R, RIMC(.5));
+    taper(cx, sx, sy, k.ex, k.ey, W0, W1, INK); taper(cx, k.ex, k.ey, k.hx, k.hy, W1, W2, INK);
+    for(let i = 0; i < 7; i++){
+      const u = .1 + i * .13, up = u < .5, a = up ? [sx, sy, k.ex, k.ey, u * 2] : [k.ex, k.ey, k.hx, k.hy, (u - .5) * 2];
+      const px = lerp(a[0], a[2], a[4]) + ((i * 7) % 5 - 2) * 1.8, py = lerp(a[1], a[3], a[4]) + ((i * 3) % 5 - 2) * 1.6;
+      cx.fillStyle = RIMC(.22 + .4 * (.5 + .5 * Math.sin(t * 1.4 + i * 2.1 + fx))); cx.beginPath(); cx.arc(px, py, .85, 0, 7); cx.fill();
+    }
   };
-  // one long, slender finger: 3 bones, each bending `bend` more than the one before it
+  // one long finger: 3 bones that taper, each bending `bend` more than the one before; rim pass then ink pass
   const finger = (cx, x, y, a0, len, bend, w) => {
-    const seg = [.5, .34, .22]; let a = a0, px = x, py = y; const pts = [[x, y]];
-    for(let i = 0; i < 3; i++){ px += Math.cos(a) * len * seg[i]; py += Math.sin(a) * len * seg[i]; pts.push([px, py]); a += bend; }
-    cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]));
-    cx.strokeStyle = 'rgba(160,115,255,.65)'; cx.lineWidth = w + 2.4; cx.stroke(); cx.strokeStyle = '#08040f'; cx.lineWidth = w; cx.stroke();
-    cx.fillStyle = 'rgba(225,210,255,.8)'; cx.beginPath(); cx.arc(px, py, w * .32, 0, 7); cx.fill();   // a pale fingertip
+    const seg = [.46, .32, .22]; let a = a0, px = x, py = y; const pts = [[x, y, w]];
+    for(let i = 0; i < 3; i++){ px += Math.cos(a) * len * seg[i]; py += Math.sin(a) * len * seg[i]; a += bend; pts.push([px, py, w * (1 - .22 * (i + 1))]); }
+    for(let pass = 0; pass < 2; pass++) for(let i = 0; i < 3; i++) taper(cx, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i][2] + (pass ? 0 : 2.4), pts[i + 1][2] + (pass ? 0 : 2.4), pass ? INK : RIMC(.6));
   };
   // the STROKING hand. (x, y) = wrist, fingers point along `rot`. spread = how far the fingers fan, curl = how much they bend, sway = slow ghostly wave of the fingers
   const caressHand = (cx, x, y, rot, s, spread, curl, sway, t) => {
     cx.save(); cx.translate(x, y); cx.rotate(rot);
-    cx.fillStyle = '#08040f'; cx.strokeStyle = 'rgba(160,115,255,.65)'; cx.lineWidth = 1.6;
-    cx.beginPath(); cx.ellipse(11 * s, 0, 13 * s, 10.5 * s, 0, 0, 7); cx.fill(); cx.stroke();                 // palm
-    const L = [27, 33, 35, 31, 22];
+    cx.beginPath(); cx.ellipse(11 * s, 0, 14 * s, 11.5 * s, 0, 0, 7); cx.fillStyle = INK; cx.fill(); cx.strokeStyle = RIMC(.55); cx.lineWidth = 1.5; cx.stroke();
+    const L = [27, 34, 37, 32, 22];
     for(let i = 0; i < 5; i++){
       const k = i - 2, a = k * spread + (i === 4 ? .5 : 0), b = curl * .5 + Math.sin(t * 2.2 + i * 1.1) * sway;
-      finger(cx, 20 * s, k * 4.3 * s * (i === 4 ? 1.3 : 1), a, L[i] * s, b, 5.2 * s);
+      finger(cx, 21 * s, k * 4.6 * s * (i === 4 ? 1.3 : 1), a, L[i] * s, b, 7 * s);
     }
     cx.restore();
   };
   // the HOLDING hand, in two parts so the enemy can sit in it: 'back' = the palm under their feet, 'front' = the fingers curling up around them. curl 0 = open flat .. 1 = closed around them.
   const holdHand = (cx, x, y, b, curl, t, part) => {   // (x, y) = middle of the palm, b = which side the entity is on (+1 / -1)
     if(part === 'back'){
-      cx.fillStyle = '#08040f'; cx.strokeStyle = 'rgba(160,115,255,.7)'; cx.lineWidth = 2;
+      cx.fillStyle = INK; cx.strokeStyle = RIMC(.6); cx.lineWidth = 2;
       cx.beginPath(); cx.ellipse(x, y, 34, 8.5, 0, 0, 7); cx.fill(); cx.stroke();
-      cx.strokeStyle = 'rgba(190,150,255,.3)'; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(x, y, 20, 4.5, 0, 0, 7); cx.stroke();
+      cx.strokeStyle = RIMC(.16); cx.lineWidth = 1; cx.beginPath(); cx.ellipse(x, y, 20, 4.5, 0, 0, 7); cx.stroke();
       return;
     }
     for(let i = 0; i < 4; i++){                                                                                   // four fingers wrap the front of the enemy, thumb is out of sight behind them
       const bx = x - b * (13 + i * 6.5), by = y + 2 - i * .8, hh = (18 + 11 * curl) + (i % 2) * 5, out = (1 - curl) * 9;
       const tx = bx - b * (out + 2 - 6 * curl), ty = by - hh;
       cx.beginPath(); cx.moveTo(bx, by); cx.quadraticCurveTo(bx - b * (7 + 3 * (1 - curl)), by - hh * .55, tx, ty);
-      cx.strokeStyle = 'rgba(160,115,255,.7)'; cx.lineWidth = 8.6; cx.lineCap = 'round'; cx.stroke(); cx.strokeStyle = '#08040f'; cx.lineWidth = 6.2; cx.stroke();
-      cx.fillStyle = 'rgba(225,210,255,.8)'; cx.beginPath(); cx.arc(tx, ty, 1.9, 0, 7); cx.fill();
+      cx.strokeStyle = RIMC(.6); cx.lineWidth = 10; cx.lineCap = 'round'; cx.stroke(); cx.strokeStyle = INK; cx.lineWidth = 7.6; cx.stroke();
     }
   };
   // the entity's body + head (no arms). (EX, SY) = middle of its shoulders, gy = the ground it rises from (the column tapers down into the rift), fd = which way it faces, lk = how closely it looks at the enemy (0..1)
@@ -159,38 +168,34 @@
     P.moveTo(EX - 54, SY + 10); P.quadraticCurveTo(EX - 50, SY - 8, EX - 14, SY - 9); P.lineTo(EX + 14, SY - 9); P.quadraticCurveTo(EX + 50, SY - 8, EX + 54, SY + 10);
     P.bezierCurveTo(EX + 55, SY + 38, EX + 25, SY + 58, EX + 13, SY + 82); P.bezierCurveTo(EX + 11, SY + Lc * .5, EX + 6, SY + Lc * .8, EX + 2, SY + Lc);
     P.lineTo(EX - 2, SY + Lc); P.bezierCurveTo(EX - 6, SY + Lc * .8, EX - 11, SY + Lc * .5, EX - 13, SY + 82); P.bezierCurveTo(EX - 25, SY + 58, EX - 55, SY + 38, EX - 54, SY + 10); P.closePath();
-    const halo = cx.createRadialGradient(EX, SY + 24, 10, EX, SY + 24, 118); halo.addColorStop(0, 'rgba(80,30,190,' + (.2 + .12 * pw) + ')'); halo.addColorStop(1, 'rgba(80,30,190,0)');
-    cx.fillStyle = halo; cx.fillRect(EX - 120, SY - 100, 240, 260);
-    const g = cx.createLinearGradient(0, SY - 10, 0, SY + Lc); g.addColorStop(0, '#05030a'); g.addColorStop(.55, 'rgba(6,3,12,.97)'); g.addColorStop(1, 'rgba(6,3,12,.1)');
+    const g = cx.createLinearGradient(0, SY - 10, 0, SY + Lc); g.addColorStop(0, INK); g.addColorStop(.55, 'rgba(5,4,8,.97)'); g.addColorStop(1, 'rgba(5,4,8,.08)');
     cx.fillStyle = g; cx.fill(P);
-    cx.save(); cx.clip(P);                                                                                       // under the skin: drifting nebula, stars, cracks
-    for(let i = 0; i < 5; i++){
-      const nx = EX + Math.sin(t * .35 + i * 1.9) * 26, ny = SY + 8 + i * 15 + Math.cos(t * .3 + i) * 8, rr = 30 + i * 4;
-      const ng = cx.createRadialGradient(nx, ny, 0, nx, ny, rr); ng.addColorStop(0, 'rgba(96,48,220,' + (.2 + .1 * pw) + ')'); ng.addColorStop(1, 'rgba(96,48,220,0)'); cx.fillStyle = ng; cx.fillRect(nx - rr, ny - rr, rr * 2, rr * 2);
-    }
-    const r = rng(777);
-    for(let i = 0; i < 34; i++){ const sx = EX + (r() - .5) * 84, sy = SY + r() * 110, tw = .45 + .55 * Math.sin(t * (1.2 + r() * 2.5) + r() * 6); cx.fillStyle = 'rgba(225,210,255,' + (.18 + .6 * tw * tw) + ')'; cx.beginPath(); cx.arc(sx, sy, .5 + r() * 1, 0, 7); cx.fill(); }
-    cx.strokeStyle = 'rgba(150,100,255,' + (.35 + .3 * pw + .1 * Math.sin(t * 2)) + ')'; cx.lineWidth = 1.2;       // fractures
-    [[-30, 2, -16, 14, -22, 30, -8, 44], [24, 0, 14, 16, 22, 28, 10, 50], [-4, 30, 2, 52, -3, 70, 4, 92]].forEach(c => { cx.beginPath(); cx.moveTo(EX + c[0], SY + c[1]); for(let i = 2; i < c.length; i += 2) cx.lineTo(EX + c[i], SY + c[i + 1]); cx.stroke(); });
+    cx.save(); cx.clip(P);
+    const lg = cx.createLinearGradient(EX + fd * 58, 0, EX + fd * 28, 0); lg.addColorStop(0, RIMC(.36)); lg.addColorStop(1, RIMC(0));       // the lit side faces the enemy
+    cx.fillStyle = lg; cx.fillRect(EX - 70, SY - 12, 140, Lc + 14);
+    const r = rng(777);                                                                                          // a few still stars under the skin (dots, nothing smeared)
+    for(let i = 0; i < 28; i++){ const sx = EX + (r() - .5) * 96, sy = SY + r() * Lc * .62, tw = .5 + .5 * Math.sin(t * (.7 + r() * 1.5) + r() * 6), big = r() > .86; cx.fillStyle = RIMC((big ? .7 : .4) * (.4 + .6 * tw)); cx.beginPath(); cx.arc(sx, sy, big ? 1.2 : .75, 0, 7); cx.fill(); }
+    const cX = EX, cY = SY + 30, cr = 9.5 + 2 * pw;                                                             // the VOID CORE: a hole in the chest, a thin ring, a tilted disk
+    for(let j = 0; j < 2; j++){ const rr = cr + 8 + j * 8, a0 = t * (.4 + .15 * j) * (j ? -1 : 1) + j * 2.4; cx.strokeStyle = RIMC(.1 + .12 * pw); cx.lineWidth = 1; cx.beginPath(); cx.arc(cX, cY, rr, a0, a0 + 1.5); cx.stroke(); }
+    const gl = .6 + .35 * pw;
+    [[[0, -1], [-6, -18], [4, -31], [-3, -46], [-12, -58]], [[8, 3], [14, 20], [9, 36], [16, 52]], [[-9, 3], [-18, 16], [-13, 30], [-20, 44]]].forEach(c => strokeCrack(cx, c.map(q => ({x:cX + q[0] * (q[1] < 0 ? 1 : 1), y:cY + q[1] + (q[1] < 0 ? -cr : cr * .6)})), gl));
+    cx.fillStyle = '#000'; cx.beginPath(); cx.arc(cX, cY, cr, 0, 7); cx.fill(); cx.strokeStyle = RIMC(.85); cx.lineWidth = 1.6; cx.stroke();
+    cx.strokeStyle = RIMC(.45); cx.lineWidth = 1; cx.beginPath(); cx.ellipse(cX, cY, cr * 2.5, cr * .6, -.3, 0, 7); cx.stroke();
     cx.restore();
-    cx.strokeStyle = 'rgba(150,100,255,.4)'; cx.lineWidth = 1.4; cx.stroke(P);
-    for(let i = 0; i < 4; i++){                                                                                  // wisps of shadow drifting off the shoulders and the column
-      const sd = i % 2 ? 1 : -1, wx = EX + sd * (34 + i * 3), wy = SY + 10 + (i >> 1) * 36;
-      cx.strokeStyle = 'rgba(120,70,230,' + (.16 + .1 * pw) + ')'; cx.lineWidth = 2.2; cx.beginPath(); cx.moveTo(wx, wy);
-      cx.bezierCurveTo(wx + sd * 14 + Math.sin(t * 1.4 + i) * 6, wy + 16, wx + sd * 8 + Math.cos(t * 1.1 + i) * 8, wy + 34, wx + sd * 16, wy + 52 + Math.sin(t + i) * 5); cx.stroke();
-    }
-    // head: turns toward the enemy while it strokes (lk), a slow tilt, two white eyes
-    const hx = EX + fd * (4 + 5 * lk) + Math.sin(t * .8) * 1.5, hy = SY - 38 + Math.sin(t * 1.1) * 1.6 + 3 * lk, hr = 17;
-    cx.fillStyle = '#04020a'; cx.beginPath(); cx.moveTo(hx - 9, hy + hr - 3); cx.lineTo(EX - 12, SY - 4); cx.lineTo(EX + 12, SY - 4); cx.lineTo(hx + 9, hy + hr - 3); cx.fill();   // neck
-    cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.fill(); cx.strokeStyle = 'rgba(150,100,255,.45)'; cx.lineWidth = 1.3; cx.stroke();
-    cx.save(); cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.clip();
-    for(let i = 0; i < 8; i++){ const a = r() * 6.28, d = r() * hr * .85; cx.fillStyle = 'rgba(210,190,255,' + (.2 + .3 * Math.sin(t * 2 + i)) + ')'; cx.beginPath(); cx.arc(hx + Math.cos(a) * d, hy + Math.sin(a) * d, .7, 0, 7); cx.fill(); }
-    const sh = cx.createRadialGradient(hx - fd * 3, hy - 3, 2, hx, hy, hr); sh.addColorStop(0, 'rgba(60,20,150,.0)'); sh.addColorStop(1, 'rgba(0,0,0,.5)'); cx.fillStyle = sh; cx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
-    cx.restore();
-    const e1 = {x:hx + fd * 4.2, y:hy - 2.6}, e2 = {x:hx + fd * 11, y:hy - 3};                                    // pupil-less white eyes, brighter when powered
-    [[e1, 4.6, 3, 17], [e2, 2.9, 2.4, 12]].forEach(([e, rx, ry, gr]) => {
-      const gg = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, gr); gg.addColorStop(0, 'rgba(255,255,255,' + (.28 + .2 * pw) + ')'); gg.addColorStop(1, 'rgba(200,180,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(e.x, e.y, gr, 0, 7); cx.fill();
-      cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(e.x, e.y, rx, ry, fd * -.16, 0, 7); cx.fill();
+    cx.strokeStyle = RIMC(.26); cx.lineWidth = 1.2; cx.stroke(P);
+    // head: turns toward the enemy while it strokes (lk), a slow tilt; an ECLIPSE ring around it, bright crescent on the lit side; two white slit eyes
+    const hx = EX + fd * (4 + 5 * lk) + Math.sin(t * .8) * 1.5, hy = SY - 38 + Math.sin(t * 1.1) * 1.6 + 3 * lk, hr = 17, ro = hr + 8;
+    cx.strokeStyle = RIMC(.14 + .1 * pw); cx.lineWidth = 1; cx.beginPath(); cx.arc(hx, hy, ro, 0, 7); cx.stroke();
+    cx.strokeStyle = VIOC(.5); cx.lineWidth = 3; cx.lineCap = 'round'; const ca = fd > 0 ? 0 : Math.PI; cx.beginPath(); cx.arc(hx, hy, ro, ca - .95, ca + .95); cx.stroke();
+    cx.strokeStyle = RIMC(.8); cx.lineWidth = 1.6; cx.beginPath(); cx.arc(hx, hy, ro, ca - .8, ca + .8); cx.stroke();
+    cx.fillStyle = INK; cx.beginPath(); cx.moveTo(hx - 9, hy + hr - 3); cx.lineTo(EX - 12, SY - 4); cx.lineTo(EX + 12, SY - 4); cx.lineTo(hx + 9, hy + hr - 3); cx.fill();   // neck
+    cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.fill(); cx.strokeStyle = RIMC(.34); cx.lineWidth = 1.2; cx.stroke();
+    const sh = cx.createLinearGradient(hx + fd * hr, 0, hx + fd * (hr - 7), 0); sh.addColorStop(0, RIMC(.3)); sh.addColorStop(1, RIMC(0));
+    cx.save(); cx.beginPath(); cx.arc(hx, hy, hr, 0, 7); cx.clip(); cx.fillStyle = sh; cx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2); cx.restore();
+    const e1 = {x:hx + fd * 4.2, y:hy - 2.6}, e2 = {x:hx + fd * 11.5, y:hy - 3.1};
+    [[e1, 5.4, 1.9, 12], [e2, 3.4, 1.5, 8]].forEach(([e, rx, ry, gr]) => {
+      const gg = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, gr); gg.addColorStop(0, 'rgba(255,255,255,' + (.2 + .15 * pw) + ')'); gg.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gg; cx.beginPath(); cx.arc(e.x, e.y, gr, 0, 7); cx.fill();
+      cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(e.x, e.y, rx, ry, fd * -.3, 0, 7); cx.fill();
     });
     return {hx, hy};
   };
@@ -218,42 +223,7 @@
   const LOW = [[0, 7.2], [.25, 6.1], [.55, 4.4], [.8, 2.6], [1, .5]];
   const HW = (a, D) => a >= 0 ? interp(UP, a) : interp(LOW, clamp(-a / D, 0, 1));
 
-  // the cosmic texture: black space, violet nebula clouds, swirl streaks, dark voids, fine dust. Tileable (everything is drawn wrapped).
-  let TEX = null;
-  const getTex = () => {
-    if(TEX) return TEX;
-    const S = 192, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rng(20260);
-    g.fillStyle = '#04020a'; g.fillRect(0, 0, S, S);
-    const wrap = fn => { for(let dx = -1; dx <= 1; dx++) for(let dy = -1; dy <= 1; dy++) fn(dx * S, dy * S); };
-    const PAL = [[88, 40, 210], [62, 22, 156], [122, 72, 232], [44, 14, 108], [150, 100, 245]];
-    for(let i = 0; i < 17; i++){
-      const x = r() * S, y = r() * S, rr = 24 + r() * 46, col = PAL[i % PAL.length], al = .1 + r() * .2;
-      wrap((ox, oy) => { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, 'rgba(' + col + ',' + al + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); });
-    }
-    for(let i = 0; i < 8; i++){                                            // swirl streaks: arcs that curve around invisible centers
-      const x = r() * S, y = r() * S, rr = 18 + r() * 44, a0 = r() * 6.28, sp = 1 + r() * 1.5;
-      g.lineWidth = 1 + r() * 2.4; g.lineCap = 'round';
-      wrap((ox, oy) => { g.strokeStyle = 'rgba(160,110,255,' + (.05) + ')'; g.beginPath(); g.arc(x + ox, y + oy, rr, a0, a0 + sp); g.stroke(); });
-    }
-    for(let i = 0; i < 7; i++){                                            // dark voids
-      const x = r() * S, y = r() * S, rr = 18 + r() * 34;
-      wrap((ox, oy) => { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); });
-    }
-    for(let i = 0; i < 150; i++){ const x = r() * S, y = r() * S; g.fillStyle = 'rgba(' + (i % 3 ? '176,142,255' : '120,80,230') + ',' + (.08 + r() * .3) + ')'; g.fillRect(x, y, .7 + r() * .8, .7 + r() * .8); }
-    return TEX = c;
-  };
-  let PAT = null;
-  const getPat = cx => PAT || (PAT = cx.createPattern(getTex(), 'repeat'));
-
-  // two texture layers drifting at different speeds = the cosmos lives UNDER the surface. (ax, ay) = anchor, rot = angle, R = how far to fill. Call inside a clip.
-  const cosmic = (cx, F, ax, ay, rot, R) => {
-    const t = F.t, I = F.I, pat = getPat(cx);
-    cx.save(); cx.translate(ax, ay); cx.rotate(rot);
-    cx.save(); cx.rotate(Math.sin(t * .33) * .1); cx.translate(t * 1.4, -t * .9); cx.scale(.55, .55); cx.fillStyle = pat; cx.fillRect(-R, -R, R * 2, R * 2); cx.restore();
-    if(COSMIC > 0){ cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = (.2 + .3 * I) * COSMIC; cx.rotate(-.35 + Math.sin(t * .27 + 1) * .12); cx.translate(-t * 2.0, t * 1.2); cx.scale(.9, .9); cx.fillStyle = pat; cx.fillRect(-R, -R, R * 2, R * 2); cx.restore(); }
-    cx.fillStyle = 'rgba(2,1,6,' + (.3 - .14 * I) + ')'; cx.fillRect(-R, -R, R * 2, R * 2);
-    cx.restore();
-  };
+  // (the old nebula texture / cosmic() layers are gone: the surface is flat ink now)
   // smooth closed shape through points [{x,y}...]
   const smoothClosed = (cx, P) => {
     const n = P.length, m = (a, b) => ({x:(a.x + b.x) / 2, y:(a.y + b.y) / 2}); cx.beginPath(); const s = m(P[n - 1], P[0]); cx.moveTo(s.x, s.y);
@@ -266,22 +236,17 @@
     cx.beginPath(); cx.moveTo(a.x + nx, a.y + ny); cx.lineTo(b.x + nx, b.y + ny); cx.arc(b.x, b.y, r, an + Math.PI / 2, an - Math.PI / 2, true); cx.lineTo(a.x - nx, a.y - ny); cx.arc(a.x, a.y, r, an - Math.PI / 2, an + Math.PI / 2, true); cx.closePath();
   };
 
-  // ---- STARS: fixed positions on the body. Each one is bent + stretched along a curve around a gravity center (stronger when he is powered up). ----
+  // ---- STARS: fixed dots on the body with a slow twinkle. Nothing is stretched or smeared. ----
   const STAR_U = [], STAR_L = [], STAR_A = [];
-  { const r = rng(913); for(let i = 0; i < 46; i++) STAR_U.push({a:r() * (LT + 9) - 1, v:r() * 2 - 1, ph:r() * 6.28, b:r()});
-    for(let i = 0; i < 18; i++) STAR_L.push({a:-(r() * .9 + .05), v:r() * 2 - 1, ph:r() * 6.28, b:r()});
-    for(let i = 0; i < 14; i++) STAR_A.push({u:r(), v:r() * 2 - 1, ph:r() * 6.28, b:r()}); }
+  { const r = rng(913); for(let i = 0; i < 26; i++) STAR_U.push({a:r() * (LT + 9) - 1, v:r() * 1.8 - .9, ph:r() * 6.28, b:r()});
+    for(let i = 0; i < 9; i++) STAR_L.push({a:-(r() * .8 + .08), v:r() * 1.6 - .8, ph:r() * 6.28, b:r()});
+    for(let i = 0; i < 8; i++) STAR_A.push({u:r(), v:r() * 1.6 - .8, ph:r() * 6.28, b:r()}); }
   const star = (cx, x, y, gc, ph, b, t, I) => {
-    let dx = x - gc.x, dy = y - gc.y; const d = Math.hypot(dx, dy) + .01, pull = Math.exp(-d / 30) * (1 + I * 1.1) * COSMIC;
-    const ang = .26 * pull;                                                  // swirl the position a little around the center
-    const ca = Math.cos(ang), sa = Math.sin(ang), px = gc.x + dx * ca - dy * sa, py = gc.y + dx * sa + dy * ca;
-    const tx = -dy / d, ty = dx / d, len = .5 + 3.2 * pull + (b > .8 ? 1 : 0);   // tangent = stretch direction
-    const tw = .5 + .4 * Math.sin(t * 1.6 + ph), big = b > .85;
-    cx.strokeStyle = 'rgba(' + (b > .5 ? '226,214,255' : '170,140,255') + ',' + (tw * (big ? .7 : .5)) + ')'; cx.lineWidth = big ? 1.1 : .8; cx.lineCap = 'round';
-    cx.beginPath(); cx.moveTo(px - tx * len, py - ty * len); cx.lineTo(px + tx * len, py + ty * len); cx.stroke();
+    const tw = .5 + .5 * Math.sin(t * 1.3 + ph), big = b > .88;
+    cx.fillStyle = RIMC(Math.min(1, (big ? .6 : .32) * (.45 + .55 * tw) + .1 * I)); cx.beginPath(); cx.arc(x, y, big ? .75 : .5, 0, 7); cx.fill();
   };
 
-  // ---- DIMENSIONAL FRACTURES: jagged branching cracks. Points are [along, side]: torso = (px from the waist, -1..1 of the half width), lower taper = (-fraction of the taper, side), limbs = (0..1 along, -1..1 across). ----
+  // ---- FRACTURES: only a few, and they all start at the void core in his chest (like an impact). Points are [along, side]: torso = (px from the waist, -1..1 of the half width), lower taper = (-fraction of the taper, side), limbs = (0..1 along, -1..1 across). ----
   const crack = (r, c0, v0, dir, n, sc, sv, br) => {
     const pts = [[c0, v0]]; let c = c0, v = v0;
     for(let i = 0; i < n; i++){ c += dir * sc * (.55 + .9 * r()); v = clamp(v + (r() - .5) * sv, -.96, .96); pts.push([c, v]); }
@@ -291,33 +256,29 @@
   };
   const CR_T = [], CR_L = [], CR_NF = [], CR_FF = [], CR_NU = [];
   { const r = rng(4417);
-    CR_T.push(...crack(r, LT + 3, .72, -1, 5, 2.0, .2, 1));         // front shoulder
-    CR_T.push(...crack(r, LT + 1, -.78, -1, 5, 1.9, .2, 1));        // back shoulder
-    CR_T.push(...crack(r, LT * .8, .25, -1, 7, 2.1, .22, 2));       // chest: the big one
-    CR_T.push(...crack(r, LT + 5, -.15, -1, 4, 1.7, .26, 0));       // upper torso / collar
-    CR_T.push(...crack(r, LT * .42, -.5, -1, 5, 2.0, .24, 1));      // mid torso
-    CR_L.push(...crack(r, -.08, .22, -1, 5, .1, .22, 1));           // lower taper
-    CR_L.push(...crack(r, -.4, -.3, -1, 4, .1, .25, 0));
-    CR_NF.push(...crack(r, .1, .1, 1, 5, .15, .35, 1));             // near forearm
-    CR_FF.push(...crack(r, .15, -.1, 1, 5, .14, .35, 1));           // far forearm
-    CR_NU.push(...crack(r, .0, -.3, 1, 4, .14, .35, 0)); }          // near upper arm / shoulder
-  const strokeCrack = (cx, P, glow) => {
+    CR_T.push(...crack(r, LT * .5, .1, 1, 5, 2.3, .26, 1));          // from the core up to the front shoulder
+    CR_T.push(...crack(r, LT * .5, .0, -1, 4, 2.2, .22, 1));         // down the belly
+    CR_T.push(...crack(r, LT * .5, -.2, 1, 4, 2.1, .3, 0));          // up and back
+    CR_T.forEach(p => p.forEach(q => { q[0] = Math.max(q[0], 1.2); }));
+    CR_L.push(...crack(r, -.05, .2, -1, 5, .12, .22, 0));            // one on the lower taper
+    CR_NF.push(...crack(r, .12, .1, 1, 4, .16, .32, 0));             // near forearm
+    CR_FF.push(...crack(r, .15, -.1, 1, 4, .15, .32, 0)); }          // far forearm
+  const strokeCrack = (cx, P, glow) => {                              // one hairline: a thin violet underlay, a crisp pale line on top. No blur.
     cx.lineJoin = 'round'; cx.lineCap = 'round';
     const path = () => { cx.beginPath(); P.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); };
-    path(); cx.strokeStyle = 'rgba(80,30,220,' + (.16 * glow) + ')'; cx.lineWidth = 3; cx.stroke();
-    path(); cx.strokeStyle = 'rgba(112,58,240,' + (.5 * glow) + ')'; cx.lineWidth = 1.3; cx.stroke();
-    path(); cx.strokeStyle = 'rgba(150,100,255,' + (.42 * glow) + ')'; cx.lineWidth = .5; cx.stroke();
+    path(); cx.strokeStyle = VIOC(.22 * glow); cx.lineWidth = 2.4; cx.stroke();
+    path(); cx.strokeStyle = RIMC(Math.min(1, .62 * glow)); cx.lineWidth = .7; cx.stroke();
   };
 
   // ---- ORBITING PARTICLES (centers: 0 near shoulder, 1 far shoulder, 2 chest, 3 near elbow, 4 far elbow, 5 above the head) ----
   const ORB = [];
   { const r = rng(77); for(let i = 0; i < 16; i++) ORB.push({c:i % 6, rx:9 + r() * 13, ry:5 + r() * 10, sp:(.7 + r() * 1.1) * (r() < .5 ? -1 : 1), ph:r() * 6.28, sz:.7 + r() * .9, tilt:(r() - .5) * 1.2, vis:r()}); }
   const orbDraw = (cx, F, front) => {
-    if(COSMIC <= 0) return;
+    return;
     const S = F.S, t = F.t, I = F.I, cs = [S.aN.s, S.aF.s, F.at(F.L * .5, 0), S.aN.el, S.aF.el, F.at(F.L + 14, 0)];
-    ORB.forEach(o => {
+    ORB.slice(0, 7).forEach(o => {
       const ph = (t * .17 + o.vis) % 1, thr = .5 + .4 * I; if(ph >= thr) return;
-      const al = Math.min(1, ph * 8, (thr - ph) * 8) * (.5 + .4 * I), a = o.ph + t * o.sp * (1 + I * 1.3), k = 1 + I * .35;
+      const al = Math.min(1, ph * 8, (thr - ph) * 8) * ((I - .3) / .7) * .8, a = o.ph + t * o.sp * (1 + I * 1.3), k = 1 + I * .35;
       const z = Math.sin(a); if((z >= 0) !== front) return;
       const ex = Math.cos(a) * o.rx * k, ey = Math.sin(a) * o.ry * k, ct = Math.cos(o.tilt), st = Math.sin(o.tilt), c = cs[o.c];
       const x = c.x + ex * ct - ey * st - F.trail * .5, y = c.y + ex * st + ey * ct;
@@ -355,27 +316,28 @@
 
   // fingers: normal-sized, small. They fan out from the hand along the forearm direction.
   const fingers = (cx, el, h) => {
-    const a = Math.atan2(h.y - el.y, h.x - el.x); cx.lineCap = 'round';
+    const a = Math.atan2(h.y - el.y, h.x - el.x);
     [-.55, -.18, .2, .56].forEach((o, i) => {
       const L = [2.8, 3.8, 3.6, 2.6][i], aa = a + o * .9, sx = h.x + Math.cos(a) * 1.1, sy = h.y + Math.sin(a) * 1.1, ex = sx + Math.cos(aa) * L, ey = sy + Math.sin(aa) * L;
-      cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.strokeStyle = 'rgba(130,90,240,.5)'; cx.lineWidth = 2.4; cx.stroke();
-      cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(ex, ey); cx.strokeStyle = '#07030d'; cx.lineWidth = 1.4; cx.stroke();
+      taper(cx, sx, sy, ex, ey, 2.7, 1.5, RIMC(.5)); taper(cx, sx, sy, ex, ey, 1.5, .8, INK);
     });
   };
-  // one arm: both segments textured (clipped to the same capsules the ragdoll draws), stars, fractures, a thin violet rim, small hand + fingers
+  // one arm: both segments filled ink (clipped to the same capsules the ragdoll draws), a pale rim on the lit side, a few still stars, hairline cracks, small hand + fingers
   const armCosmic = (cx, F, A, uw, fw, hr, crU, crF, seed) => {
     const I = F.I, t = F.t;
     [[A.s, A.el, uw, crU, 0], [A.el, A.hand, fw, crF, 1]].forEach(([a, b, w, cr, k]) => {
       cx.save(); capPath(cx, a, b, w); cx.clip();
-      cosmic(cx, F, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), 120);
-      const gc = {x:(a.x + b.x) / 2 + 3, y:(a.y + b.y) / 2 - 4};
-      STAR_A.forEach((s, i) => { if(i % 2 === k) star(cx, lerp(a.x, b.x, s.u) + (-(b.y - a.y) / 11) * s.v * w * .08, lerp(a.y, b.y, s.u) + ((b.x - a.x) / 11) * s.v * w * .08, gc, s.ph + seed, s.b, t, I); });
-      if(cr && COSMIC > 0) cr.forEach(c => strokeCrack(cx, limbMap(a, b, w, c), clamp(.5 + .2 * Math.sin(t * 1.7 + seed) + .5 * I, 0, 1.2)));
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; let nx = -dy / l, ny = dx / l; if(nx < 0){ nx = -nx; ny = -ny; }   // the lit side = the side that faces forward
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, lg = cx.createLinearGradient(mx + nx * w * .5, my + ny * w * .5, mx - nx * w * .1, my - ny * w * .1);
+      cx.fillStyle = INK; cx.fillRect(Math.min(a.x, b.x) - 12, Math.min(a.y, b.y) - 12, Math.abs(dx) + 24, Math.abs(dy) + 24);
+      lg.addColorStop(0, RIMC(.4)); lg.addColorStop(1, RIMC(0)); cx.fillStyle = lg; cx.fillRect(Math.min(a.x, b.x) - 12, Math.min(a.y, b.y) - 12, Math.abs(dx) + 24, Math.abs(dy) + 24);
+      STAR_A.forEach((s, i) => { if(i % 2 === k) star(cx, lerp(a.x, b.x, s.u) + (-dy / 11) * s.v * w * .08, lerp(a.y, b.y, s.u) + (dx / 11) * s.v * w * .08, null, s.ph + seed, s.b, t, I); });
+      if(cr && COSMIC > 0) cr.forEach(c => strokeCrack(cx, limbMap(a, b, w, c), clamp(.6 + .15 * Math.sin(t * 1.7 + seed) + .4 * I, 0, 1.2)));
       cx.restore();
-      cx.save(); capPath(cx, a, b, w); cx.strokeStyle = 'rgba(150,100,255,.3)'; cx.lineWidth = .9; cx.stroke(); cx.restore();
+      cx.save(); capPath(cx, a, b, w); cx.strokeStyle = RIMC(.2); cx.lineWidth = .8; cx.stroke(); cx.restore();
     });
-    const h = A.hand; cx.save(); cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.clip(); cosmic(cx, F, h.x, h.y, 0, 40); cx.restore();
-    cx.strokeStyle = 'rgba(150,100,255,.3)'; cx.lineWidth = .9; cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.stroke();
+    const h = A.hand; cx.fillStyle = INK; cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.fill();
+    cx.strokeStyle = RIMC(.3); cx.lineWidth = .8; cx.stroke();
     fingers(cx, A.el, h);
   };
   const ARM = {uw:6.4, fw:5.6, hr:3.2};                                    // must match body below
@@ -395,13 +357,12 @@
       const wd = (3.4 - (i % 3) * .6) * (front ? .8 : 1), L = [], R = [];
       pts.forEach((q, m) => { const a = pts[Math.max(0, m - 1)], b = pts[Math.min(M, m + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, w = wd * Math.pow(1 - q.s, .85) + .25; L.push({x:q.x - dy / l * w, y:q.y + dx / l * w}); R.push({x:q.x + dy / l * w, y:q.y - dx / l * w}); });
       const g = cx.createLinearGradient(base.x, 0, base.x - reach, 0);
-      g.addColorStop(0, 'rgba(7,3,14,' + (front ? .55 : .95) + ')'); g.addColorStop(.6, 'rgba(26,9,58,' + (front ? .35 : .6) + ')'); g.addColorStop(1, 'rgba(60,24,130,0)');
+      g.addColorStop(0, 'rgba(5,4,8,' + (front ? .55 : .96) + ')'); g.addColorStop(.6, 'rgba(10,8,20,' + (front ? .35 : .62) + ')'); g.addColorStop(1, 'rgba(24,18,52,0)');
       cx.beginPath(); L.forEach((q, m) => m ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); for(let m = M; m >= 0; m--) cx.lineTo(R[m].x, R[m].y); cx.closePath(); cx.fillStyle = g; cx.fill();
       if(!front){
-        cx.beginPath(); L.forEach((q, m) => m ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.strokeStyle = 'rgba(140,90,245,.3)'; cx.lineWidth = .7; cx.stroke();
-        [.3, .62].forEach((s, k) => { const q = pts[Math.round(s * M)]; cx.fillStyle = 'rgba(120,60,230,' + (.2 * (1 - s)) + ')'; cx.beginPath(); cx.arc(q.x, q.y, 2.4 - k * .6, 0, 7); cx.fill(); });   // nebula inside the tendril
+        cx.beginPath(); L.forEach((q, m) => m ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.strokeStyle = RIMC(.24); cx.lineWidth = .7; cx.stroke();
         const tip = pts[M];
-        for(let k = 0; k < 5; k++){ const u = (t * .5 + i * .13 + k / 5) % 1; cx.fillStyle = 'rgba(176,130,255,' + ((1 - u) * .65) + ')'; cx.beginPath(); cx.arc(tip.x - u * 14 - trail * u + Math.sin(t * 2 + i + k) * 1.4, tip.y - u * 6 - Math.abs(Math.sin(i + k)) * 3 * u, 1.15 - u * .5, 0, 7); cx.fill(); }   // dissolves into particles
+        for(let k = 0; k < 2; k++){ const u = (t * .5 + i * .13 + k / 2) % 1; cx.fillStyle = RIMC((1 - u) * .4); cx.beginPath(); cx.arc(tip.x - u * 14 - trail * u + Math.sin(t * 2 + i + k) * 1.4, tip.y - u * 6 - Math.abs(Math.sin(i + k)) * 3 * u, (.8 - u * .4), 0, 7); cx.fill(); }   // dissolves into particles
       }
     });
   };
@@ -410,9 +371,9 @@
   const ghost = (cx, x, y, face, a, t) => {
     const P = [[-1, -3], [4.5, -12], [7, -22], [11, -32], [12.5, -43], [8, -52.5], [0, -54.5], [-8, -52.5], [-12.5, -43], [-11, -32], [-7.5, -22], [-5, -12]].map(q => ({x:q[0], y:q[1]}));
     cx.save(); cx.translate(x, y); cx.scale(face, 1); cx.globalAlpha = a;
-    for(let i = 0; i < 5; i++){ cx.fillStyle = 'rgba(106,60,255,' + (.25 - i * .04) + ')'; cx.beginPath(); cx.ellipse(-6 - i * 5, -18 + Math.sin(t * 3 + i) * 4 - i * 2, 7 - i, 3.4, .3, 0, 7); cx.fill(); }
-    smoothClosed(cx, P); cx.fillStyle = '#0a0516'; cx.strokeStyle = '#8f6bff'; cx.lineWidth = 1.2; cx.fill(); cx.stroke();
-    cx.fillStyle = '#0a0516'; cx.beginPath(); cx.arc(2, -58.8, 6.8, 0, 7); cx.fill(); cx.stroke();
+    for(let i = 0; i < 5; i++){ cx.fillStyle = 'rgba(60,46,140,' + (.22 - i * .04) + ')'; cx.beginPath(); cx.ellipse(-6 - i * 5, -18 + Math.sin(t * 3 + i) * 4 - i * 2, 7 - i, 3.4, .3, 0, 7); cx.fill(); }
+    smoothClosed(cx, P); cx.fillStyle = INK; cx.strokeStyle = RIMC(.65); cx.lineWidth = 1.1; cx.fill(); cx.stroke();
+    cx.fillStyle = INK; cx.beginPath(); cx.arc(2, -58.8, 6.8, 0, 7); cx.fill(); cx.stroke();
     cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(2.6, -59.8, 2.4, 1.3, -.15, 0, 7); cx.fill(); cx.beginPath(); cx.ellipse(6.4, -60, 1.4, 1.1, -.15, 0, 7); cx.fill();
     cx.restore();
   };
@@ -426,7 +387,7 @@
 
     foot(){},                                                       // no feet
     // cast 2 uses the FAR (right) arm: draw it on top of the body so you can see it. Cast 3 uses both.
-    farFront: f => f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress')),
+    farFront: f => false,                                           // the far arm is ALWAYS drawn behind the body (never on his chest)
 
     // soft while he coils (floppy, ghost-like), very stiff at the release (snap), medium after
     spring(p, A){
@@ -465,30 +426,26 @@
       const Y = Math.min(H0 + s * 1.3, .985 * (T + SH)); tg.kN = legK(tg.tN, Y); tg.kF = legK(tg.tF, Y);
     },
 
-    // BEHIND the body: the warped space around him, back particles, the shadow tendrils. Also builds this frame's geometry + power for torso() / front().
+    // BEHIND the body: while powered, the back half of a thin tilted ring around his chest; the shadow tendrils. Also builds this frame's geometry + power for torso() / front().
     behind(cx, f, t, S, P){
       power(f, t); const F = S._F = frame(S, f, t), I = F.I;
       if(f.flash > 0) return;
-      if(COSMIC > 0){
-        const c = F.at(F.L * .55, 0), R = 34 + I * 12;                                  // gravitational halo + lensing arcs
-        const g = cx.createRadialGradient(c.x, c.y, 6, c.x, c.y, R); g.addColorStop(0, 'rgba(70,25,170,' + (.09 + .12 * I) + ')'); g.addColorStop(1, 'rgba(70,25,170,0)');
-        cx.fillStyle = g; cx.beginPath(); cx.arc(c.x, c.y, R, 0, 7); cx.fill();
-        for(let j = 0; j < 3; j++){
-          const rr = 25 + j * 7 + Math.sin(t * 1.1 + j * 2) * 1.6 * (1 + I * 2), a0 = t * (.35 + .1 * j) * (j % 2 ? -1 : 1) + j * 2.1;
-          cx.strokeStyle = 'rgba(170,125,255,' + (.07 + .1 * I) + ')'; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(c.x, c.y, rr * .85, rr * 1.12, .1, a0, a0 + 1.1 + .4 * I); cx.stroke();
-        }
-        if(I > .2) for(let j = 0; j < 2; j++){ const k = (t * .9 + j / 2) % 1; cx.strokeStyle = 'rgba(160,110,255,' + ((1 - k) * .28 * I) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(c.x, c.y, 18 + k * 30, 22 + k * 36, 0, 0, 7); cx.stroke(); }   // ripples while powered
+      if(COSMIC > 0 && I > .1){
+        const c = F.at(F.L * .52, 0);
+        cx.save(); cx.translate(c.x, c.y); cx.rotate(-.34 + Math.sin(t * .9) * .06);
+        cx.strokeStyle = RIMC(.32 * I); cx.lineWidth = .8; cx.beginPath(); cx.ellipse(0, 0, 19 + 6 * I, 4.6 + 1.2 * I, 0, Math.PI, 7); cx.stroke();
+        cx.restore();
       }
       tendrils(cx, F, false);
       orbDraw(cx, F, false);
     },
 
-    // THE WHOLE COSMIC BODY: far arm (when it is behind), one continuous silhouette chest -> waist -> taper, the nebula / stars / fractures inside it, then the head.
+    // THE WHOLE BODY: far arm (when it is behind), one continuous silhouette chest -> waist -> taper in flat ink, a pale rim on the front edge, a few still stars, hairline cracks that start at the void core, then the head with its eclipse ring.
     torso(cx, S, B, P, white){
       const F = S._F; if(!F) return;
       const f = F.f, t = F.t, I = F.I, D = F.D, L = F.L;
-      if(!white && !(f.atk > 0 && ((f.A && f.A.step) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress')))){     // far arm behind the body (same test as farFront above)
-        armCosmic(cx, F, S.aF, ARM.uw, ARM.fw, ARM.hr, null, CR_FF, 3);
+      if(!white){     // far arm: always behind the body
+        armCosmic(cx, F, S.aN, ARM.uw, ARM.fw, ARM.hr, null, CR_NF, 3);      // REAR arm = aN (swapped: it is the one behind the body)
       }
       const fr = [-.8 * D, -.55 * D, -.28 * D, 0, L * .25, L * .55, L - 4, L + 1.5, L + 5.5];
       const front = fr.map(a => F.at(a, HW(a, D))), back = fr.map(a => F.at(a, -HW(a, D) * 1.04)).reverse();
@@ -496,38 +453,35 @@
       smoothClosed(cx, pts);
       if(white){ cx.fillStyle = '#fff'; cx.fill(); }
       else {
-        cx.fillStyle = '#05030a'; cx.fill();
+        cx.fillStyle = INK; cx.fill();
         cx.save(); cx.clip();
-        const mid = F.at(L * .4, 0), ang = Math.atan2(F.u.y, F.u.x) + Math.PI / 2;
-        cosmic(cx, F, mid.x, mid.y, ang * .25, 230);
-        const gc = F.at(L * .58, 1.5), gc2 = F.at(L + 1, 6), gc3 = F.at(-D * .3, 0);   // invisible gravity centers: chest, front shoulder, taper
+        const m = L * .5, e0 = F.at(m, HW(m, D) + 1), e1 = F.at(m, HW(m, D) - 9.5), lg = cx.createLinearGradient(e0.x, e0.y, e1.x, e1.y);   // the lit edge: a flat pale rim on the FRONT side only
+        lg.addColorStop(0, RIMC(.36)); lg.addColorStop(1, RIMC(0)); cx.fillStyle = lg; cx.fillRect(F.pel.x - 70, F.pel.y - 140, 140, 170);
         if(COSMIC > 0){
-          for(const [gcc, k0] of [[gc, 0], [gc2, 1], [gc3, 2]]) for(let j = 0; j < 4; j++){                 // nebula arcs curve around them
-            const rr = 6 + j * 7 + k0 * 2 + I * 3, a0 = t * (.5 + .2 * j) * (j % 2 ? -1 : 1) + j * 1.7 + k0;
-            cx.strokeStyle = 'rgba(165,120,255,' + ((.09 + .15 * I) * COSMIC) + ')'; cx.lineWidth = 1.1; cx.beginPath(); cx.arc(gcc.x, gcc.y, rr, a0, a0 + 1.3 + .3 * j); cx.stroke();
-          }
-          STAR_U.forEach(s => { const q = F.atv(s.a, s.v); star(cx, q.x, q.y, gc, s.ph, s.b, t, I); });
-          STAR_L.forEach(s => { const q = F.atv(s.a, s.v); star(cx, q.x, q.y, gc3, s.ph, s.b, t, I); });
-          const gl = .42 + .16 * Math.sin(t * 1.7) + .55 * I;                                                // fractures: pulse, brighter when powered
-          CR_T.forEach((c, i) => strokeCrack(cx, crackMap(F, c), clamp(gl + Math.sin(t * 2.3 + i) * .1, 0, 1.2)));
-          CR_L.forEach((c, i) => strokeCrack(cx, crackMap(F, c.map(q => [q[0] * 1, q[1]])), clamp(gl - .05, 0, 1.2)));
-          if(I > .05){ const g = cx.createRadialGradient(gc.x, gc.y, 2, gc.x, gc.y, 30); g.addColorStop(0, 'rgba(110,50,240,' + (.28 * I) + ')'); g.addColorStop(1, 'rgba(110,50,240,0)'); cx.fillStyle = g; cx.fillRect(gc.x - 32, gc.y - 32, 64, 64); }
+          STAR_U.forEach(s => { const q = F.atv(s.a, s.v); star(cx, q.x, q.y, null, s.ph, s.b, t, I); });
+          STAR_L.forEach(s => { const q = F.atv(s.a, s.v); star(cx, q.x, q.y, null, s.ph, s.b, t, I); });
+          const gl = .6 + .1 * Math.sin(t * 1.7) + .4 * I;                                                   // hairline cracks, a little brighter when powered
+          CR_T.forEach((c, i) => strokeCrack(cx, crackMap(F, c), clamp(gl + Math.sin(t * 2.3 + i) * .08, 0, 1.2)));
+          CR_L.forEach((c, i) => strokeCrack(cx, crackMap(F, c), clamp(gl - .1, 0, 1.2)));
+          const cc = F.at(m, 1.2), cr = 3.1 + .9 * I;                                                      // the VOID CORE: a black hole in his chest with a thin ring
+          for(let j = 0; j < 2; j++){ const rr = cr + 4.4 + j * 4.2 + I * 2, a0 = t * (.45 + .2 * j) * (j ? -1 : 1) + j * 2.4; cx.strokeStyle = RIMC(.1 + .16 * I); cx.lineWidth = .9; cx.beginPath(); cx.arc(cc.x, cc.y, rr, a0, a0 + 1.5); cx.stroke(); }
+          cx.fillStyle = '#000'; cx.beginPath(); cx.arc(cc.x, cc.y, cr, 0, 7); cx.fill(); cx.strokeStyle = RIMC(.6 + .3 * I); cx.lineWidth = .9; cx.stroke();
         }
         cx.restore();
-        smoothClosed(cx, pts); cx.strokeStyle = 'rgba(150,100,255,.22)'; cx.lineWidth = 1; cx.stroke();      // the thin violet rim = the readable silhouette
+        smoothClosed(cx, pts); cx.strokeStyle = RIMC(.16); cx.lineWidth = .9; cx.stroke();      // a faint outline so the silhouette never disappears into a dark background
       }
-      // HEAD: smooth, featureless. (The default head that body.js draws after this is transparent, white only on a hit flash.)
+      // HEAD: smooth, featureless. A thin ECLIPSE ring around it with a bright crescent on the front. (The default head that body.js draws after this is transparent, white only on a hit flash.)
       const h = S.head, hr = B.head.r;
-      cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7);
-      if(white) cx.fillStyle = '#fff'; else cx.fillStyle = '#040208';
-      cx.fill();
-      if(!white){
-        cx.save(); cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.clip();
-        cosmic(cx, F, h.x, h.y, 0, 60);
-        if(COSMIC > 0) for(let i = 0; i < 6; i++){ const s = STAR_U[i * 7]; star(cx, h.x + (s.v) * hr * .8, h.y + (s.a / (LT + 9) * 2 - 1) * hr * .8, {x:h.x - 1, y:h.y + 4}, s.ph, s.b, t, I); }
-        const sh2 = cx.createRadialGradient(h.x - 1.5, h.y - 1.5, 1, h.x, h.y, hr); sh2.addColorStop(0, 'rgba(0,0,0,.0)'); sh2.addColorStop(1, 'rgba(0,0,0,.45)'); cx.fillStyle = sh2; cx.fillRect(h.x - hr, h.y - hr, hr * 2, hr * 2);
-        cx.restore();
-        cx.strokeStyle = 'rgba(150,100,255,.3)'; cx.lineWidth = .9; cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.stroke();
+      if(white){ cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.fillStyle = '#fff'; cx.fill(); }
+      else {
+        const ro = hr + 3.7;
+        cx.strokeStyle = RIMC(.14 + .1 * I); cx.lineWidth = .8; cx.beginPath(); cx.arc(h.x, h.y, ro, 0, 7); cx.stroke();
+        cx.lineCap = 'round'; cx.strokeStyle = VIOC(.35); cx.lineWidth = 1.7; cx.beginPath(); cx.arc(h.x, h.y, ro, -.8, .8); cx.stroke();
+        cx.strokeStyle = RIMC(.75); cx.lineWidth = .9; cx.beginPath(); cx.arc(h.x, h.y, ro, -.78, .78); cx.stroke();
+        cx.fillStyle = INK; cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.fill();
+        const hg = cx.createLinearGradient(h.x + hr, h.y, h.x + hr - 3.5, h.y); hg.addColorStop(0, RIMC(.34)); hg.addColorStop(1, RIMC(0));
+        cx.save(); cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.clip(); cx.fillStyle = hg; cx.fillRect(h.x - hr, h.y - hr, hr * 2, hr * 2); cx.restore();
+        cx.strokeStyle = RIMC(.22); cx.lineWidth = .8; cx.beginPath(); cx.arc(h.x, h.y, hr, 0, 7); cx.stroke();
       }
     },
 
@@ -537,29 +491,37 @@
       f.handW = {N:{x:f.x + f.face * S.aN.hand.x, y:f.y + S.aN.hand.y}, F:{x:f.x + f.face * S.aF.hand.x, y:f.y + S.aF.hand.y}};
       const F = S._F, I = f._ui || 0;
       if(F && !(f.flash > 0)){
-        const farFront = f.atk > 0 && (((f.A && f.A.step) || 0) >= 1 || (f.A && f.A.chg > 0) || (f.A && f.A.skill === 'caress'));
+        const farFront = false;
         tendrils(cx, F, true);
-        if(farFront) armCosmic(cx, F, S.aF, ARM.uw, ARM.fw, ARM.hr, null, CR_FF, 3);
-        armCosmic(cx, F, S.aN, ARM.uw, ARM.fw, ARM.hr, CR_NU, CR_NF, 1);
+        if(farFront) armCosmic(cx, F, S.aN, ARM.uw, ARM.fw, ARM.hr, null, CR_NF, 3);
+        armCosmic(cx, F, S.aF, ARM.uw, ARM.fw, ARM.hr, CR_NU, CR_FF, 1);      // FRONT arm = aF (swapped)
+        { const h = S.aN.hand; cx.fillStyle = INK; cx.beginPath(); cx.arc(h.x, h.y, ARM.hr, 0, 7); cx.fill(); cx.strokeStyle = RIMC(.3); cx.lineWidth = .8; cx.stroke(); fingers(cx, S.aN.el, h); }   // only the far HAND is drawn on top, so it never disappears behind his head / chest
         orbDraw(cx, F, true);
 
-        // ---- EYES: two pupil-less pure-white eyes on a black face (3/4 view: near eye bigger, far eye narrower). Brighter when powered up. ----
+        // ---- the FRONT half of the power ring (only while powered), then the EYES: two pupil-less white slits on a black face (3/4 view: near eye bigger, far eye narrower). Brighter when powered up. ----
+        if(COSMIC > 0 && I > .1){
+          const c = F.at(F.L * .52, 0);
+          cx.save(); cx.translate(c.x, c.y); cx.rotate(-.34 + Math.sin(t * .9) * .06);
+          cx.strokeStyle = RIMC(.6 * I); cx.lineWidth = .9; cx.beginPath(); cx.ellipse(0, 0, 19 + 6 * I, 4.6 + 1.2 * I, 0, 0, Math.PI); cx.stroke();
+          const oa = t * 2.4; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(Math.cos(oa) * (19 + 6 * I), Math.sin(oa) * (4.6 + 1.2 * I), .9, 0, 7); cx.fill();   // one bright body circling it
+          cx.restore();
+        }
         const h = S.head, ha = S.lean + (f.rig ? f.rig.j.head.a : 0), ca = Math.cos(ha), sa = Math.sin(ha);
         const at = (x, y) => ({x:h.x + x * ca - y * sa, y:h.y + x * sa + y * ca});
         const e1 = at(-.5, -.9), e2 = at(4.5, -1.1), br = .5 + .5 * I;
         const trail = Math.min(12, 3 + Math.abs(f.vx) * .04);                                         // a faint light streak behind the eyes when he moves
         const gt = cx.createLinearGradient(e1.x, e1.y, e1.x - trail, e1.y - 1); gt.addColorStop(0, 'rgba(235,225,255,' + (.5 * Math.min(1, Math.abs(f.vx) / 80)) + ')'); gt.addColorStop(1, 'rgba(235,225,255,0)');
         cx.fillStyle = gt; cx.beginPath(); cx.moveTo(e1.x, e1.y - 1.2); cx.lineTo(e1.x - trail, e1.y - 2); cx.lineTo(e1.x - trail, e1.y); cx.lineTo(e1.x, e1.y + 1.2); cx.fill();
-        [[e1, 1.9, 1.15, 6], [e2, 1.1, .95, 4.6]].forEach(([e, rx, ry, glowR]) => {
-          const g = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, glowR * (1 + .45 * I)); g.addColorStop(0, 'rgba(255,255,255,' + (.2 + .14 * br) + ')'); g.addColorStop(.4, 'rgba(225,210,255,' + (.04 + .07 * br) + ')'); g.addColorStop(1, 'rgba(200,180,255,0)');
-          cx.fillStyle = g; cx.beginPath(); cx.arc(e.x, e.y, glowR * (1 + .45 * I), 0, 7); cx.fill();
-          cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(e.x, e.y, rx * (1 + .1 * I), ry * (1 + .12 * I), ha - .16, 0, 7); cx.fill();
+        [[e1, 2.3, .9, 5], [e2, 1.4, .75, 3.6]].forEach(([e, rx, ry, glowR]) => {
+          const g = cx.createRadialGradient(e.x, e.y, 0, e.x, e.y, glowR * (1 + .4 * I)); g.addColorStop(0, 'rgba(255,255,255,' + (.2 + .14 * br) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          cx.fillStyle = g; cx.beginPath(); cx.arc(e.x, e.y, glowR * (1 + .4 * I), 0, 7); cx.fill();
+          cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(e.x, e.y, rx * (1 + .1 * I), ry * (1 + .15 * I), ha - .3, 0, 7); cx.fill();
         });
       }
 
       // ---- cast glow + charge ----
       if(f.atk > 0 && f.A && f.A.skill){   // Singularity / Abyssal Caress: both hands glow violet
-        [S.aN.hand, S.aF.hand].forEach(hd => { const g = cx.createRadialGradient(hd.x, hd.y, 1, hd.x, hd.y, 15); g.addColorStop(0, 'rgba(170,120,255,.85)'); g.addColorStop(1, 'rgba(170,120,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(hd.x, hd.y, 15, 0, 7); cx.fill(); });
+        [S.aN.hand, S.aF.hand].forEach(hd => { const g = cx.createRadialGradient(hd.x, hd.y, 1, hd.x, hd.y, 11); g.addColorStop(0, 'rgba(236,230,255,.32)'); g.addColorStop(1, 'rgba(236,230,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(hd.x, hd.y, 11, 0, 7); cx.fill(); });
       }
       if(f.atk > 0 && f.A && !f.A.skill){
         const A = f.A, st = A.step || 0, p = clamp(1 - f.atk / A.time, 0, 1), cs = A.chargeShot;
@@ -572,13 +534,13 @@
           const mx = (S.aN.hand.x + S.aF.hand.x) / 2, my = (S.aN.hand.y + S.aF.hand.y) / 2 - r * .8 - 2;
           for(let i = 0; i < 9; i++){                                   // motes get pulled in
             const k = (t * 1.7 + i / 9) % 1, a = t * 6 + i * .7, rr = r + 4 + (1 - k) * 26;
-            cx.fillStyle = 'rgba(190,150,255,' + (.15 + .6 * k) + ')'; cx.beginPath(); cx.arc(mx + Math.cos(a) * rr, my + Math.sin(a) * rr * .8, 1 + k, 0, 7); cx.fill();
+            cx.fillStyle = 'rgba(232,226,250,' + (.15 + .6 * k) + ')'; cx.beginPath(); cx.arc(mx + Math.cos(a) * rr, my + Math.sin(a) * rr * .8, 1 + k, 0, 7); cx.fill();
           }
           const gl = cx.createRadialGradient(mx, my, r * .3, mx, my, r * 2.4);
-          gl.addColorStop(0, 'rgba(120,70,255,' + (.35 + .3 * cl) + ')'); gl.addColorStop(1, 'rgba(120,70,255,0)');
+          gl.addColorStop(0, 'rgba(70,52,170,' + (.22 + .22 * cl) + ')'); gl.addColorStop(1, 'rgba(70,52,170,0)');
           cx.fillStyle = gl; cx.beginPath(); cx.arc(mx, my, r * 2.4, 0, 7); cx.fill();
           cx.fillStyle = '#07030f'; cx.beginPath(); cx.arc(mx, my, r * (1 + Math.sin(t * 20) * .03), 0, 7); cx.fill();
-          cx.strokeStyle = 'rgba(179,140,255,.35)'; cx.lineWidth = 4 + 3 * cl; cx.stroke(); cx.strokeStyle = '#b38cff'; cx.lineWidth = 1.6 + 1.2 * cl; cx.stroke();
+          cx.strokeStyle = 'rgba(232,226,250,.2)'; cx.lineWidth = 4 + 3 * cl; cx.stroke(); cx.strokeStyle = 'rgba(240,236,255,.95)'; cx.lineWidth = 1.6 + 1.2 * cl; cx.stroke();
           if(cl >= 1){ cx.strokeStyle = 'rgba(230,210,255,' + (.4 + .4 * Math.sin(t * 22)) + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(mx, my, r + 5 + Math.sin(t * 22) * 2, 0, 7); cx.stroke(); }   // FULL: pulsing ring
         } else {
           const c = charged ? cs.p : C[st], big = st === 2 || charged, rMax = A.shot ? A.shot.r : 9;
@@ -588,15 +550,15 @@
             hs.forEach(hd => {
               for(let i = 0; i < 7; i++){
                 const a = t * 8 + i * .9, r = (1 - k) * (big ? 20 : 14) + 3;
-                cx.fillStyle = 'rgba(190,150,255,' + (.2 + .6 * k) + ')';
+                cx.fillStyle = 'rgba(232,226,250,' + (.2 + .6 * k) + ')';
                 cx.beginPath(); cx.arc(hd.x + Math.cos(a) * r, hd.y + Math.sin(a) * r * .7, 1 + k * .8, 0, 7); cx.fill();
               }
               cx.fillStyle = '#0a0614'; cx.beginPath(); cx.arc(hd.x, hd.y, 1.5 + k * rMax * (big ? .4 : .55), 0, 7); cx.fill();
-              cx.strokeStyle = 'rgba(190,150,255,' + (.4 + .5 * k) + ')'; cx.lineWidth = 1.2; cx.stroke();
+              cx.strokeStyle = 'rgba(232,226,250,' + (.4 + .5 * k) + ')'; cx.lineWidth = 1.2; cx.stroke();
             });
           } else if(p < c + .14){                              // RELEASE: a quick flash ring where the sphere left
             const k = (p - c) / .14, hd = hs.length > 1 ? {x:(hs[0].x + hs[1].x) / 2, y:(hs[0].y + hs[1].y) / 2} : hs[0];
-            cx.strokeStyle = 'rgba(210,180,255,' + (1 - k) + ')'; cx.lineWidth = 2 * (1 - k) + .5;
+            cx.strokeStyle = 'rgba(236,230,255,' + (1 - k) + ')'; cx.lineWidth = 2 * (1 - k) + .5;
             cx.beginPath(); cx.arc(hd.x + 4, hd.y, 4 + k * (charged ? 34 : big ? 20 : 11), 0, 7); cx.stroke();
           }
         }
@@ -611,21 +573,21 @@
         const d = C.d, tc = d.cast || .4, tf = tc + (d.form || .3), tcol = tf + (d.pull || .9);
         if(C.t < tcol){
           const k = Math.min(1, C.t / tc), pu = .6 + .4 * Math.sin(t * 22), R = d.radius * (C.t < tc ? .5 + .5 * k : 1), al = C.t < tc ? .35 + .3 * k : .5;
-          cx.fillStyle = 'rgba(40,12,100,' + al + ')'; cx.strokeStyle = 'rgba(143,107,255,' + pu + ')'; cx.lineWidth = 2.5;
+          cx.fillStyle = 'rgba(14,9,34,' + al + ')'; cx.strokeStyle = 'rgba(236,230,255,' + pu + ')'; cx.lineWidth = 2.5;
           cx.beginPath(); cx.ellipse(C.x, C.gy - 2, d.blastR * (.7 + .3 * k), d.blastR * (.7 + .3 * k) * .26, 0, 0, 7); cx.fill(); cx.stroke();
           if(C.t >= tc){                                               // the pull zone: arcs of light sliding inward along the ground
-            cx.strokeStyle = 'rgba(143,107,255,.28)'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, R, R * .26, 0, 0, 7); cx.stroke();
-            for(let i = 0; i < 9; i++){ const u = (t * 1.6 + i / 9) % 1, rr = R * (1 - u) + 6, a = i * 2.4 + u * 2.5; cx.strokeStyle = 'rgba(190,150,255,' + (.55 * Math.sin(u * 3.14)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, rr, rr * .26, 0, a, a + .7); cx.stroke(); }
+            cx.strokeStyle = 'rgba(236,230,255,.28)'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, R, R * .26, 0, 0, 7); cx.stroke();
+            for(let i = 0; i < 9; i++){ const u = (t * 1.6 + i / 9) % 1, rr = R * (1 - u) + 6, a = i * 2.4 + u * 2.5; cx.strokeStyle = 'rgba(232,226,250,' + (.55 * Math.sin(u * 3.14)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(C.x, C.gy - 2, rr, rr * .26, 0, a, a + .7); cx.stroke(); }
           }
         }
       }
       const S = f.uent;
       if(S && S.riftK > 0){
         const rx = 112 * S.riftK, ry = 27 * S.riftK, X = S.x, Y = S.gy;
-        const g = cx.createRadialGradient(X, Y, 4, X, Y, rx); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(.7, 'rgba(40,10,100,.85)'); g.addColorStop(1, 'rgba(106,60,255,0)');
+        const g = cx.createRadialGradient(X, Y, 4, X, Y, rx); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(.7, 'rgba(14,9,34,.88)'); g.addColorStop(1, 'rgba(40,30,100,0)');
         cx.fillStyle = g; cx.beginPath(); cx.ellipse(X, Y, rx, ry, 0, 0, 7); cx.fill();
-        cx.strokeStyle = 'rgba(143,107,255,' + (.6 + .3 * Math.sin(t * 12)) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(X, Y, rx * .92, ry * .92, 0, 0, 7); cx.stroke();
-        cx.strokeStyle = 'rgba(190,160,255,.5)'; cx.lineWidth = 1.6; for(let i = 0; i < 3; i++){ cx.beginPath(); cx.ellipse(X, Y, rx * (.3 + .2 * i), ry * (.3 + .2 * i), 0, t * 3 + i * 2, t * 3 + i * 2 + 2.2); cx.stroke(); }
+        cx.strokeStyle = 'rgba(236,230,255,' + (.6 + .3 * Math.sin(t * 12)) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(X, Y, rx * .92, ry * .92, 0, 0, 7); cx.stroke();
+        cx.strokeStyle = 'rgba(232,226,250,.45)'; cx.lineWidth = 1.6; for(let i = 0; i < 3; i++){ cx.beginPath(); cx.ellipse(X, Y, rx * (.3 + .2 * i), ry * (.3 + .2 * i), 0, t * 3 + i * 2, t * 3 + i * 2 + 2.2); cx.stroke(); }
         const G2 = entGeo(f, S);
         if(G2){                                                        // the entity: body + head + holding arm + the palm under the enemy. Clipped at the ground, so it RISES out of the rift.
           cx.save(); cx.beginPath(); cx.rect(X - 260, -900, 520, Y + 5 + 900); cx.clip();
@@ -635,8 +597,8 @@
           entBody(cx, G2.EX, G2.SY, G2.gy, G2.fd, t, G2.ph === 3 ? 1 : G2.ph === 4 ? .6 : 0, I);
           holdHand(cx, G2.hold.x, G2.hold.y, G2.b, 0, t, 'back');
           cx.restore();
-          cx.fillStyle = 'rgba(10,4,30,.96)'; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.fill();     // the near lip of the rift covers the base of the column
-          cx.strokeStyle = 'rgba(143,107,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.stroke();
+          cx.fillStyle = 'rgba(8,6,16,.97)'; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.fill();     // the near lip of the rift covers the base of the column
+          cx.strokeStyle = 'rgba(236,230,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(X, Y, rx * .95, ry * .95, 0, 0, Math.PI); cx.stroke();
         }
       }
     },
@@ -653,13 +615,13 @@
             cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, R, 0, 7); cx.fill();
           }else{
             const pull = clamp((C.t - tf) / (d.pull || .9), 0, 1), r = (8 + 9 * pull) * smoothU(grow);
-            const gl = cx.createRadialGradient(x, y, r * .5, x, y, r * 4.2); gl.addColorStop(0, 'rgba(120,70,255,.55)'); gl.addColorStop(1, 'rgba(120,70,255,0)'); cx.fillStyle = gl; cx.beginPath(); cx.arc(x, y, r * 4.2, 0, 7); cx.fill();
+            const gl = cx.createRadialGradient(x, y, r * .5, x, y, r * 4.2); gl.addColorStop(0, 'rgba(70,52,170,.3)'); gl.addColorStop(1, 'rgba(70,52,170,0)'); cx.fillStyle = gl; cx.beginPath(); cx.arc(x, y, r * 4.2, 0, 7); cx.fill();
             for(let i = 0; i < 16; i++){                               // motes spiral in; the closer, the faster and brighter
               const u = (t * (1.1 + pull) + i / 16) % 1, rr = (d.radius * .8 * (1 - u) + r * 1.4) * (.4 + .6 * grow), a = t * 5 + i * 1.7 + u * 4;
-              cx.fillStyle = 'rgba(205,180,255,' + (.7 * Math.sin(u * 3.14) * grow) + ')'; cx.beginPath(); cx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr * .45, 1 + 1.2 * u, 0, 7); cx.fill();
+              cx.fillStyle = 'rgba(232,226,250,' + (.7 * Math.sin(u * 3.14) * grow) + ')'; cx.beginPath(); cx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr * .45, 1 + 1.2 * u, 0, 7); cx.fill();
             }
             cx.save(); cx.translate(x, y); cx.rotate(-.28);            // accretion disk: back half, the hole, front half
-            cx.strokeStyle = 'rgba(200,170,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(0, 0, r * 2.5, r * .6, 0, Math.PI, 7); cx.stroke();
+            cx.strokeStyle = 'rgba(236,230,255,.85)'; cx.lineWidth = 2.2; cx.beginPath(); cx.ellipse(0, 0, r * 2.5, r * .6, 0, Math.PI, 7); cx.stroke();
             cx.fillStyle = '#020104'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill(); cx.strokeStyle = 'rgba(210,185,255,.9)'; cx.lineWidth = 1.6; cx.stroke();
             cx.strokeStyle = 'rgba(235,220,255,.95)'; cx.lineWidth = 2.6; cx.beginPath(); cx.ellipse(0, 0, r * 2.5, r * .6, 0, 0, Math.PI); cx.stroke();
             cx.restore();
@@ -674,7 +636,7 @@
           holdHand(cx, G2.hold.x, G2.hold.y, G2.b, clamp(S.t < S.c2 ? 0 : S.t < S.c3 ? (S.t - S.c2) / (S.d.lift) : 1, 0, 1) * (G2.ph >= 5 ? clamp(1 - (G2.ph === 5 ? (f.A.pp || 0) * 3 : 1), 0, 1) : 1), t, 'front');
           if(G2.ph === 3 || (G2.ph === 4 && (f.A.pp || 0) < .7)){        // strain: flickering threads of void between the two hands, brighter as they are pulled apart
             const o2 = G2.o, sy = o2.capSY || 1, str = clamp((sy - 1) / (S.d.stretch || .9), 0, 1), yb = o2.y, yt = o2.y - o2.h * sy;
-            for(let i = 0; i < 4; i++){ const xx = G2.ex + (i - 1.5) * 7 + Math.sin(t * 40 + i * 2) * 1.5; cx.strokeStyle = 'rgba(210,180,255,' + ((.25 + .5 * Math.abs(Math.sin(t * 17 + i))) * str) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(xx, yb); cx.lineTo(xx + Math.sin(t * 30 + i) * 2, yt); cx.stroke(); }
+            for(let i = 0; i < 4; i++){ const xx = G2.ex + (i - 1.5) * 7 + Math.sin(t * 40 + i * 2) * 1.5; cx.strokeStyle = 'rgba(236,230,255,' + ((.25 + .5 * Math.abs(Math.sin(t * 17 + i))) * str) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(xx, yb); cx.lineTo(xx + Math.sin(t * 30 + i) * 2, yt); cx.stroke(); }
           }
           armDraw(cx, G2.sh2.x, G2.sh2.y, G2.kS, t, .5);
           caressHand(cx, G2.hx, G2.hy, G2.rot, 1, G2.spread, G2.curl, G2.sway, t);
@@ -689,17 +651,17 @@
       const d = s.vx > 0 ? 1 : -1, big = s.kind >= 2, pulse = 1 + Math.sin(s.age * 18) * .06;
       const r = s.r * pulse, tail = r * (big ? 4.5 : 3.5);
       const g = cx.createLinearGradient(s.x, s.y, s.x - d * tail, s.y);
-      g.addColorStop(0, 'rgba(106,60,255,.55)'); g.addColorStop(1, 'rgba(106,60,255,0)');
+      g.addColorStop(0, 'rgba(46,34,110,.5)'); g.addColorStop(1, 'rgba(46,34,110,0)');
       cx.fillStyle = g; cx.beginPath(); cx.moveTo(s.x, s.y - r * .9); cx.lineTo(s.x - d * tail, s.y); cx.lineTo(s.x, s.y + r * .9); cx.closePath(); cx.fill();   // tail
       const glow = cx.createRadialGradient(s.x, s.y, r * .4, s.x, s.y, r * 2.2);
-      glow.addColorStop(0, 'rgba(120,70,255,.5)'); glow.addColorStop(1, 'rgba(120,70,255,0)');
+      glow.addColorStop(0, 'rgba(70,52,170,.26)'); glow.addColorStop(1, 'rgba(70,52,170,0)');
       cx.fillStyle = glow; cx.beginPath(); cx.arc(s.x, s.y, r * 2.2, 0, 7); cx.fill();                                                                          // glow
       cx.fillStyle = '#07030f'; cx.beginPath(); cx.arc(s.x, s.y, r, 0, 7); cx.fill();                                                                           // dark core
-      cx.strokeStyle = 'rgba(179,140,255,.35)'; cx.lineWidth = big ? 6 : 4; cx.stroke(); cx.strokeStyle = '#b38cff'; cx.lineWidth = big ? 2.4 : 1.6; cx.stroke();      // rim
-      if(s.kind === 3){ cx.strokeStyle = 'rgba(210,180,255,.35)'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(s.x, s.y, r * (1.5 + Math.sin(s.age * 14) * .08), 0, 7); cx.stroke(); }   // charged: extra outer ring
+      cx.strokeStyle = 'rgba(232,226,250,.2)'; cx.lineWidth = big ? 6 : 4; cx.stroke(); cx.strokeStyle = 'rgba(240,236,255,.95)'; cx.lineWidth = big ? 2.4 : 1.6; cx.stroke();      // rim
+      if(s.kind === 3){ cx.strokeStyle = 'rgba(236,230,255,.35)'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(s.x, s.y, r * (1.5 + Math.sin(s.age * 14) * .08), 0, 7); cx.stroke(); }   // charged: extra outer ring
       for(let i = 0; i < (big ? 6 : 3); i++){                                                                                                                  // orbiting motes
         const a = s.age * 9 + i * (6.283 / (big ? 6 : 3));
-        cx.fillStyle = 'rgba(210,180,255,.85)'; cx.beginPath(); cx.arc(s.x + Math.cos(a) * r * 1.45, s.y + Math.sin(a) * r * 1.1, big ? 2 : 1.3, 0, 7); cx.fill();
+        cx.fillStyle = 'rgba(236,230,255,.85)'; cx.beginPath(); cx.arc(s.x + Math.cos(a) * r * 1.45, s.y + Math.sin(a) * r * 1.1, big ? 2 : 1.3, 0, 7); cx.fill();
       }
     }
   });

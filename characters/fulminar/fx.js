@@ -163,8 +163,8 @@ const FulFx = (() => {
     CAMJ.vz += .3;
   }
   function ball(f){   // the plasma ball
-    const x = f.x, y = f.y - f.h / 2, t = G.t, st = 1 + clamp(Math.abs(f.vx || 0) / 1100, 0, .55), pu = .5 + .5 * Math.sin(t * 38), r = 13 + 2.5 * pu, sd = Math.floor(t * 28);
-    cx.save(); cx.translate(x, y); cx.scale(st, 1 / Math.sqrt(st)); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    const x = f.x, y = f.y - f.h / 2, t = G.t, spd = Math.hypot(f.vx || 0, f.vy || 0), st = 1 + clamp(spd / 1100, 0, .55), pu = .5 + .5 * Math.sin(t * 38), r = 13 + 2.5 * pu, sd = Math.floor(t * 28);
+    cx.save(); cx.translate(x, y); if(spd > 60) cx.rotate(Math.atan2(f.vy || 0, f.vx || 0)); cx.scale(st, 1 / Math.sqrt(st)); if(spd > 60) cx.rotate(-Math.atan2(f.vy || 0, f.vx || 0));   // stretches along the way it flies cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round'; cx.lineJoin = 'round';
     const g = cx.createRadialGradient(0, 0, 1, 0, 0, r * 4.4);
     g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.16, 'rgba(160,250,255,.75)'); g.addColorStop(.42, 'rgba(0,190,255,.28)'); g.addColorStop(1, 'rgba(60,90,255,0)');
     cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, r * 4.4, 0, 7); cx.fill();

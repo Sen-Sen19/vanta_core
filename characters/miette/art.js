@@ -25,6 +25,11 @@
   const SWEEP_R   = 82;                 // Colorful Sweep: burst radius (= `radius` in skills.js)
   const ROLL_B    = 1.05;               // Paint Roller: brush angle while she drags it along the floor (0 = down, 1.57 = forward)
   const CHARGE_P  = [.4, .4, .42];      // wind-up end of each step (= chargeP in skills.js)
+  const PRIMC = [                       // the three primary colors of the passive + the paint on the floors (same as PRIM in arena.js): red, blue, yellow
+    {c:'#e3202d', d:'#85101a', l:'#ff9a90'},
+    {c:'#2a62ff', d:'#11308f', l:'#a4c4ff'},
+    {c:'#ffd61a', d:'#b98600', l:'#fff4a8'}
+  ];
   const PAINT = [                       // c = paint, d = dark edge, l = light shine
     {c:'#ff5fa2', d:'#c93d79', l:'#ffb3d3'},
     {c:'#2fd0c4', d:'#1b8f87', l:'#a6f3ec'},
@@ -489,9 +494,11 @@
     spring(p, A){
       if(A.skill === 'masterpiece') return {k:300, d:26};                                // Masterpiece: smooth, a bit floaty
       if(A.skill === 'paintquake') return {k:420, d:30};                                  // Paintquake: snappy
+      if(A.skill === 'caffeine') return {k:640, d:30};                                   // Caffeine Rush: twitchy, over-caffeinated
       if(A.skill === 'colorsweep') return {k:520, d:34};                                 // Colorful Sweep: quick and snappy
       if(A.skill === 'paintbomb') return {k:380, d:24};                                 // Paint Bomb charge: tense, holds still
       if(A.skill === 'bombslam') return {k:540, d:34};                                  // Paint Bomb slam: very snappy
+      if(A.skill === 'paintsplash') return {k:500, d:32};                               // Paint Splash: a quick scoop and fling
       if(A.skill === 'roller') return {k:230, d:22};                                     // Paint Roller: steady, a little floppy
       const c = CONTACT[(A.step || 0) % 3];
       if(A.chg > 0 && p <= CHARGE_P[(A.step || 0) % 3] + .004) return {k:170, d:16};
@@ -504,8 +511,20 @@
       if(A.skill === 'masterpiece'){   // MASTERPIECE: A.f0 = end of the hop up, A.f1 = the explosion (0..1 of the whole move)
         const f0 = A.f0 || .15, f1 = A.f1 || .85;
         if(p < f0){ const k = p / f0; tg.aN = 1.2 + 1.6 * k; tg.eN = .2; tg.aF = .4 + 1.0 * k; tg.eF = .2; tg.lean = -.05; tg.head = -.1; tg.tN = .3 + .3 * k; tg.tF = -.2 + .1 * k; tg.kN = .5 + .5 * k; tg.kF = .5 + .4 * k; }                                  // jump up, brush swung overhead
-        else if(p < f1){ const w = Math.sin(p * 40); tg.aN = .9 + w * .15; tg.eN = .35; tg.aF = .5; tg.eF = .4; tg.lean = .12; tg.head = .12; tg.tN = .6; tg.tF = -.3; tg.kN = 1.0; tg.kF = .9; }                                              // hovering, tucked, brush painting below her
+        else if(p < f1){ const w = Math.sin(p * 90), w2 = Math.sin(p * 53 + 1); tg.aN = 1.75 + w * .45; tg.eN = .3 + .15 * w2; tg.aF = .5 + w2 * .1; tg.eF = .4; tg.lean = .12; tg.head = .14 + w2 * .04; tg.tN = .6; tg.tF = -.3; tg.kN = 1.0; tg.kF = .9; }   // hovering: the brush arm daubs up at the picture, tucked legs                                              // hovering, tucked, brush painting below her
         else{ const k = clamp((p - f1) / (1 - f1), 0, 1), s = Math.sin(Math.min(1, k * 3) * Math.PI / 2); tg.aN = 1.9 - 1.3 * s; tg.eN = .2; tg.aF = .9 - .4 * s; tg.eF = .3; tg.lean = .1 + .25 * s; tg.head = -.1; tg.tN = .5; tg.tF = .35; tg.kN = .9; tg.kF = .8; }   // the final smash, then she drops
+        return;
+      }
+      if(A.skill === 'caffeine'){   // CAFFEINE RUSH: the legs keep the run cycle, the brush arm flails on its own. A.cfs = progress of the swing in progress (0..1, -1 = between swings), A.cft = which swing (arena.js CF_SW: chop, dab, upward fling, backhand behind her)
+        const SW = [[2.75, .45], [-.55, 1.8], [.05, 2.75], [1.8, -1.05]], s = A.cfs == null ? -1 : A.cfs, v = SW[(A.cft | 0) % 4], sm = u => u * u * (3 - 2 * u), jit = Math.sin(NOWT * 31), rest = 1.05 + jit * .12;
+        let a;
+        if(s < 0) a = rest;
+        else if(s < .4) a = rest + (v[0] - rest) * sm(s / .4);                                  // wind-up (the brush is thrown back / up)
+        else if(s < .62) a = v[0] + (v[1] - v[0]) * sm((s - .4) / .22);                         // the snap: contact is in the middle of this
+        else a = v[1] + (rest - v[1]) * sm((s - .62) / .38);                                    // follow-through, back to the jittery rest
+        const w = s < 0 ? 0 : Math.sin(clamp(s, 0, 1) * Math.PI), back = (A.cft | 0) === 3;
+        tg.aN = a; tg.eN = .28 + .35 * w; tg.aF = -.5 - a * .35 + jit * .1; tg.eF = .5;           // the free arm pumps the other way
+        tg.lean = (back ? -.12 : .22) + .16 * w * (back ? -1 : 1); tg.head = Math.sin(NOWT * 27) * .05 + (back ? -.1 : .06) * w;   // she leans into the run and twitches
         return;
       }
       if(A.skill === 'paintquake'){   // PAINTQUAKE: A.f0 = end of the stomp, A.f1 = landing (0..1 of the whole move)
@@ -518,6 +537,13 @@
       if(A.skill === 'colorsweep'){   // COLORFUL SWEEP: arms flung wide, a small crouch while she spins. Legs are left alone
         const w = Math.sin(clamp(p, 0, 1) * Math.PI);
         tg.aN = 1.35; tg.eN = .12; tg.aF = -1.25; tg.eF = .12; tg.lean = .12 + .1 * w; tg.head = -.05;
+        return;
+      }
+      if(A.skill === 'paintsplash'){   // PAINT SPLASH: A.f1 = the moment the glob leaves (0..1 of the whole move). Arm swings back low, scoops through and flings forward + up, then follows through. Legs are left alone
+        const f1 = A.f1 || .45, w = f1 * .7, e = f1 + (f1 - w), sm = u => u * u * (3 - 2 * u);
+        if(p < w){ const k = sm(p / w); tg.aN = .35 - 1.0 * k; tg.eN = .3 + .3 * k; tg.aF = .3 - .7 * k; tg.eF = .3; tg.lean = -.2 * k; tg.head = -.06 * k; }
+        else if(p < e){ const k = sm((p - w) / (e - w)); tg.aN = -.65 + 2.55 * k; tg.eN = .6 - .4 * k; tg.aF = -.4 + 1.1 * k; tg.eF = .3; tg.lean = -.2 + .55 * k; tg.head = -.06 + .12 * k; }
+        else{ const k = clamp((p - e) / (1 - e), 0, 1); tg.aN = 1.9 - .8 * k; tg.eN = .2; tg.aF = .7 - .3 * k; tg.eF = .3; tg.lean = .35 - .15 * k; tg.head = .06; }
         return;
       }
       if(A.skill === 'paintbomb'){   // PAINT BOMB charge: both hands hold the brush close, she trembles harder the longer she charges (A.bk = charge 0..1, written by arena.js). Legs are left alone
@@ -567,8 +593,8 @@
       const p = atk ? clamp(1 - f.atk / A.time, 0, 1) : -1, mi = M(f), dt = mi.last == null ? 0 : clamp(t - mi.last, 0, .05);
       mi.last = t;
       if(mi.face !== f.face){ mi.pts.length = 0; mi.drips.length = 0; if(mi.tp) mi.tp.length = 0; mi.face = f.face; }
-      const roll = atk && !hurt && A.skill === 'roller', spin = atk && !hurt && A.skill === 'colorsweep', pq = atk && !hurt && A.skill === 'paintquake', mpq = atk && !hurt && A.skill === 'masterpiece', pbc = atk && !hurt && A.skill === 'paintbomb', pbs = atk && !hurt && A.skill === 'bombslam', bk = pbc ? (A.bk || 0) : 0;
-      if(atk && !hurt){ if(mi.A !== A){ mi.A = A; mi.sp = null; } mi.col = pbc || pbs ? Math.floor(t * 6) % 3 : roll ? (f.roller ? f.roller.col : mi.col) : mpq ? (p < (A.f1 || .85) ? Math.floor(t * 4) % 3 : 1) : pq ? (p < (A.f1 || .7) ? 0 : 1) : spin ? Math.min(2, Math.floor(p * 3)) : step; }
+      const roll = atk && !hurt && A.skill === 'roller', spin = atk && !hurt && A.skill === 'colorsweep', pq = atk && !hurt && A.skill === 'paintquake', mpq = atk && !hurt && A.skill === 'masterpiece', pbc = atk && !hurt && A.skill === 'paintbomb', pbs = atk && !hurt && A.skill === 'bombslam', ps = atk && !hurt && A.skill === 'paintsplash', bk = pbc ? (A.bk || 0) : 0;
+      if(atk && !hurt){ if(mi.A !== A){ mi.A = A; mi.sp = null; } mi.col = A.skill === 'caffeine' ? Math.floor(t * 9) % 3 : pbc || pbs ? Math.floor(t * 6) % 3 : ps ? mi.col : roll ? (f.roller ? f.roller.col : mi.col) : mpq ? (p < (A.f1 || .85) ? Math.floor(t * 4) % 3 : 1) : pq ? (p < (A.f1 || .7) ? 0 : 1) : spin ? Math.min(2, Math.floor(p * 3)) : step; }
       const pa = PAINT[mi.col], run = clamp(Math.abs(f.vx) / 170, 0, 1);
 
       // 1) face, hair, beret
@@ -581,6 +607,7 @@
       let tgt, rate = 12;
       if(roll) mi.ang += (ROLL_B + Math.sin(t * 13) * .035 - mi.ang) * Math.min(1, dt * 14);      // Paint Roller: the brush drags along the floor
       else if(pbc) mi.ang += (2.85 + Math.sin(t * (20 + 18 * bk)) * (.03 + .06 * bk) - mi.ang) * Math.min(1, dt * 14);      // Paint Bomb charge: the brush stands upright in front of her and trembles
+      else if(ps){ const f1 = A.f1 || .45, w = f1 * .7, e = f1 + (f1 - w), sm = u => u * u * (3 - 2 * u); mi.ang = p < w ? IDLE_B + (-1.0 - IDLE_B) * sm(p / w) : p < e ? -1.0 + 3.7 * sm((p - w) / (e - w)) : 2.7 - .7 * sm(clamp((p - e) / (1 - e), 0, 1)); }   // Paint Splash: brush swung back and down, scooped through the floor line and flung forward + up
       else if(pbs){ const f1 = A.f1 || .4, w = f1 * .55, u = clamp((p - w) / (f1 - w), 0, 1); mi.ang = p < w ? 2.85 + .3 * (p / w) : p < f1 ? 3.15 - 3.0 * u * u * (3 - 2 * u) : .12; }   // Paint Bomb slam: back a little, then down hard
       else if(mpq){ const f0 = A.f0 || .15, f1 = A.f1 || .85; mi.ang = p < f0 ? 1.3 + 1.6 * (p / f0) : p < f1 ? .25 + Math.sin(t * 11) * .45 : .1; }   // Masterpiece: brush up, then scribbles under her, then smashed down
       else if(pq){ const f0 = A.f0 || .2, f1 = A.f1 || .7; mi.ang = p < f0 ? 2.9 - 2.8 * clamp(p / f0, 0, 1) * clamp(p / f0, 0, 1) : p < f1 ? 2.75 : .12 - .1 * Math.sin(clamp((p - f1) * 6, 0, 1) * Math.PI / 2); }   // Paintquake: brush up, stomped down, up in the air, smashed down
@@ -598,7 +625,7 @@
       // 4) paint trail behind the brush (only around the hit)
       if(atk && !hurt){ const last = mi.pts[mi.pts.length - 1]; if(!last || last.t !== t) mi.pts.push({x:tipP.x, y:tipP.y, t}); }
       while(mi.pts.length && t - mi.pts[0].t > .16) mi.pts.shift();
-      if(atk && !hurt && (pq || mpq || pbc ? false : pbs ? p > .06 && p < .6 : spin ? p > .1 && p < .95 : p > CONTACT[step] - .24 && p < CONTACT[step] + .3) && mi.pts.length > 1){
+      if(atk && !hurt && (pq || mpq || pbc ? false : ps ? p > (A.f1 || .45) - .2 && p < (A.f1 || .45) + .3 : pbs ? p > .06 && p < .6 : spin ? p > .1 && p < .95 : p > CONTACT[step] - .24 && p < CONTACT[step] + .3) && mi.pts.length > 1){
         cx.lineCap = 'round';
         for(let pass = 0; pass < 2; pass++) for(let i = 1; i < mi.pts.length; i++){
           const k = i / mi.pts.length; cx.strokeStyle = pass ? pa.l : pa.c; cx.globalAlpha = pass ? .35 + .5 * k : .25 + .6 * k;
@@ -720,8 +747,24 @@
       }
     },
 
+    // PAINT SPLASH: the big glob leaves a trail of drops (looks only; arena.js calls this every frame for every shot)
+    shotTrail(s, dt, G){
+      if(s.kind !== 'psplash' || !s.big) return;
+      s.trT = (s.trT || 0) - dt; if(s.trT > 0) return; s.trT = .03;
+      const pc = PRIMC[(s.col || 0) % 3];
+      G.parts.push({x:s.x, y:s.y, vx:(Math.random() - .5) * 60 - s.vx * .06, vy:(Math.random() - .3) * 60, life:.35, col:Math.random() < .7 ? pc.c : pc.l});
+    },
     // the flying paint blob (arena.js calls this when skills.js gives her a shot). s = {x, y, r, vx, age, kind}; kind 0/1/2 = pink/teal/yellow, 3 = charged (cycles colors)
     shot(cx, s, t){
+      if(s.kind === 'psplash'){   // PAINT SPLASH: the big glob (a wobbling teardrop with a drippy tail) and the small drops, in the primary colors
+        const pc = PRIMC[(s.col || 0) % 3], sp = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / sp, uy = s.vy / sp, r = s.r * (1 + Math.sin(s.age * 26 + s.x * .1) * (s.big ? .07 : .04)), tail = r * (s.big ? 2.6 : 1.8);
+        const tear = rr => { cx.beginPath(); cx.moveTo(s.x - ux * (tail + rr * .3), s.y - uy * (tail + rr * .3)); cx.quadraticCurveTo(s.x - ux * rr * .4 + uy * rr * 1.05, s.y - uy * rr * .4 - ux * rr * 1.05, s.x + uy * rr, s.y - ux * rr); cx.arc(s.x, s.y, rr, Math.atan2(-ux, uy), Math.atan2(-ux, uy) + Math.PI, false); cx.quadraticCurveTo(s.x - ux * rr * .4 - uy * rr * 1.05, s.y - uy * rr * .4 + ux * rr * 1.05, s.x - ux * (tail + rr * .3), s.y - uy * (tail + rr * .3)); cx.closePath(); };
+        tear(r + 1.2); cx.fillStyle = pc.d; cx.fill();
+        tear(r); cx.fillStyle = pc.c; cx.fill();
+        cx.fillStyle = pc.l; cx.globalAlpha = .9; cx.beginPath(); cx.ellipse(s.x + uy * r * .1 + ux * r * .15, s.y - r * .38, r * .36, r * .2, -.4, 0, 7); cx.fill(); cx.globalAlpha = 1;
+        if(s.big){ for(let i = 0; i < 3; i++){ const u = (s.age * 7 + i * .33) % 1, bx = s.x - ux * (tail * (.5 + u)) + Math.sin(i * 5 + s.age * 20) * r * .5, by = s.y - uy * (tail * (.5 + u)) + u * 6; cx.fillStyle = pc.c; cx.beginPath(); cx.arc(bx, by, Math.max(.8, r * .22 * (1 - u)), 0, 7); cx.fill(); } }   // little drops falling off the tail
+        return;
+      }
       const d = s.vx > 0 ? 1 : -1, pa = s.kind >= 3 ? PAINT[Math.floor(s.age * 12) % 3] : PAINT[s.kind % 3], r = s.r * (1 + Math.sin(s.age * 20) * .06);
       for(let i = 0; i < 5; i++){                                                                      // dripping tail
         const x = s.x - d * (r * (.8 + i * .7)), y = s.y + Math.sin(s.age * 14 + i * 1.7) * r * .5 + i * .6;

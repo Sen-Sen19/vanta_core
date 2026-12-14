@@ -214,6 +214,23 @@
     }
   }
 
+  // ---------- TRAMPOLINE BOUNCE poses (S = f.tb). ph 'crouch' squat -> 'hop' flying forward, arms out -> 'squash' pressed flat on the enemy -> 'launch' stretched straight up, arms and legs long. ----------
+  function tbPose(tg, S, K){
+    const set = o => KEYS.forEach(k => { if(o[k] !== undefined) tg[k] = o[k]; });
+    if(S.ph === 'crouch'){
+      const k = clamp(S.t / S.T0, 0, 1);
+      set({lean:lerp(.1, .34, k), head:.1 * k, aN:lerp(.1, -.9, k), eN:lerp(.4, .8, k), aF:lerp(.1, -.7, k), eF:lerp(.4, .8, k), tN:lerp(.2, .6, k), kN:lerp(.3, 1.8, k), tF:lerp(-.2, -.3, k), kF:lerp(.3, 1.4, k)});
+    }else if(S.ph === 'hop'){
+      set({lean:.28, head:-.12, aN:1.95, eN:.25, aF:1.75, eF:.3, tN:.55, kN:1.05, tF:-.25, kF:.9});
+    }else if(S.ph === 'squash'){
+      const k = clamp(S.t / .1, 0, 1), sh = Math.sin(S.t * 90) * .03;   // pressed flat, trembling like a spring about to let go
+      set({lean:.5 + sh, head:.25, aN:lerp(1.2, -.5, k), eN:.9, aF:lerp(1.1, -.4, k), eF:.9, tN:1.0, kN:2.05, tF:-.55, kF:1.95});
+    }else{
+      const k = clamp(S.t / .18, 0, 1);   // 'launch': the body snaps long
+      set({lean:lerp(.2, -.06, k), head:lerp(.1, -.18, k), aN:lerp(1.5, 2.95, k), eN:.1, aF:lerp(1.4, 2.8, k), eF:.12, tN:lerp(.4, .08, k), kN:lerp(1.2, .08, k), tF:lerp(-.3, -.08, k), kF:lerp(1.0, .1, k)});
+    }
+  }
+
   // ---------- ANIMATION ----------
   // key: lean/head/aN/eN/aF/eF/tN/kN/tF/kF (see body.js). 0 = hangs down, + = forward.
   function walkPose(ph, rn){                                 // rn: 0 = short bouncy walk, 1 = energetic run
@@ -302,6 +319,7 @@
     // p = 0 -> 1 across the swing. Punch: arm winds back, drives straight forward, comes back; the other fist guards at the chin; small step in.
     // Dive: crouch, spring up with both arms swinging forward, body tipped head first, arms out front, legs trailing, then the landing squash comes from the shared landing code above.
     attack(tg, p, A, K){
+      if(A.skill === 'trampoline' && A.tb){ tbPose(tg, A.tb, K); return; }   // Skill II poses itself from f.tb (not from p)
       if(A.skill === 'superjump' && A.shk){ shkPose(tg, A.shk, K); return; }   // Skill II poses itself from f.shk (not from p)
       const st = A.step || 0;
       if(st === 4){

@@ -323,7 +323,7 @@
   }
 
   // =====================================================================================================
-  // v2 KIT LOOKS: passive duck extras, the red code fragment, FIREWALL, ALT + F4 and RUNTIME EXCEPTION.
+  // v2 KIT LOOKS: passive duck extras, the red code fragment, FIREWALL, CTRL + Z and RUNTIME EXCEPTION.
   // The rules are in arena.js (search TOBY); everything here only READS fighter state (f.dk, f.sx, f.fw, f.alt, f.rte, f.tfx, f.A) and draws.
   // =====================================================================================================
   const RED = '#ff3355', RED_L = '#ff9aa8', BLU = '#4fc3ff', BLU_L = '#bfe9ff', BLU_D = '#2d7bff';
@@ -337,7 +337,7 @@
     const A = f.A; if(!A || !(f.atk > 0) || !A.skill) return null;
     const p = progOf(f), sk = A.skill;
     if(sk === 'syntaxerror' || sk === 'firewall') return {m:'type', sk, p, el:p * A.time, cl:0};
-    if(sk === 'altf4') return {m:'type', sk, p, el:A.ty || 0, ph:A.ph, cl:A.cl || 0};
+    if(sk === 'ctrlz') return {m:'type', sk, p, el:A.ty || 0, ph:A.ph, cl:A.cl || 0};
     if(sk === 'runtime') return {m:'sit', sk, p, el:p * A.time, cl:0};
     return null;
   }
@@ -346,12 +346,12 @@
     const p = TM.p;
     if(TM.sk === 'syntaxerror') return kf(p, [[0,0],[.1,1],[.5,1],[.56,0],[1,0]]);
     if(TM.sk === 'firewall') return kf(p, [[0,0],[.12,1],[.9,1],[1,.6]]);
-    if(TM.sk === 'altf4') return TM.ph === 'slam' ? kf(p, [[0,1],[.3,1],[.367,0],[1,0]]) : 1;
+    if(TM.sk === 'ctrlz') return TM.ph === 'slam' ? kf(p, [[0,1],[.3,1],[.367,0],[1,0]]) : 1;
     if(TM.sk === 'runtime') return kf(p, [[0,0],[.12,0],[.17,1],[.8,1],[.86,0],[1,0]]);
     return 1;
   }
   const screenMode = (f, TM) => {
-    if(TM.sk === 'altf4') return TM.cl > .75 ? 'err' : TM.cl > .35 ? (hash(Math.floor(TM.el * 9), 1) < .5 ? 'err' : 'code') : 'code';
+    if(TM.sk === 'ctrlz') return TM.cl > .75 ? 'err' : TM.cl > .35 ? (hash(Math.floor(TM.el * 9), 1) < .5 ? 'err' : 'code') : 'code';
     if(TM.sk === 'runtime'){ const d = f.K.ultimate, R = f.rte; const t = R ? R.t : TM.el; return t > d.sit + d.typeT + d.errors ? 'white' : t > d.sit + d.typeT ? 'err' : 'code'; }
     return 'code';
   };
@@ -375,7 +375,7 @@
   }
   // the laptop for his new moves. type = standing (the old deck-on-the-forearm laptop + a screen panel), sit = on his lap. Returns the tip of the laptop (where the code leaves his hand).
   function tobyLaptop(cx, f, t, S, TM, W, Rh){
-    const open = lidOf(f, TM), mode = screenMode(f, TM), shake = TM.sk === 'altf4' ? 1 + 3 * TM.cl : TM.sk === 'runtime' && mode !== 'code' ? 1.6 : 0;
+    const open = lidOf(f, TM), mode = screenMode(f, TM), shake = TM.sk === 'ctrlz' ? 1 + 3 * TM.cl : TM.sk === 'runtime' && mode !== 'code' ? 1.6 : 0;
     const hot = mode === 'err' || mode === 'white';
     if(TM.m === 'sit'){
       const bx = S.pel.x + 3, by = S.pel.y - 5.5, len = 16;
@@ -404,13 +404,13 @@
   function lapPose(tg, p, A, K){
     const el = p * A.time, sk = A.skill, ty = A.ty != null ? A.ty : el;
     const tap = (hz, a) => Math.sin(ty * hz) * a;
-    if(sk === 'altf4' && A.ph === 'slam'){
+    if(sk === 'ctrlz' && A.ph === 'slam'){
       tg.aN = K(p, [[0,1.2],[.12,2.9],[.3,3.2],[.367,.6],[1,.3]]); tg.eN = K(p, [[0,.5],[.12,.2],[.3,.15],[.367,.5],[1,.8]]);
       tg.aF = K(p, [[0,1.2],[.12,2.7],[.3,3.0],[.367,.5],[1,.4]]); tg.eF = K(p, [[0,.9],[.12,.3],[.3,.2],[.367,.6],[1,1]]);
       tg.lean = K(p, [[0,.3],[.12,-.35],[.3,-.45],[.367,.65],[1,.2]]); tg.head = -tg.lean * .3;
       tg.tN = K(p, [[0,.5],[.3,.3],[.367,.85],[1,.3]]); tg.kN = K(p, [[0,.8],[.3,.4],[.367,1.2],[1,.3]]); tg.tF = K(p, [[0,-.35],[.367,-.55],[1,-.25]]); tg.kF = K(p, [[0,.5],[.367,.2],[1,.2]]); return;
     }
-    if(sk === 'altf4'){                                                                // frantic typing, more and more shaky
+    if(sk === 'ctrlz'){                                                                // frantic typing, more and more shaky
       const cl = A.cl || 0, sh = 1 + 2.5 * cl;
       tg.aN = 1.2 + tap(60, .05 * sh); tg.eN = .55 + tap(47, .08 * sh); tg.aF = 1.3 + tap(55, .16 + .1 * cl); tg.eF = .95 + tap(63, .2 + .1 * cl);
       tg.lean = .3 + .08 * cl + tap(70, .02 * sh); tg.head = .25 + tap(80, .03 * sh); tg.tN = .5 + .2 * cl; tg.kN = .8 + .3 * cl; tg.tF = -.35; tg.kF = .5 + .2 * cl; return;
@@ -499,11 +499,22 @@
       else if(o.k === 'mega') boomFx(cx, o, t, true);
       else if(o.k === 'dialog') dialogFx(cx, o, t, f);
       else if(o.k === 'codeEnd') codeEndFx(cx, o, t);
-      else if(o.k === 'shock'){                                                          // ALT + F4: circular PIXELATED shockwave
+      else if(o.k === 'shock'){                                                          // (old ALT + F4 shockwave, no longer used by Ctrl + Z)
         const R = o.r * ease(Math.min(1, u * 1.5)), sz = 4 + 3 * o.cl, n = Math.max(24, Math.round(R * 1.1));
         pxRing(cx, o.x, o.y - 24, R, n, sz, BLU_L, (1 - u), .62); pxRing(cx, o.x, o.y - 24, R * .93, n, sz, BLU, (1 - u) * .8, .62); pxRing(cx, o.x, o.y - 24, R * .84, Math.round(n * .8), sz * .8, RED, (1 - u) * .6, .62);
         cx.globalAlpha = (1 - u) * .22; cx.fillStyle = BLU; cx.beginPath(); cx.ellipse(o.x, o.y - 24, R, R * .62, 0, 0, 7); cx.fill();
         cx.globalAlpha = (1 - u) * .9; cx.fillStyle = '#fff'; for(let i = 0; i < 6; i++){ const hh = hash(i, o.t0 * 3), x = o.x + (hh - .5) * R * 1.8, y = o.y - 24 + (hash(i, 4) - .5) * R * 1.1; cx.fillRect(x, y, 14 * hh + 4, 1.6); }   // glitch slices
+      }
+      else if(o.k === 'rewind'){                                                         // CTRL + Z: ring collapses where he was, pixels stream back along the way he came, ring blooms where he returns
+        const q = Math.min(1, u * 2);
+        pxRing(cx, o.fx, o.fy - 24, 44 * (1 - ease(Math.min(1, u * 1.8))) + 4, 24, 4, BLU_L, 1 - u, .62);
+        pxRing(cx, o.x, o.y - 24, 46 * ease(Math.min(1, u * 1.4)), 28, 4, BLU_L, 1 - u, .62); pxRing(cx, o.x, o.y - 24, 38 * ease(Math.min(1, u * 1.4)), 22, 3, RED, (1 - u) * .7, .62);
+        for(let i = 0; i < 18; i++){
+          const k = i / 17, hh = hash(i, o.t0 * 7), lag = k * .5; if(q < lag) continue;
+          const x = o.fx + (o.x - o.fx) * k + (hh - .5) * 10, y = o.fy + (o.y - o.fy) * k - 24 + (hash(i, 3) - .5) * 36;
+          cx.globalAlpha = (1 - u) * .85; cx.fillStyle = i % 3 ? BLU : '#fff'; cx.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, 6 + hh * 8, 2);
+        }
+        cx.globalAlpha = (1 - u) * .9; cx.fillStyle = '#fff'; cx.font = 'bold 8px "Courier New", monospace'; cx.textAlign = 'center'; cx.fillText('CTRL + Z', o.x, o.y - 62 - u * 12);
       }
       else if(o.k === 'pulse'){                                                          // duck: ring of pixels that leaves the duck
         const d = f._duck || {x:f.x, y:f.y}, R = o.r * ease(Math.min(1, u * 1.4));
@@ -549,18 +560,26 @@
     cx.globalAlpha = flick * .9; cx.fillStyle = BLU_L; cx.font = 'bold 8px "Courier New", monospace'; cx.textAlign = 'center'; cx.fillText('FIREWALL', x0 + F.w / 2, y1 - 7);
     cx.restore();
   }
-  // ---- ALT + F4 meter + messages ----
+  // ---- CTRL + Z meter + messages ----
   function drawAlt(cx, f, t){
     const S = f.alt; if(!S || S.ph !== 'charge') return;
     const cl = S.cl || 0, bw = 46, bx = f.x - bw / 2, by = f.y - f.h - 22, hot = cl > .66;
+    if(S.gh){                                                                               // the spot he will snap back to: a flickering pixel echo + '-5s'
+      const gx = S.gh.x, gy = S.gh.y, fl = .35 + .25 * Math.sin(t * 18);
+      cx.save(); cx.globalAlpha = fl; cx.strokeStyle = BLU_L; cx.lineWidth = 1.4; cx.setLineDash([4, 4]); cx.lineDashOffset = -t * 20;
+      cx.beginPath(); cx.ellipse(gx, gy - 2, 20, 5, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+      cx.fillStyle = BLU; cx.fillRect(gx - 5, gy - 40, 10, 22); cx.fillRect(gx - 4, gy - 50, 8, 8); cx.fillRect(gx - 5, gy - 18, 4, 18); cx.fillRect(gx + 1, gy - 18, 4, 18);
+      cx.globalAlpha = fl + .25; cx.fillStyle = '#e4e9ff'; cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center'; cx.fillText('-' + (S.gh.ago || 5).toFixed(1) + 's', gx, gy - 56);
+      cx.restore();
+    }
     cx.save(); rr(cx, bx - 1.5, by - 1.5, bw + 3, 8.5, 2); ink(cx, 'rgba(10,14,28,.85)', 1);
     const g = cx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, BLU); g.addColorStop(.6, '#ffd36b'); g.addColorStop(1, RED);
     cx.fillStyle = g; cx.fillRect(bx, by, bw * cl, 5.5);
     cx.fillStyle = 'rgba(255,255,255,.25)'; cx.fillRect(bx, by, bw * cl, 1.8);
-    cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillStyle = '#e4e9ff'; cx.fillText('ALT + F4', f.x, by - 3);
+    cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillStyle = '#e4e9ff'; cx.fillText('CTRL + Z', f.x, by - 3);
     if(cl >= 1){                                                                            // maximum charge
       const j = (hash(Math.floor(t * 30), 1) - .5) * 2.5; cx.font = 'bold 11px "Courier New", monospace'; cx.shadowColor = RED; cx.shadowBlur = 8;
-      cx.fillStyle = Math.floor(t * 10) % 2 ? RED : '#fff'; cx.fillText('FATAL ERROR', f.x + j, by - 14);
+      cx.fillStyle = Math.floor(t * 10) % 2 ? RED : '#fff'; cx.fillText('UNDO READY', f.x + j, by - 14);
     }
     cx.shadowBlur = 0; cx.font = 'bold 6px "Courier New", monospace'; cx.textAlign = 'left';
     const n = 1 + Math.floor(cl * 4);                                                       // corrupted error messages popping around the laptop
@@ -838,7 +857,7 @@
     // ATTACK POSES. Combo: 0 coffee flick (far arm), 1 laptop swing rising, 2 laptop swing falling, 3 laptop yank from the bag + TWO-HANDED JUMP SMASH. Skills keep the default punch pose.
     // Smash timing (p of the swing, T = .74 s, matches skills.js): yank .05-.15, both hands on it .13-.22, crouch .18-.28, small hop at .30, peak .49, slam .52-.68, LANDING .68 (hit window .62-.78).
     attack(tg, p, A, K){
-      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'altf4' || A.skill === 'runtime'){ lapPose(tg, p, A, K); return; }
+      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'ctrlz' || A.skill === 'runtime'){ lapPose(tg, p, A, K); return; }
       if(A.skill){
         tg.aN = K(p, [[0,.2],[.18,-.55],[.4,1.45],[.7,1.5],[1,.3]]); tg.eN = K(p, [[0,.9],[.18,2.1],[.4,.25],[.7,.2],[1,1.1]]);
         tg.lean = K(p, [[0,.05],[.18,-.18],[.4,.38],[.7,.3],[1,.1]]); tg.head = -tg.lean * .4;
@@ -875,7 +894,7 @@
     },
     // snappier joints for the fast parts (flick, swing, slam); null = normal attack spring
     spring(p, A){
-      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'altf4' || A.skill === 'runtime') return {k:620, d:40};
+      if(A.skill === 'syntaxerror' || A.skill === 'firewall' || A.skill === 'ctrlz' || A.skill === 'runtime') return {k:620, d:40};
       if(A.skill) return null;
       const st = A.step || 0;
       if(st === 3){ if(p < .3 || (p > .5 && p < .72)) return {k:1000, d:55}; return {k:520, d:36}; }

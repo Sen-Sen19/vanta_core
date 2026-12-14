@@ -72,6 +72,7 @@
     gem:'#7fe3ff', gemD:'#2bb6df',
     silv:'#d3dce8', silvFar:'#aebccf', silvD:'#93a5bd', silvL:'#f4f7fc', steel:'#6c7c96',
     hair:'#eef2fa', hairSh:'#b6c6dd', hairBack:'#d6e2f2',
+    hairN:'#2563e8', hairNm:'#4a9bff', hairNd:'#1741b8',   // storm-navy hair (redesign)
     cy:'#33e6ff', cyD:'#00b8e0', wh:'#ffffff'
   };
 
@@ -157,7 +158,7 @@
   // tick: once per drawn frame (called from behind()). Everything is driven by the game clock `t`,
   // so pause / hit-stop (t does not advance) freezes hair, skirt, trails and effects automatically.
   // ---------------------------------------------------------------------------------------------
-  const HN = 8, HSEG = 4.3;   // hair chain: 8 nodes x 3.7px ~ waist length
+  const HN = 8, HSEG = 3.9;   // hair chain: 8 nodes x 3.9px = high ponytail length
   function tick(f, t, S){
     const st = state(f), X = st.fx || (st.fx = newFx());
     if(X.t === t) return X;
@@ -206,7 +207,7 @@
     // ---- hair: verlet chain in WORLD space so it trails running, jumps and lunges ----
     const rg = f.rig, ha = (S.lean || 0) + (rg && rg.j && rg.j.head ? rg.j.head.a : 0);
     const ca = Math.cos(ha), sa = Math.sin(ha);
-    const rlx = S.head.x + (-4.6) * ca - (-.2) * sa, rly = S.head.y + (-4.6) * sa + (-.2) * ca;
+    const rlx = S.head.x + (-4.5) * ca - (-2.4) * sa, rly = S.head.y + (-4.5) * sa + (-2.4) * ca;   // high ponytail: ties off at the back-top of the head
     const wx = f.x + rlx * face, wy = f.y + rly;
     X.hf = X.ult;
     if(reset || !X.hair){
@@ -528,7 +529,8 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // HAIR: long loose silver-white hair to the waist with cyan tips. Chain comes from tick() (world space).
+  // HAIR (redesign): storm-blue high ponytail, softly waving, electric cyan highlights and tips.
+  // Chain comes from tick() (world space).
   // ---------------------------------------------------------------------------------------------
   function drawHairBack(cx, f, X, white, t){
     const h = X.hair; if(!h) return;
@@ -538,123 +540,144 @@
       const a = Lp[Math.max(0, i - 1)], b = Lp[Math.min(N - 1, i + 1)];
       const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; return [-dy / d, dx / d];
     });
-    const hot = X.ult > .3, tipC = hot ? '#8cfaff' : PAL.cy;
-    const locks = [   // back -> front
-      {o0:-2.2, o1:-5.6, w0:8.5, w1:2.2, len:1,   top:PAL.hairBack, mid:'#c9daef'},
-      {o0:0,    o1:.4,   w0:11.5, w1:2.6, len:1,   top:PAL.hair,     mid:'#dbe8f7'},
-      {o0:2.6,  o1:5.2,  w0:6.5, w1:1.8, len:.87, top:'#f7f9fe',    mid:'#e4eefa'}
+    const hot = X.ult > .3, tipC = hot ? '#c4f8ff' : PAL.cy;
+    const locks = [   // back -> front: three pointed locks, the middle one is the long ponytail
+      {o0:-1.8, o1:-4.6, w0:5.4, w1:1.4, len:.84, zig:0,  top:PAL.hairNd, mid:'#1f52d0'},
+      {o0:0,    o1:.8,   w0:7.2, w1:1.6, len:1,   zig:0,  top:PAL.hairN,  mid:PAL.hairNm},
+      {o0:2.9,  o1:6.4,  w0:4.2, w1:1.1, len:.72, zig:0, top:'#2f6df0', mid:'#5aa8ff'}
     ];
     cx.save(); cx.lineJoin = 'round'; cx.lineCap = 'round';
     locks.forEach((lk, li) => {
       const m = Math.max(3, Math.round((N - 1) * lk.len) + 1), left = [], right = [];
       for(let i = 0; i < m; i++){
-        const w = i / (m - 1), fl = X.hf * Math.sin(t * 2.3 + i * 1.1 + li * 2) * 2.2;
-        const off = lerp(lk.o0, lk.o1, w * w) + fl, wid = lerp(lk.w0, lk.w1, Math.pow(w, .85)) * (i === m - 1 ? .35 : 1);
+        const w = i / (m - 1), fl = X.hf * Math.sin(t * 2.6 + i * 1.1 + li * 2) * 2.4;
+        const zg = (i % 2 ? 1 : -1) * lk.zig * w * (1 + X.hf * .6);   // zig-zag like a lightning bolt
+        const off = lerp(lk.o0, lk.o1, w * w) + fl + zg, wid = lerp(lk.w0, lk.w1, Math.pow(w, .8)) * (i === m - 1 ? .25 : 1);
         left.push([Lp[i][0] + nr[i][0] * (off + wid / 2), Lp[i][1] + nr[i][1] * (off + wid / 2)]);
         right.push([Lp[i][0] + nr[i][0] * (off - wid / 2), Lp[i][1] + nr[i][1] * (off - wid / 2)]);
       }
       cx.beginPath(); smooth(cx, left, false);
-      const tipP = [(left[m - 1][0] + right[m - 1][0]) / 2 + nr[m - 1][0] * 0, (left[m - 1][1] + right[m - 1][1]) / 2];
+      const tipP = [(left[m - 1][0] + right[m - 1][0]) / 2, (left[m - 1][1] + right[m - 1][1]) / 2];
       cx.lineTo(right[m - 1][0], right[m - 1][1]);
-      smooth(cx, right.slice().reverse(), false); cx.closePath();
+      { const rv = right.slice().reverse();   // continue the SAME path (smooth() would start a new sub-path and leave the lock unfilled)
+        for(let i = 1; i < rv.length - 1; i++){ const mx = (rv[i][0] + rv[i + 1][0]) / 2, my = (rv[i][1] + rv[i + 1][1]) / 2; cx.quadraticCurveTo(rv[i][0], rv[i][1], mx, my); }
+        cx.lineTo(rv[rv.length - 1][0], rv[rv.length - 1][1]); cx.closePath(); }
       if(white) cx.fillStyle = '#fff';
       else{
         const g = cx.createLinearGradient(Lp[0][0], Lp[0][1], Lp[m - 1][0], Lp[m - 1][1]);
-        g.addColorStop(0, lk.top); g.addColorStop(.5, lk.mid); g.addColorStop(.72, hot ? '#b8f6ff' : '#9bf0ff'); g.addColorStop(1, tipC);
+        g.addColorStop(0, lk.top); g.addColorStop(.45, lk.mid); g.addColorStop(.74, hot ? '#6fd4ff' : '#3aa8ff'); g.addColorStop(1, tipC);
         cx.fillStyle = g;
       }
       cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1.05; cx.stroke();
-      if(!white){   // silky highlight streak along the lock
-        cx.beginPath(); smooth(cx, Lp.slice(0, m).map((p, i) => [p[0] + nr[i][0] * (lk.o0 * (1 - i / m) + 1.1), p[1] + nr[i][1] * (lk.o0 * (1 - i / m) + 1.1)]).slice(0, Math.max(3, m - 2)), false);
-        cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = .7; cx.stroke();
-      }
-      if(!white && hot){   // brighter cyan tips during Celestial Tempest
+      if(!white){   // the tips always spark; much brighter while the storm is up
         cx.globalCompositeOperation = 'lighter';
-        const g = cx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], 5);
-        g.addColorStop(0, 'rgba(160,250,255,.8)'); g.addColorStop(1, 'rgba(0,229,255,0)');
-        cx.fillStyle = g; cx.beginPath(); cx.arc(tipP[0], tipP[1], 5, 0, 7); cx.fill();
+        const rr = hot ? 6 : 4, g = cx.createRadialGradient(tipP[0], tipP[1], 0, tipP[0], tipP[1], rr);
+        g.addColorStop(0, 'rgba(190,252,255,' + (hot ? .9 : .5) + ')'); g.addColorStop(1, 'rgba(0,229,255,0)');
+        cx.fillStyle = g; cx.beginPath(); cx.arc(tipP[0], tipP[1], rr, 0, 7); cx.fill();
         cx.globalCompositeOperation = 'source-over';
       }
     });
+    if(!white){   // hair tie: silver ring + cyan bead where the ponytail leaves the head
+      const p = Lp[1];
+      cx.fillStyle = OUT; cx.beginPath(); cx.arc(p[0], p[1], 2.9, 0, 7); cx.fill();
+      cx.fillStyle = PAL.silv; cx.beginPath(); cx.arc(p[0], p[1], 2.1, 0, 7); cx.fill();
+      cx.fillStyle = PAL.gem; cx.beginPath(); cx.arc(p[0] + .2, p[1] - .2, 1, 0, 7); cx.fill();
+    }
     cx.restore();
   }
 
   // ---------------------------------------------------------------------------------------------
-  // FACE + front hair + Valkyrie circlet (replaces the old storm headpiece; same name / call site)
+  // FACE + front hair + storm band (redesign; same name / call site)
+  // Sharp, confident face: glowing slit-pupil eye with a flicked lash, hard brow, a cyan lightning mark on the cheek, a smirk.
+  // Hair: swept-back static-charged spikes, a forward fringe that ends in a lightning-bolt point, a pointed cheek lock.
   // Drawn over the shared head disc, in the head's rotated frame (x = forward, y = down).
   // ---------------------------------------------------------------------------------------------
   function drawStormHeadpiece(cx, S, t, white, V) {
     V = V || {};
-    const r = 5.6, eye = V.eye || 0, glow = V.glow || 0;
+    const r = 5.6, eye = V.eye || 0, glow = V.glow || 0, hot = !!V.hot;
     const blink = fract(t / 4.3) < .022;
     cx.save();
     cx.translate(S.head.x, S.head.y); cx.rotate(V.ha || 0);
     cx.lineJoin = 'round'; cx.lineCap = 'round';
     const skin = white ? '#fff' : PAL.skin;
 
-    // head silhouette + small nose (covers the shared visor)
+    // head: a smooth round face, no protruding nose bump (the nose is a tiny soft detail below)
     cx.fillStyle = OUT; cx.beginPath(); cx.arc(0, 0, r + OW, 0, 7); cx.fill();
-    cx.beginPath(); cx.arc(5.7, 1.1, 1 + OW, 0, 7); cx.fill();
     cx.fillStyle = skin; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-    cx.beginPath(); cx.arc(5.55, 1.1, 1.05, 0, 7); cx.fill();
 
     if(!white){
-      // blush + lips (proud, slightly smirking)
-      cx.fillStyle = PAL.blush; cx.beginPath(); cx.ellipse(2.3, 2.5, 1.9, 1.1, 0, 0, 7); cx.fill();
-      cx.strokeStyle = PAL.lip; cx.lineWidth = 1.05;
-      cx.beginPath(); cx.moveTo(2.1, 3.3); cx.quadraticCurveTo(3.4, 4, 4.8, 3.1); cx.stroke();
-      // bright icy-blue eye with a sharp upper lid
+      cx.fillStyle = 'rgba(244,150,170,.18)'; cx.beginPath(); cx.ellipse(1.6, 2.6, 1.3, .7, 0, 0, 7); cx.fill();   // very soft blush
+      // lips: small, full, a gentle smile
+      cx.fillStyle = PAL.lip; cx.beginPath(); cx.moveTo(2.6, 3.5); cx.quadraticCurveTo(3.6, 3.05, 4.6, 3.45); cx.quadraticCurveTo(3.7, 4.5, 2.6, 3.5); cx.fill();
+      cx.strokeStyle = 'rgba(120,40,60,.55)'; cx.lineWidth = .5; cx.beginPath(); cx.moveTo(2.6, 3.5); cx.quadraticCurveTo(3.6, 3.7, 4.6, 3.45); cx.stroke();
+      // eye: big, round and bright, with long lashes
       if(blink){
-        cx.strokeStyle = OUT; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(.9, -.5); cx.quadraticCurveTo(3, .3, 5, -.5); cx.stroke();
+        cx.strokeStyle = OUT; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(.8, -.2); cx.quadraticCurveTo(3.2, .9, 5.3, -.3); cx.stroke();
       }else{
         if(eye > .05){
           cx.globalCompositeOperation = 'lighter';
-          const hg = cx.createRadialGradient(3.4, -.3, 0, 3.4, -.3, 4.4);
-          hg.addColorStop(0, `rgba(160,250,255,${.8 * eye})`); hg.addColorStop(1, 'rgba(0,229,255,0)');
-          cx.fillStyle = hg; cx.beginPath(); cx.arc(3.4, -.3, 4.4, 0, 7); cx.fill();
+          const hg = cx.createRadialGradient(3.4, -.1, 0, 3.4, -.1, 5.2);
+          hg.addColorStop(0, 'rgba(160,250,255,' + (.85 * eye) + ')'); hg.addColorStop(1, 'rgba(0,229,255,0)');
+          cx.fillStyle = hg; cx.beginPath(); cx.arc(3.4, -.1, 5.2, 0, 7); cx.fill();
           cx.globalCompositeOperation = 'source-over';
         }
-        cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(3.1, -.3, 1.95, 1.5, -.12, 0, 7); cx.fill();
-        const ig = cx.createRadialGradient(3.5, -.4, 0, 3.5, -.3, 1.5);
-        ig.addColorStop(0, eye > .3 ? '#e8ffff' : '#aef6ff'); ig.addColorStop(1, '#14c4f0');
-        cx.fillStyle = ig; cx.beginPath(); cx.arc(3.5, -.3, 1.3, 0, 7); cx.fill();
-        cx.fillStyle = '#062c48'; cx.beginPath(); cx.arc(3.75, -.3, .55, 0, 7); cx.fill();
-        cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(3.95, -.8, .45, 0, 7); cx.fill();
-        cx.strokeStyle = OUT; cx.lineWidth = 1.25;   // fierce upper lid
-        cx.beginPath(); cx.moveTo(.7, -.9); cx.quadraticCurveTo(2.7, -2.5, 5.1, -1.2); cx.stroke();
+        cx.fillStyle = '#fbfeff'; cx.beginPath(); cx.ellipse(3.2, -.1, 2.15, 1.85, 0, 0, 7); cx.fill();
+        const ig = cx.createRadialGradient(3.5, -.4, 0, 3.5, -.1, 1.75);
+        ig.addColorStop(0, '#e6ffff'); ig.addColorStop(.4, eye > .3 ? '#aef6ff' : '#3fd2ff'); ig.addColorStop(1, '#1275e0');
+        cx.fillStyle = ig; cx.beginPath(); cx.arc(3.5, -.1, 1.6, 0, 7); cx.fill();
+        cx.fillStyle = '#06224a'; cx.beginPath(); cx.arc(3.6, -.1, .72, 0, 7); cx.fill();
+        cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(4.1, -.7, .55, 0, 7); cx.arc(3.0, .5, .27, 0, 7); cx.fill();
+        cx.strokeStyle = OUT; cx.lineWidth = 1.25;   // upper lash line, flicked up at the outer corner, plus two small lashes
+        cx.beginPath(); cx.moveTo(-.4, -1.5); cx.quadraticCurveTo(.7, -.7, 1.2, -1.2); cx.quadraticCurveTo(3.2, -2.9, 5.5, -1.0); cx.stroke();
+        cx.lineWidth = .7; cx.beginPath(); cx.moveTo(1.3, -1.2); cx.lineTo(.3, -2.2); cx.moveTo(2.0, -1.8); cx.lineTo(1.4, -3.0); cx.stroke();
       }
-      // brow: angled for a confident, fierce look (sharper during the ultimate)
-      cx.strokeStyle = '#8c9db6'; cx.lineWidth = 1 + .25 * eye;
-      cx.beginPath(); cx.moveTo(1.1, -2.7 - .3 * eye); cx.lineTo(5, -1.7 + .3 * eye); cx.stroke();
+      // thin, softly arched brow
+      cx.strokeStyle = '#1c3fa0'; cx.lineWidth = .85;
+      cx.beginPath(); cx.moveTo(.9, -2.9 - .2 * eye); cx.quadraticCurveTo(3.1, -4.3, 5.2, -2.7 + .2 * eye); cx.stroke();
     }
 
-    // front hair: cap over the crown, sweeping fringe, face-framing side lock
-    cx.beginPath(); cx.arc(0, 0, r + .55, -.63, 2.18, true);
-    cx.lineTo(-2.1, 4); cx.quadraticCurveTo(-3.2, .6, -.4, -.8); cx.quadraticCurveTo(1.2, -2.6, 4.1, -3.1); cx.lineTo(4.95, -3.65); cx.closePath();
+    // HAIR: brushed UP and back. A smooth hair mass on the head + one big rounded pompadour that rises from the hairline
+    // and sweeps up and back (rounded flow, no spikes). Storm-blue, lighter toward the front.
+    const fl = Math.sin(t * 3.1) * (.3 + .9 * Math.max(glow, eye));   // gentle sway, more in the storm
+    cx.beginPath(); cx.arc(0, 0, r + .55, -.5, 2.2, true);
+    cx.lineTo(-2.4, 4.2); cx.quadraticCurveTo(-3.3, .6, -.6, -1.0); cx.quadraticCurveTo(1.4, -2.5, 4.4, -3.2); cx.lineTo(5.3, -3.5); cx.closePath();
     if(white) cx.fillStyle = '#fff';
-    else{ const g = cx.createLinearGradient(-5, -5, 4, 2); g.addColorStop(0, PAL.hairBack); g.addColorStop(.5, PAL.hair); g.addColorStop(1, '#fbfdff'); cx.fillStyle = g; }
-    cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1.4; cx.stroke();
-    if(!white){
-      cx.strokeStyle = 'rgba(150,172,204,.6)'; cx.lineWidth = .7;
-      [[3.7, -2.9, -1.05], [4.3, -2.5, -1.35], [4.9, -2.2, -1.6]].forEach(([rr, a0, a1], i) => { cx.beginPath(); cx.arc(0, 0, rr + .5 - i * .1, -2.9 + i * .22, -1.0 - i * .05); cx.stroke(); });
-      cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = .9; cx.beginPath(); cx.arc(0, 0, 5.4, -2.3, -1.25); cx.stroke();
+    else{ const g = cx.createLinearGradient(-6, -5, 5, 0); g.addColorStop(0, PAL.hairNd); g.addColorStop(1, PAL.hairN); cx.fillStyle = g; }
+    cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1.3; cx.stroke();
+    const quiff = (k, cols) => {   // k scales the pompadour (1 = full)
+      cx.beginPath(); cx.moveTo(5.3, -3.0);
+      cx.bezierCurveTo(7.4, -6.2 * k, 5.6, -9.6 * k + fl * .4, .8, -9.4 * k + fl * .5);
+      cx.bezierCurveTo(-2.8, -9.2 * k, -6.2, -7.6 * k, -7.2, -3.6);
+      cx.bezierCurveTo(-4.6, -5.2, -1.4, -5.0, 1.8, -4.5); cx.quadraticCurveTo(3.8, -4.0, 5.3, -3.0); cx.closePath();
+      if(white) cx.fillStyle = '#fff';
+      else{ const g = cx.createLinearGradient(5, -4, -6, -9); g.addColorStop(0, cols[0]); g.addColorStop(.55, cols[1]); g.addColorStop(1, cols[2]); cx.fillStyle = g; }
+      cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1.2; cx.stroke();
+    };
+    // one flowing wave: rises over the forehead, crests, then sweeps back and flicks down at the tip (a back wave sits under it)
+    const wave = (d, cols, lw) => {
+      cx.beginPath(); cx.moveTo(d[0][0], d[0][1]);
+      for(let i = 1; i < d.length; i++){ const s = d[i]; cx.bezierCurveTo(s[0], s[1] + (s[6] ? fl * .3 : 0), s[2], s[3], s[4], s[5] + (s[6] ? fl * .6 : 0)); }
+      cx.closePath();
+      if(white) cx.fillStyle = '#fff';
+      else{ const g = cx.createLinearGradient(5, -4, -10, -8); g.addColorStop(0, cols[0]); g.addColorStop(.6, cols[1]); g.addColorStop(1, cols[2]); cx.fillStyle = g; }
+      cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = lw; cx.stroke();
+    };
+    wave([[-2.6, -4.2], [-4.2, -7.6, -8.2, -8.2, -11.2, -3.6, 1], [-8.4, -5.2, -5.8, -3.4, -4.2, -1.6]], ['#2a67e4', '#1f55d6', '#1741b8'], 1.1);
+    wave([[5.4, -3.0], [7.6, -7.0, 5.2, -11.2, .6, -10.4], [-3.4, -9.8, -7.2, -9.0, -10.6, -6.0, 1], [-7.0, -6.8, -3.8, -5.4, -.6, -4.8], [2.0, -4.5, 4.0, -4.0, 5.4, -3.0]], ['#7cc4ff', '#3b86f5', '#2358d2'], 1.2);
+    if(!white){   // brushed-back strand lines following the flow, plus a soft gloss
+      cx.lineWidth = .7; cx.lineCap = 'round';
+      [[4.6, -3.9, 5.4, -8.8, .2, -9.3, 'rgba(240,250,255,.85)'], [2.2, -4.6, 2.6, -8.0, -4.2, -8.1, 'rgba(200,232,255,.6)'], [-.2, -4.9, -.6, -6.8, -6.6, -6.9, 'rgba(160,208,255,.5)']].forEach(([x0, y0, c1x, c1y, x1, y1, col]) => {
+        cx.strokeStyle = col; cx.beginPath(); cx.moveTo(x0, y0); cx.quadraticCurveTo(c1x, c1y, x1, y1); cx.stroke();
+      });
     }
-    // side lock framing the cheek, cyan at the tip
-    const lock = [[-.6, .2], [1, 2.8], [.9, 6.6], [-.6, 7.3], [-2.4, 5.2], [-3.3, 1.4]];
-    cx.beginPath(); smooth(cx, lock, true);
-    if(white) cx.fillStyle = '#fff';
-    else{ const g = cx.createLinearGradient(0, 0, -1, 7.3); g.addColorStop(0, PAL.hair); g.addColorStop(.55, '#d7e7f7'); g.addColorStop(1, V.hot ? '#8cfaff' : PAL.cy); cx.fillStyle = g; }
-    cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1.2; cx.stroke();
-
-    // Valkyrie circlet: polished silver band + central ice-blue gem (visible over the hair)
-    cx.beginPath(); cx.arc(0, 0, 5.05, -1.08, -3.3, true);
-    cx.strokeStyle = OUT; cx.lineWidth = 2.7; cx.stroke();
-    cx.strokeStyle = white ? '#fff' : PAL.silv; cx.lineWidth = 1.4; cx.stroke();
-    if(!white){
-      cx.beginPath(); cx.arc(0, 0, 5.3, -1.0, -2.6, true); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = .5; cx.stroke();
-      [-1.62, -2.05, -2.5].forEach(a => { cx.fillStyle = PAL.gem; cx.beginPath(); cx.arc(5.05 * Math.cos(a), 5.05 * Math.sin(a), .5, 0, 7); cx.fill(); });
+    if(!white && (glow > .2 || eye > .2)){   // a bright cyan streak of lightning through the quiff in the storm
+      cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(120,245,255,' + Math.min(.9, .3 + Math.max(glow, eye)) + ')'; cx.lineWidth = 1.1;
+      cx.beginPath(); cx.moveTo(4, -5.4); cx.lineTo(2.6, -6.5); cx.lineTo(3, -7.3); cx.lineTo(-.4, -8.4); cx.stroke(); cx.globalCompositeOperation = 'source-over';
     }
-    gem(cx, 5.05 * Math.cos(-1.08), 5.05 * Math.sin(-1.08), 2, white, glow);
+    // a slim strand in front of the ear (keeps the face clear)
+    cx.beginPath(); smooth(cx, [[-.6, -.4], [.5, 1.4], [.2, 4.6], [-.5, 5.4], [-1.3, 3], [-1.6, .4]], true);
+    if(white) cx.fillStyle = '#fff'; else{ const g = cx.createLinearGradient(0, 0, -.4, 5.4); g.addColorStop(0, PAL.hairN); g.addColorStop(1, hot ? '#9bf0ff' : PAL.cy); cx.fillStyle = g; }
+    cx.fill(); cx.strokeStyle = OUT; cx.lineWidth = 1; cx.stroke();
     cx.restore();
   }
 

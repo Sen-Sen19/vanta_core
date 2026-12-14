@@ -1,0 +1,37 @@
+[33m180838c[m drudees
+ arena.js                        | 2764 [32m+++++++++++++[m[31m--[m
+ balance.js                      |    2 [32m+[m[31m-[m
+ body.js                         |   10 [32m+[m
+ characters/aftertaste/skills.js |    2 [32m+[m[31m-[m
+ characters/alaric/art.js        |   84 [32m+[m[31m-[m
+ characters/alaric/skills.js     |   12 [32m+[m[31m-[m
+ characters/bear/art.js          |   18 [32m+[m
+ characters/bear/skills.js       |   20 [32m+[m[31m-[m
+ characters/caliber/art.js       |    3 [32m+[m[31m-[m
+ characters/drudesse/art.js      |   58 [32m+[m[31m-[m
+ characters/drudesse/info.js     |    2 [32m+[m[31m-[m
+ characters/drudesse/skills.js   |   40 [32m+[m[31m-[m
+ characters/errata/art.js        |  157 [32m+[m[31m-[m
+ characters/errata/skills.js     |   59 [32m+[m[31m-[m
+ characters/fulminar/art.js      |  163 [32m+[m[31m-[m
+ characters/fulminar/fx.js       |    4 [32m+[m[31m-[m
+ characters/fulminar/skills.js   |    9 [32m+[m[31m-[m
+ characters/herobrine/art.js     |    1 [32m+[m
+ characters/miette/art.js        | 1421 [32m++++[m[31m----[m
+ characters/miette/skills.js     |   95 [32m+[m[31m-[m
+ characters/nethros/art.js       |  152 [32m+[m[31m-[m
+ characters/nethros/skills.js    |   55 [32m+[m[31m-[m
+ characters/toby/art.js          |  333 [32m+[m[31m-[m
+ characters/toby/info.js         |    2 [32m+[m[31m-[m
+ characters/toby/skills.js       |   66 [32m+[m[31m-[m
+ characters/umbra/art.js         |  377 [32m+[m[31m-[m
+ characters/umbra/skills.js      |   89 [32m+[m[31m-[m
+ characters/vaelion/art.js       |    9 [32m+[m[31m-[m
+ characters/zerathis/art.js      |    1 [32m+[m
+ controller.js                   |  100 [32m+[m[31m-[m
+ errata arena.js                 | 7254 [31m---------------------------------------[m
+ index.html                      |   14 [32m+[m[31m-[m
+ net.js                          |    9 [32m+[m[31m-[m
+ registry.js                     |   13 [32m+[m[31m-[m
+ style.css                       |    7 [32m+[m[31m-[m
+ 35 files changed, 4587 insertions(+), 8818 deletions(-)

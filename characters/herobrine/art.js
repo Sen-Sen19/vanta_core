@@ -485,6 +485,7 @@
     },
 
     // Block Strike projectile: the grass block (kind 2 = combo step 3) with a short fading trail. The break fragments are spawned in heroFx when it ends.
+    tiltShot:true,   // aimed basic shots: registry.js tilts the shot drawing along the real flight direction
     shot(cx, s, t){
       if(s.kind === 'bomb'){ tntBlock(cx, s.x, s.y, 24, 1, s.age, s.age / ((s.T || 1) + .3)); return; }   // TNT THROW (skill I): the primed TNT block, blinking faster as it flies
       const dir = Math.sign(s.vx) || 1;

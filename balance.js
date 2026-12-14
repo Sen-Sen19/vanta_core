@@ -22,8 +22,8 @@ const BAL = {
   alaric:     {ult:{dmg:1.4}},                                                    // Moonlight Barrage 99 -> 139 (60 s ult was the weakest)
   toby:       {I:{dmg:.85}, II:{dmg:1.3}, ult:{dmg:1.3}},                         // Stray Semi-Colon 26 -> 22 | Line Break 17 -> 22 | Syntax Error 66 -> 86
   herobrine:  {I:{dmg:.7}, II:{dmg:1.3}},                                         // TNT Minecart 73 -> 51 | Creative Mode props +30%
-  drudesse:   {basic:.55},                                                        // unfinished hero (basic only): basic 111/s -> 61/s
   vaelion:    {basic:.4}                                                          // feather combo (ranged, if every feather lands): ~132/s -> ~53/s
+  // drudesse: ranged wasp combo, tuned in her own skills.js (support: ~9/s if every wasp lands)
   // nethros: his kit was redesigned in this pass (Spectral Scythe, Soul Swarm) and is tuned in its own skills.js
 };
 const _balDone = new WeakSet();

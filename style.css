@@ -310,3 +310,8 @@ canvas.mdl{display:block;width:100%;height:100%;border-radius:inherit}
   .tile{padding:5px 4px 4px}
   .modes .lab{display:none}
 }
+/* ranged hero: aim knob that follows the thumb on the ATK button */
+#atkKnob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#fff,rgba(255,255,255,.55));box-shadow:0 0 10px rgba(255,255,255,.8),0 0 0 2px rgba(255,255,255,.7)}
+#atkBtn.aiming{box-shadow:0 0 0 3px rgba(255,255,255,.35),0 0 16px rgba(255,120,120,.7)}
+#atkBtn.aiming #atkKnob{opacity:1}
+#atkBtn.aiming:active{transform:none}

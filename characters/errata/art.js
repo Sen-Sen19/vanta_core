@@ -2,7 +2,8 @@
 // A human woman (NOT a shadow figure): visible face, black hair with a cyan glitch streak, black futuristic jacket / bodysuit / boots,
 // and glitch effects all over her: an RGB-split ghost of her whole body, scan-line tears, pixel dropouts, rising data bits and a stepped,
 // pixelated coat hem. The glitch gets stronger when she attacks, gets hit, rewinds, blinks and during SYSTEM OVERRIDE.
-// Poses are for the new kit (see skills.js): 4-step Frame Skip combo, Packet Burst aim, Rewind, Corrupted Sector. The SYSTEM OVERRIDE pose is unchanged.
+// WEAPON: the NULL EDGE = TWO white, glitchy, semi-long DAGGERS, one in each hand, always held (idle too) (drawDagger): faint RGB-split fringe, jagged flicker, glitch slices, pixels dropping off, and a sweep ribbon behind the near one while she attacks.
+// Poses (see skills.js): DAGGER combo (right hack / left backhand / double slam / cross skip), NULL SLASH (hold: raise + load, then cut), Skip Frame, Access Violation, SYSTEM OVERRIDE (arms up, legs keep running so she can move while she casts).
 // Uses the shared ragdoll (body.js) through hooks only: body, colors, torso, foot, behind, front, pose, air, hurt, spring, attack, shot.
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -109,7 +110,63 @@
     if(plate) poly(cx, [s.x - 4.2, s.y - 1.4, s.x + .8, s.y - 4, s.x + 5.2, s.y - 1.4, s.x + 3.8, s.y + 2.2, s.x - 2.4, s.y + 3], PAL.cloth2, PAL.cyan, .7, 1);
   }
 
-  const farFrontOf = f => { const A = f.A; return !!(f.atk > 0 && A && ((A.skill === 'packet' || A.skill === 'rewind') || (!A.skill && A.step === 1))); };
+  const farFrontOf = f => { const A = f.A; return !!(f.atk > 0 && A && ((!A.skill || A.skill === 'packet' || A.skill === 'rewind' || A.skill === 'nullslash' || A.skill === 'accessviol'))); };
+
+  // ---- THE NULL EDGE: a blade of unstable data in her near hand ----
+  const bladeOn = f => { const A = f.A; return !!(f.atk > 0 && A && ((!A.skill && !A.isEcho) || A.skill === 'nullslash')); };
+  // TWO DAGGERS (white, glitchy, semi long): one in each hand, ALWAYS held (idle too). Attacking only makes them longer and adds the sweep ribbon of the near one.
+  function drawDagger(cx, f, S, t, which){
+    const near = which === 'N', arm = near ? S.aN : S.aF, dt = f._erDt || .016, on = bladeOn(f), key = near ? 'erAtk' : 'erAtkF';
+    f[key] = clamp((f[key] || 0) + (on ? dt * 14 : -dt * 5), 0, 1);                        // 0 = idle grip, 1 = attacking
+    const at = f[key], tk = near ? 'erTr' : 'erTrF', tr = f[tk] || (f[tk] = []);
+    while(tr.length && t - tr[0].t > .2) tr.shift();
+    const h = arm.hand, e = arm.el; let dx = h.x - e.x, dy = h.y - e.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const th = -.6 * (1 - at), co = Math.cos(th), si = Math.sin(th), rx = dx * co - dy * si, ry = dx * si + dy * co; dx = rx; dy = ry;   // idle grip: the dagger points forward, not along the dangling forearm
+    const nx = -dy, ny = dx, k = near && f.ov && f.A && f.A.skill === 'nullslash' ? (f.ov.k || 0) : 0, Lb = (near ? 24 + 12 * at : 21 + 9 * at) + 16 * k;
+    const bx = h.x + dx * 2, by = h.y + dy * 2, tx = h.x + dx * (2 + Lb), ty = h.y + dy * (2 + Lb);
+    {
+      if(on && (!tr.length || tr[tr.length - 1].t !== t)){ tr.push({t, tx: f.x + tx * f.face, ty: f.y + ty, bx: f.x + (h.x + dx * 12) * f.face, by: f.y + h.y + dy * 12}); if(tr.length > 18) tr.shift(); }
+      // ribbon: the surface the dagger swept (white core, faint cyan / magenta fringe), only while she attacks
+      if(tr.length > 1){
+        cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round';
+        const L = (x, y) => [(x - f.x) * f.face, y - f.y], strong = f.A && f.A.skill === 'nullslash' ? 1.25 : 1;
+        for(let i = 1; i < tr.length; i++){
+          const a1 = tr[i - 1], b1 = tr[i], al = (1 - clamp((t - b1.t) / .2, 0, 1)) * strong;
+          if(Math.abs(b1.tx - a1.tx) + Math.abs(b1.ty - a1.ty) > 170) continue;
+          const A1 = L(a1.bx, a1.by), A2 = L(a1.tx, a1.ty), B1 = L(b1.bx, b1.by), B2 = L(b1.tx, b1.ty);
+          cx.fillStyle = 'rgba(255,255,255,' + (al * .2) + ')'; cx.beginPath(); cx.moveTo(A1[0], A1[1]); cx.lineTo(A2[0], A2[1]); cx.lineTo(B2[0], B2[1]); cx.lineTo(B1[0], B1[1]); cx.closePath(); cx.fill();
+          cx.strokeStyle = 'rgba(255,60,210,' + (al * .55) + ')'; cx.lineWidth = 2 * al + .4; cx.beginPath(); cx.moveTo(A2[0] + 1.5, A2[1]); cx.lineTo(B2[0] + 1.5, B2[1]); cx.stroke();
+          cx.strokeStyle = 'rgba(0,240,255,' + (al * .55) + ')'; cx.lineWidth = 2 * al + .4; cx.beginPath(); cx.moveTo(A2[0] - 1.5, A2[1]); cx.lineTo(B2[0] - 1.5, B2[1]); cx.stroke();
+          cx.strokeStyle = 'rgba(255,255,255,' + (al * .95) + ')'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(A2[0], A2[1]); cx.lineTo(B2[0], B2[1]); cx.stroke();
+        }
+        cx.restore();
+      }
+    }
+    const sd = near ? 0 : 50, jig = Math.floor(t * 22) + sd, M = 6;
+    const poly = (ox, oy, col, al, wk) => {   // the dagger: a short guard end and a pointed tip, with a jagged flickering edge
+      cx.fillStyle = col; cx.globalAlpha = al; cx.beginPath();
+      for(let j = 0; j <= M; j++){ const u = j / M, hw = (2.7 * (1 - Math.pow(u, 1.7)) + .25) * wk * (1 + (hash(jig + j * 1.7) - .5) * .5); cx[j ? 'lineTo' : 'moveTo'](bx + dx * Lb * u + ox + nx * hw, by + dy * Lb * u + oy + ny * hw); }
+      for(let j = M; j >= 0; j--){ const u = j / M, hw = (2.7 * (1 - Math.pow(u, 1.7)) + .25) * wk * (1 + (hash(jig + j * 2.9 + 40) - .5) * .5); cx.lineTo(bx + dx * Lb * u + ox - nx * hw, by + dy * Lb * u + oy - ny * hw); }
+      cx.closePath(); cx.fill(); cx.globalAlpha = 1;
+    };
+    cx.save(); cx.globalCompositeOperation = 'lighter';
+    const gr = 6 + 10 * k + 3 * at, g = cx.createRadialGradient(tx, ty, 0, tx, ty, gr); g.addColorStop(0, 'rgba(255,255,255,' + (.3 + .35 * at + .3 * k) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(tx, ty, gr, 0, 7); cx.fill();                  // soft white glow at the tip
+    poly(1.3, .7, '#ff3cd2', .4, 1.1); poly(-1.3, -.7, '#00f0ff', .4, 1.1);                  // RGB-split fringe (faint, so the dagger still reads WHITE)
+    cx.restore();
+    poly(0, 0, '#ffffff', .97, .85);                                                          // the white blade
+    ln(cx, bx + dx * 2, by + dy * 2, bx + dx * Lb * .85, by + dy * Lb * .85, 'rgba(190,225,255,1)', .6, .55);   // faint steel-blue spine
+    if(hash(Math.floor(t * 9) + sd + 3.1) > .7){   // GLITCH SLICE: a piece of the dagger jumps sideways for a moment
+      const u0 = .2 + hash(Math.floor(t * 9) + sd) * .4, u1 = u0 + .28, o = (hash(Math.floor(t * 9) + sd + 7) > .5 ? 1 : -1) * 3;
+      ln(cx, bx + dx * Lb * u0 + nx * o, by + dy * Lb * u0 + ny * o, bx + dx * Lb * u1 + nx * o, by + dy * Lb * u1 + ny * o, '#ffffff', 1.5, .85);
+      ln(cx, bx + dx * Lb * u0 + nx * o * 1.8, by + dy * Lb * u0 + ny * o * 1.8, bx + dx * Lb * u1 + nx * o * 1.8, by + dy * Lb * u1 + ny * o * 1.8, o > 0 ? PAL.cyan : PAL.mag, 1, .6);
+    }
+    ln(cx, bx - nx * 3, by - ny * 3, bx + nx * 3, by + ny * 3, '#ffffff', 1.5, .95);          // small crossguard
+    for(let i = 0; i < 3; i++){                                                              // white pixels dropping off the edge
+      const ph = fr(t * 2.2 + i * .33 + sd), u = hash(i * 3.3 + Math.floor(t * 2.2 + i * .33 + sd)), sg = i % 2 ? 1 : -1;
+      rc(cx, bx + dx * Lb * u + nx * ph * 7 * sg - .7, by + dy * Lb * u + ny * ph * 7 * sg - .7 + ph * 5, 1.5, 1.5, i === 1 ? PAL.cyan : '#ffffff', (1 - ph) * .8);
+    }
+  }
   Characters.art('errata', {
     body: {
       head: {r: 5.6}, torso: {len: 15, w: 8}, uArm: {len: 11, w: 3.6}, fArm: {len: 11, w: 3.2}, hand: {r: 2.5},
@@ -237,7 +294,9 @@
       if(A.skill === 'sysoverride') return p > .55 ? {k:1000, d:50} : {k:240, d:24};   // (unchanged) slow raise, hard snap out
       if(A.skill === 'rewind') return p > .6 ? {k:1100, d:55} : {k:300, d:26};
       if(A.skill === 'corruptedsector') return p > .45 && p < .78 ? {k:1000, d:55} : {k:280, d:26};
-      if(A.skill === 'packet') return {k:420, d:30};
+      if(A.skill === 'packet' || A.skill === 'accessviol') return {k:420, d:30};
+      if(A.skill === 'nullslash') return A.ovrec ? {k:1100, d:54} : {k:380, d:28};
+      if(A.skill === 'skipframe') return {k:900, d:46};
       return p > .2 && p < .78 ? {k:1100, d:58} : {k:300, d:26};
     },
 
@@ -248,8 +307,7 @@
         tg.aN = K(p, [[0, G0.aN], [.45, 2.95], [.65, 3.0], [.8, 1.7], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.45, .15], [.65, .12], [.8, .1], [1, G0.eN]]);
         tg.aF = K(p, [[0, G0.aF], [.45, 2.75], [.65, 2.85], [.8, 1.5], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.45, .2], [.65, .15], [.8, .1], [1, G0.eF]]);
         tg.lean = K(p, [[0, G0.lean], [.45, -.25], [.65, -.3], [.8, .15], [1, G0.lean]]); tg.head = -tg.lean * .4;
-        tg.tN = .3; tg.kN = .4; tg.tF = -.3; tg.kF = .35;
-        return;
+        return;   // (legs are left alone on purpose: she can WALK and JUMP while she casts, so the run / air legs keep playing)
       }
       // SKILL I - REWIND: arms cross over the chest while she records, then snap open as reality rewinds
       if(A.skill === 'rewind'){
@@ -268,37 +326,49 @@
         tg.tF = K(p, [[0, G0.tF], [.7, -.5], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.7, .5], [1, G0.kF]]);
         return;
       }
-      // HELD KEY - PACKET BURST: a two-handed aim along f.A.aimEl (set by arena.js fanAim), wide planted stance
-      if(A.skill === 'packet'){
+      // HELD KEY - NULL SLASH: the blade is raised overhead and loaded (she leans back and bends her knees deeper the fuller it is), then it comes DOWN in a hard forward cut
+      if(A.skill === 'nullslash'){
+        const k = A.ovk || 0, up = clamp(1.55 + (A.aimEl || 0), .35, 2.95);   // up = the arm angle that points along the AIM (any direction)
+        if(A.ovrec){ tg.aN = clamp(up + .1, .3, 3.05); tg.eN = .05; tg.aF = -.5; tg.eF = .9; tg.lean = .4; tg.head = -.15; tg.tN = .9; tg.kN = .5; tg.tF = -.7; tg.kF = .3; return; }   // the blade ends on the cut line
+        tg.aN = clamp(up + .7 + .2 * k, .4, 3.05); tg.eN = .45; tg.aF = .75; tg.eF = 1.9; tg.lean = -.1 - .14 * k; tg.head = .08; tg.tN = .45 + .25 * k; tg.kN = .55 + .45 * k; tg.tF = -.4; tg.kF = .5 + .3 * k;   // blade cocked back over the aim line
+        return;
+      }
+      // SKILL I - SKIP FRAME: a low forward dash, arms swept back
+      if(A.skill === 'skipframe'){
+        tg.aN = -.9; tg.eN = .5; tg.aF = -.7; tg.eF = .6; tg.lean = .5; tg.head = -.2; tg.tN = 1.1; tg.kN = .3; tg.tF = -.9; tg.kF = .9;
+        return;
+      }
+      if(A.skill === 'packet' || A.skill === 'accessviol'){   // two-handed aim along f.A.aimEl (Access Violation sets it when it fires; Packet Burst's arena code did too)
         const up = clamp(1.55 + (A.aimEl || 0), .4, 2.9);
         tg.aN = up; tg.eN = .1; tg.aF = up * .85; tg.eF = .9;
         tg.lean = .2; tg.head = -.1; tg.tN = .5; tg.kN = .3; tg.tF = -.45; tg.kF = .25;
         return;
       }
       if(A.skill) return;   // any other skill: keep the pose the movement code gives
-      // BASIC - FRAME SKIP COMBO
+      // BASIC - NULL EDGE COMBO: the blade is the near arm's forearm line (angles: 0 = hanging down, 1.57 = forward, 3 = overhead)
       const step = A.step || 0;
-      if(step === 0){          // left jab
-        tg.aN = K(p, [[0, G0.aN], [.2, -.35], [.38, -.5], [.52, 1.6], [.72, 1.5], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.2, 1.2], [.38, 1.5], [.52, .08], [.72, .1], [1, G0.eN]]);
-        tg.aF = K(p, [[0, G0.aF], [.38, .55], [.6, .5], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.38, 1.9], [.6, 1.9], [1, G0.eF]]);
-        tg.lean = K(p, [[0, G0.lean], [.38, -.08], [.52, .26], [.75, .22], [1, G0.lean]]);
-        tg.tN = K(p, [[0, G0.tN], [.38, .32], [.6, .3], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.38, .6], [.6, .3], [1, G0.kN]]);
-        tg.tF = K(p, [[0, G0.tF], [.38, -.32], [.6, -.22], [1, G0.tF]]); tg.kF = G0.kF;
-      }else if(step === 1){    // right cross
-        tg.aF = K(p, [[0, G0.aF], [.2, -.6], [.38, -.9], [.52, 1.62], [.72, 1.5], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.2, 1.0], [.38, 1.3], [.52, .06], [.72, .1], [1, G0.eF]]);
-        tg.aN = K(p, [[0, G0.aN], [.38, .6], [.6, .55], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.38, 1.9], [.6, 1.9], [1, G0.eN]]);
-        tg.lean = K(p, [[0, G0.lean], [.38, -.14], [.52, .32], [.75, .28], [1, G0.lean]]);
-        tg.tN = K(p, [[0, G0.tN], [.38, .3], [.6, .3], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.6, .3], [1, G0.kN]]);
-        tg.tF = K(p, [[0, G0.tF], [.38, -.3], [.6, -.3], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.6, .25], [1, G0.kF]]);
-      }else if(step === 2){    // low sweep kick with the near leg
-        tg.tN = K(p, [[0, G0.tN], [.3, -.5], [.5, 1.45], [.7, 1.3], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.3, 1.1], [.5, .15], [.7, .2], [1, G0.kN]]);
-        tg.tF = K(p, [[0, G0.tF], [.3, -.1], [.5, -.15], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.5, .5], [1, G0.kF]]);
-        tg.lean = K(p, [[0, G0.lean], [.3, .0], [.5, -.2], [1, G0.lean]]);
-        tg.aN = K(p, [[0, G0.aN], [.5, -.7], [1, G0.aN]]); tg.eN = .6; tg.aF = K(p, [[0, G0.aF], [.5, 1.2], [1, G0.aF]]); tg.eF = .6;
-      }else{                   // FRAME SKIP: crouch, skip forward, palm strike at head height
-        tg.aN = K(p, [[0, G0.aN], [.2, -.4], [.38, -.7], [.5, 1.75], [.72, 1.7], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.38, 1.4], [.5, .05], [.72, .08], [1, G0.eN]]);
-        tg.aF = K(p, [[0, G0.aF], [.38, .6], [.5, -.5], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.5, 1.2], [1, G0.eF]]);
-        tg.lean = K(p, [[0, G0.lean], [.38, .0], [.5, .52], [.75, .45], [1, G0.lean]]);
+      if(step === 0){          // HIT 1 - RIGHT DAGGER HACK: the arm goes all the way up and back, the whole body winds up, then the dagger is thrown down and across in one huge diagonal and she throws her weight into it
+        tg.aN = K(p, [[0, G0.aN], [.14, 2.7], [.26, 3.1], [.34, 1.5], [.44, .5], [.56, .15], [.8, .35], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.26, .2], [.34, .05], [.56, .1], [1, G0.eN]]);
+        tg.aF = K(p, [[0, G0.aF], [.26, .9], [.44, -.7], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.26, 1.4], [.44, .5], [1, G0.eF]]);
+        tg.lean = K(p, [[0, G0.lean], [.22, -.32], [.34, .1], [.44, .62], [.7, .5], [1, G0.lean]]);
+        tg.tN = K(p, [[0, G0.tN], [.26, 0], [.4, .9], [.7, .7], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.26, .35], [.4, .9], [.7, .6], [1, G0.kN]]);
+        tg.tF = K(p, [[0, G0.tF], [.26, -.4], [.4, -.75], [.7, -.55], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.4, .4], [1, G0.kF]]);
+      }else if(step === 1){    // HIT 2 - LEFT DAGGER BACKHAND: the far arm is thrown far back, then rips forward and up through the enemy; the right arm swings back to balance it
+        tg.aF = K(p, [[0, G0.aF], [.14, -.9], [.26, -1.4], [.34, .8], [.44, 1.9], [.56, 2.4], [.8, 1.2], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.26, .6], [.34, .15], [.56, .1], [1, G0.eF]]);
+        tg.aN = K(p, [[0, G0.aN], [.26, 1.2], [.5, -.5], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.26, 1.4], [.5, .6], [1, G0.eN]]);
+        tg.lean = K(p, [[0, G0.lean], [.26, .3], [.38, -.12], [.56, -.2], [1, G0.lean]]);
+        tg.tN = K(p, [[0, G0.tN], [.26, .5], [.4, .3], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.26, .8], [.4, .35], [1, G0.kN]]);
+        tg.tF = K(p, [[0, G0.tF], [.26, -.5], [.4, -.3], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.26, .5], [1, G0.kF]]);
+      }else if(step === 2){    // HIT 3 - DOUBLE SLAM: both daggers go high overhead, she hangs there for a beat, then crouches and brings both down together in an X
+        tg.aN = K(p, [[0, G0.aN], [.2, 2.9], [.34, 3.1], [.44, 1.3], [.52, .6], [.8, .5], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.34, .15], [.44, .05], [.8, .2], [1, G0.eN]]);
+        tg.aF = K(p, [[0, G0.aF], [.2, 2.7], [.34, 3.0], [.44, 1.2], [.52, .5], [.8, .4], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.34, .15], [.44, .05], [.8, .2], [1, G0.eF]]);
+        tg.lean = K(p, [[0, G0.lean], [.34, -.4], [.46, .7], [.8, .6], [1, G0.lean]]);
+        tg.tN = K(p, [[0, G0.tN], [.34, .1], [.46, 1.0], [.8, .85], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.34, .2], [.46, 1.1], [.8, .9], [1, G0.kN]]);
+        tg.tF = K(p, [[0, G0.tF], [.34, -.3], [.46, -.7], [.8, -.6], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.46, .5], [1, G0.kF]]);
+      }else{                   // CROSS SKIP: crouch with the blade low behind, skip forward in a rising cut, then chop down through the same spot (an X)
+        tg.aN = K(p, [[0, G0.aN], [.2, -.5], [.38, -.75], [.5, 2.6], [.6, 3.0], [.72, .55], [.85, .75], [1, G0.aN]]); tg.eN = K(p, [[0, G0.eN], [.38, .9], [.5, .1], [.6, .25], [.72, .1], [1, G0.eN]]);
+        tg.aF = K(p, [[0, G0.aF], [.38, -.8], [.5, .5], [1, G0.aF]]); tg.eF = K(p, [[0, G0.eF], [.5, 1.2], [1, G0.eF]]);
+        tg.lean = K(p, [[0, G0.lean], [.38, .0], [.5, .5], [.72, .62], [.85, .42], [1, G0.lean]]);
         tg.tN = K(p, [[0, G0.tN], [.38, .5], [.5, .9], [.75, .8], [1, G0.tN]]); tg.kN = K(p, [[0, G0.kN], [.38, .9], [.5, .5], [.75, .5], [1, G0.kN]]);
         tg.tF = K(p, [[0, G0.tF], [.38, -.4], [.5, -.7], [.75, -.6], [1, G0.tF]]); tg.kF = K(p, [[0, G0.kF], [.5, .15], [1, G0.kF]]);
       }
@@ -307,7 +377,7 @@
 
     // BEHIND: ghosts, afterimages, blink streak, hair, data bits (all behind the body)
     behind(cx, f, t, S, P){
-      const dt = f._erT != null ? clamp(t - f._erT, 0, .05) : .016; f._erT = t;
+      const dt = f._erT != null ? clamp(t - f._erT, 0, .05) : .016; f._erT = t; f._erDt = dt;
       f._erHand = {N:{x: f.x + S.aN.hand.x * f.face, y: f.y + S.aN.hand.y}, F:{x: f.x + S.aF.hand.x * f.face, y: f.y + S.aF.hand.y}};   // arena.js (Packet Burst) fires from here
       const v = vis(f, t, dt), gi = v.gi; CUR = v;
       const ga = Math.max(gAmt(t, 1, gi), gAmt(t, 2, gi) * .8), sg = gSgn(t, 1);
@@ -328,6 +398,7 @@
         for(let i = 0; i < 7; i++){ const y = -8 - i * 6.5 + (hash(i * 7 + Math.floor(t * 30)) - .5) * 3; rc(cx, Math.min(0, lx), y, Math.abs(lx), 1.6, i % 2 ? PAL.mag : PAL.cyan, .55 * k); }
       }
       hairBack(cx, f, S, v, t);
+      if(!farFrontOf(f)) drawDagger(cx, f, S, t, 'F');   // the far-hand dagger while her far arm is behind her body (the near one is drawn in front())
       // data bits drifting up behind her back (tiny binary digits drawn as pixels, a pure function of time)
       if(!v.white) for(let i = 0; i < 6; i++){
         const ph = fr(t * .55 + i / 6), x = S.pel.x - 8 - (i % 3) * 3.4 + Math.sin(t * 2 + i) * 1.2, y = S.pel.y - 2 - ph * 44, al = Math.sin(Math.PI * ph) * (.35 + .35 * gi), col = i % 3 === 0 ? PAL.mag : PAL.cyan;
@@ -360,6 +431,23 @@
         cx.fillStyle = g; cx.beginPath(); cx.arc(h.x, h.y, 9, 0, 7); cx.fill();
         cx.save(); cx.setLineDash([5, 6]); cx.lineDashOffset = -t * 60; cx.strokeStyle = 'rgba(0,240,255,.35)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(h.x, h.y); cx.lineTo(h.x + ax * 190, h.y + ay * 190); cx.stroke(); cx.restore();
       }
+      // THE NULL EDGE (basic combo + held key): blade, sweep ribbon, pixels
+      if(farFrontOf(f)) drawDagger(cx, f, S, t, 'F');   // far dagger in front while that arm is drawn in front
+      drawDagger(cx, f, S, t, 'N');   // the near dagger
+      // NULL SLASH loading: a box in front of her shows exactly where the cut will land (it grows with the charge); at a full charge it flashes white / magenta and turns into an X
+      if(f.ov && f.A && f.A.skill === 'nullslash' && !f.A.ovrec && f.K && f.K.hold){
+        const d = f.K.hold, k = f.ov.k || 0, full = k >= 1, pu = .5 + .5 * Math.sin(t * 30), reach = d.r0 + (d.r1 - d.r0) * k, hh = d.h0 + (d.h1 - d.h0) * k, y0 = -26;
+        cx.save(); cx.globalCompositeOperation = 'lighter';
+        const ea = f.erAim, la = ea ? Math.atan2(ea.y, ea.x * f.face) : 0; cx.translate(0, y0); cx.rotate(la); cx.translate(0, -y0);   // the box turns to the aim (local space is flipped by face, so x is multiplied by it)
+        cx.fillStyle = full ? 'rgba(255,60,210,' + (.07 + .06 * pu) + ')' : 'rgba(0,240,255,' + (.04 + .07 * k) + ')'; cx.fillRect(0, y0 - hh, reach, hh * 2);
+        cx.setLineDash([5, 5]); cx.lineDashOffset = -t * 50; cx.lineWidth = 1.3; cx.strokeStyle = full ? (pu > .5 ? '#ffffff' : PAL.mag) : 'rgba(0,240,255,' + (.35 + .45 * k) + ')'; cx.strokeRect(.5, y0 - hh, reach, hh * 2);
+        cx.setLineDash([]); cx.strokeStyle = full ? '#ffffff' : 'rgba(255,60,210,' + (.4 + .5 * k) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(reach, y0 - hh); cx.lineTo(reach, y0 + hh); cx.stroke();   // the far edge: where the cut ends
+        if(full){ cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(reach * .35, y0 - hh); cx.lineTo(reach, y0 + hh); cx.moveTo(reach * .35, y0 + hh); cx.lineTo(reach, y0 - hh); cx.stroke(); }
+        cx.restore();
+        const bx = S.pel.x - 12, by = S.pel.y - 56, n = 8;                                  // the load bar over her head
+        rc(cx, bx - 1, by - 1, n * 3 + 1, 5, '#000', .55);
+        for(let i = 0; i < n; i++) if(i < Math.floor(k * n + .001) || full) rc(cx, bx + i * 3, by, 2, 3, full ? (pu > .5 ? '#fff' : PAL.mag) : (i % 2 ? PAL.cyan : PAL.mag), .95);
+      }
       // REWIND recording: a thin ring of tick marks turns around her chest while the mark is set
       if(f.rw){
         const cxp = S.pel.x + 2, cyp = S.pel.y - 10, a0 = t * 3;
@@ -370,6 +458,15 @@
 
     // PACKET BURST bolt: a white core with a cyan and a magenta channel slightly out of line
     shot(cx, s, t){
+      if(s.kind === 'accessviol'){            // ACCESS VIOLATION: a small error window (magenta title bar, white X) with RGB-split echoes
+        const a = Math.atan2(s.vy || 0, s.vx || 1), j = Math.sin(t * 70 + s.x * .1) * 1.6;
+        cx.save(); cx.translate(s.x, s.y); cx.rotate(a * .15);
+        cx.fillStyle = 'rgba(0,240,255,.55)'; cx.fillRect(-9 - j, -7, 18, 14); cx.fillStyle = 'rgba(255,60,210,.55)'; cx.fillRect(-9 + j, -7, 18, 14);
+        cx.fillStyle = '#1a0620'; cx.fillRect(-8, -6, 16, 12); cx.fillStyle = '#ff3cd2'; cx.fillRect(-8, -6, 16, 4);
+        cx.strokeStyle = '#ffffff'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(3, 5); cx.moveTo(3, 0); cx.lineTo(-3, 5); cx.stroke();
+        cx.fillStyle = 'rgba(255,60,210,.5)'; cx.fillRect(-26, -1.5 + j, 16, 3); cx.fillStyle = 'rgba(0,240,255,.5)'; cx.fillRect(-22, -.5 - j, 12, 2);
+        cx.restore(); return;
+      }
       const a = Math.atan2(s.vy || 0, s.vx || 1), j = Math.sin(t * 90 + s.x * .1) * 1.2;
       cx.save(); cx.translate(s.x, s.y); cx.rotate(a);
       cx.fillStyle = 'rgba(255,60,210,.65)'; cx.fillRect(-17, -2.2 + j, 17, 3);

@@ -448,25 +448,15 @@
     if(!W){ const q = L[1].pts[7]; flower(cx, q.x + .8, q.y, 1.3, IVORY, GOLD_L); const q2 = L[0].pts[10]; leaf(cx, q2.x, q2.y, q2.x - 3, q2.y + 2.4, 1, '#3fae6a', .6); }
   }
 
-  function comboFx(cx, f, S){                          // nature magic that follows each combo hit
-    const A = f.A; if(!(f.atk > 0) || !A || A.step == null || f.stun > 0) return;
-    const p = clamp(1 - f.atk / A.time, 0, 1), st = A.step, from = st === 3 ? .48 : .34;
-    const k = (p - from) / (.9 - from); if(k <= 0 || k >= 1) return;
-    const h = st === 1 ? S.aF.hand : S.aN.hand;
-    cx.save(); cx.globalAlpha = 1 - k * k;
-    if(st < 3){                                           // crescent of petals (1), leaves (2) or a rising green arc (3)
-      const x = st === 2 ? S.sh.x + 4 : h.x - 4, y = st === 2 ? S.sh.y + 2 : h.y, r = (st === 2 ? 17 : 11) + k * 6;
-      const a0 = st === 2 ? 1.2 : -1.1, a1 = st === 2 ? -1.4 : 1.1;
-      cx.strokeStyle = st === 0 ? '#ffa6c8' : EMER; cx.lineWidth = 2.6 * (1 - k) + .4; cx.lineCap = 'round';
-      cx.beginPath(); cx.arc(x, y, r, a0, a1, a1 < a0); cx.stroke();
-      for(let i = 0; i < 5; i++){ const a = a0 + (a1 - a0) * i / 4, qx = x + Math.cos(a) * (r + 2), qy = y + Math.sin(a) * (r + 2);
-        leaf(cx, qx, qy, qx + Math.cos(a + .7) * 5, qy + Math.sin(a + .7) * 5, 1.7, st === 0 ? '#ffd9e8' : '#3fae6a', .4); }
-    } else {                                              // finisher: a big lotus blooms in front of her hands + flying petals
-      const x = h.x + 9, y = h.y;
-      lotus(cx, x, y, 1.2 + k * 1.5, k * 1.4, false);
-      for(let i = 0; i < 9; i++){ const a = i * .698, r = 10 + k * 22, qx = x + Math.cos(a) * r, qy = y + Math.sin(a) * r;
-        leaf(cx, qx, qy, qx + Math.cos(a) * 5, qy + Math.sin(a) * 5, 1.8, i % 2 ? '#ffa6c8' : GOLD_L, .4); }
-    }
+  function comboFx(cx, f, S){                          // the orb gathers green energy, then bursts as the wasps leave
+    const A = f.A; if(!(f.atk > 0) || !A || A.step == null || !A.shot || f.stun > 0) return;
+    const p = clamp(1 - f.atk / A.time, 0, 1), q = A.shot.p, x = S.sh.x + BLOSSOM_X, y = S.sh.y + BLOSSOM_Y + Math.sin(NOWT.t * 2.1) * 1.6, big = 1 + A.step * .22;
+    cx.save();
+    if(p < q){ const k = p / q; glow(cx, x, y, (6 + 9 * k) * big, 'rgba(70,240,150,A)', .75);
+      cx.fillStyle = '#b8ffd2'; for(let i = 0; i < 6; i++){ const a = i * 1.047 + NOWT.t * 9, r = (1 - k) * 18 * big + 3; cx.beginPath(); cx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.1, 0, 7); cx.fill(); } }
+    else{ const k = (p - q) / (1 - q); cx.globalAlpha = 1 - k; glow(cx, x, y, 16 * big, 'rgba(70,240,150,A)', .7);
+      cx.strokeStyle = EMER; cx.lineWidth = 2 * (1 - k) + .4; cx.beginPath(); cx.arc(x, y, (5 + k * 18) * big, 0, 7); cx.stroke();
+      if(A.step === 3) lotus(cx, x, y, 1 + k * 1.4, k * 1.4, false); }
     cx.restore();
   }
 
@@ -507,6 +497,34 @@
       holdLegs(tg, HOVER);
     },
     farFront: () => false,
+
+    shot(cx, w, t){                                        // a green energy wasp: glowing trail, buzzing wings, striped body, stinger
+      if(w.kind === 'lorb' || w.kind === 'lheal'){         // Skill I orbs
+        const r = w.r * (1 + Math.sin(t * 14) * .08);
+        glow(cx, w.x, w.y, r * 2.6, 'rgba(70,240,150,A)', .75);
+        cx.fillStyle = '#4dffa0'; cx.beginPath(); cx.arc(w.x, w.y, r, 0, 7); cx.fill();
+        cx.fillStyle = '#eafff2'; cx.beginPath(); cx.arc(w.x, w.y, r * .5, 0, 7); cx.fill();
+        cx.strokeStyle = GOLD_L; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(w.x, w.y, r * 1.45, r * .6, t * 6, 0, 7); cx.stroke();
+        return;
+      }
+      const tr = (w.w && w.w.tr) || [], an = Math.atan2(w.vy || 0, w.vx || 1), sc = w.r / 6;
+      cx.save(); cx.lineCap = 'round';
+      for(let i = 1; i <= tr.length; i++){ const a = tr[i - 1], b = i < tr.length ? tr[i] : [w.x, w.y], k = i / tr.length;
+        cx.strokeStyle = 'rgba(70,240,150,' + k * .55 + ')'; cx.lineWidth = .5 + k * 3.5 * sc; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke(); }
+      glow(cx, w.x, w.y, 14 * sc, 'rgba(80,255,160,A)', .65);
+      cx.translate(w.x, w.y); cx.rotate(an); if(Math.cos(an) < 0) cx.scale(1, -1); cx.scale(sc, sc);
+      const flap = Math.sin((w.age || 0) * 70) * .5;
+      cx.fillStyle = 'rgba(220,255,235,.7)';
+      [-.5, .1].forEach((o, i) => { cx.save(); cx.translate(0, -2); cx.rotate(-2 + o + flap); cx.beginPath(); cx.ellipse(5, 0, 5.5 - i, 2, 0, 0, 7); cx.fill(); cx.restore(); });
+      cx.fillStyle = '#4dffa0'; cx.beginPath(); cx.ellipse(-3, .5, 4.6, 2.6, -.15, 0, 7); cx.fill();
+      cx.strokeStyle = GREEN_D; cx.lineWidth = 1.1; [-4.2, -2].forEach(x => { cx.beginPath(); cx.moveTo(x, -1.7); cx.lineTo(x, 2.6); cx.stroke(); });
+      cx.fillStyle = '#d8ffe6'; cx.beginPath(); cx.arc(2.6, 0, 2.2, 0, 7); cx.fill();
+      cx.fillStyle = GOLD_L; cx.beginPath(); cx.moveTo(-7.2, .3); cx.lineTo(-10.5, 1.8); cx.lineTo(-7, 2); cx.closePath(); cx.fill();
+      cx.restore();
+    },
+    shotHit(s, o, G){                                      // green sting burst
+      for(let i = 0; i < 9; i++){ const a = i * .698 + Math.random(), v = 80 + Math.random() * 180; G.parts.push({x:s.x, y:s.y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:.35, col:i % 2 ? '#4dffa0' : '#e2c880'}); }
+    },
 
     // everything that sits behind her body
     behind(cx, f, t, S, P){
@@ -560,6 +578,8 @@
       sleeve(cx, A, M, W, false);
       head(cx, t, S, f, W);
       blossom(cx, t, S, M, W);
+      const orb = {x:f.x + f.face * (S.sh.x + BLOSSOM_X), y:f.y + S.sh.y + BLOSSOM_Y + Math.sin(t * 2.1) * 1.6};
+      f.handW = {N:orb, F:orb};                            // arena.js: the wasps leave from the orb
       comboFx(cx, f, S);
     }
   });

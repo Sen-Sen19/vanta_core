@@ -499,13 +499,19 @@
     farFront: () => false,
 
     shot(cx, w, t){                                        // a green energy wasp: glowing trail, buzzing wings, striped body, stinger
-      if(w.kind === 'lorb' || w.kind === 'lheal'){         // Skill I orbs
-        const r = w.r * (1 + Math.sin(t * 14) * .08);
-        glow(cx, w.x, w.y, r * 2.6, 'rgba(70,240,150,A)', .75);
+      if(w.kind === 'lorb' || w.kind === 'lheal'){         // Skill I orbs: ribbon trail, pulsing core, two orbiting fireflies
+        const r = w.r * (1 + Math.sin(t * 14) * .12), tl = w.tr || [];
+        cx.save(); cx.lineCap = 'round';
+        for(let i = 1; i <= tl.length; i++){ const a = tl[i - 1], b = i < tl.length ? tl[i] : [w.x, w.y], k = i / tl.length;
+          cx.strokeStyle = 'rgba(70,240,150,' + k * .6 + ')'; cx.lineWidth = k * r * 1.3; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke();
+          if(i % 3 === 0){ cx.fillStyle = 'rgba(255,240,180,' + k + ')'; cx.beginPath(); cx.arc(a[0] + Math.sin(t * 9 + i) * 7, a[1] + Math.cos(t * 7 + i) * 7, 1.6, 0, 7); cx.fill(); } }
+        glow(cx, w.x, w.y, r * 2.8, 'rgba(70,240,150,A)', .8);
         cx.fillStyle = '#4dffa0'; cx.beginPath(); cx.arc(w.x, w.y, r, 0, 7); cx.fill();
         cx.fillStyle = '#eafff2'; cx.beginPath(); cx.arc(w.x, w.y, r * .5, 0, 7); cx.fill();
-        cx.strokeStyle = GOLD_L; cx.lineWidth = 1; cx.beginPath(); cx.ellipse(w.x, w.y, r * 1.45, r * .6, t * 6, 0, 7); cx.stroke();
-        return;
+        cx.strokeStyle = GOLD_L; cx.lineWidth = 1;
+        [1, -1].forEach(s => { cx.beginPath(); cx.ellipse(w.x, w.y, r * 1.6, r * .55, t * 5 * s + s, 0, 7); cx.stroke();
+          cx.fillStyle = '#fff3bd'; cx.beginPath(); cx.arc(w.x + Math.cos(t * 11 * s) * r * 1.8, w.y + Math.sin(t * 11 * s) * r * 1.8, 2, 0, 7); cx.fill(); });
+        cx.restore(); return;
       }
       const tr = (w.w && w.w.tr) || [], an = Math.atan2(w.vy || 0, w.vx || 1), sc = w.r / 6;
       cx.save(); cx.lineCap = 'round';

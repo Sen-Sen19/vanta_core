@@ -466,6 +466,7 @@ function hurt(o, f){
   const s0 = f.src || (f.K ? f : null);
   if(o.aegis && o.aegis.on && s0 !== o && f.face === -o.face){ blockHit(o, f); return; }   // AEGIS STANCE planted: a blow coming from the front is blocked (nothing lands: no damage, no knockback, no stun)
   if(s0 && o.K.passive && (o.K.passive.kind === 'falseExistence' || o.K.passive.kind === 'errorCorrection') && falseExistence(o, s0, f)) return;   // hit an illusion: no damage, no knockback, nothing lands
+  if(G.th && !f.A.noBloom) bloomHit(o);
   let dmg = f.A.fixed != null ? f.A.fixed * (s0 && s0.mbT > 0 && s0.K.passive && s0.K.passive.kind === 'momentum' ? 1 + s0.K.passive.atk : 1) : (10 + f.c.hp / 40) * 2.2 * (1 - armOf(o) / 50) * f.A.dmg * (f.A.bleedBonus && o.bl > 0 ? f.A.bleedBonus : 1), shown = Math.round(dmg);   // A.fixed = a flat number (Final Curtain beast): no armor, but the Show Must Go On buff still counts   // bleedBonus = extra damage vs a bleeding (Wounded) enemy
   if(s0 && s0 !== o && s0.K.passive && s0.K.passive.kind === 'execute'){ const xb = executeBonus(o, s0.K.passive); if(xb > 0){ dmg *= 1 + xb; shown = Math.round(dmg); if(xb >= .1) for(let i = 0; i < 5; i++) G.parts.push({x:o.x + (Math.random() - .5) * 18, y:o.y - Math.random() * o.h, vx:(Math.random() - .5) * 200, vy:-60 - Math.random() * 120, life:.4, col:'#c0102a'}); } }   // DEATH'S EMBRACE (Nethros): more damage the lower the enemy HP is (every damage source goes through hurt)
   if(o.mbT > 0 && o.K.passive && o.K.passive.kind === 'momentum'){ dmg *= 1 - o.K.passive.def; shown = Math.round(dmg); }   // Performance buff: takes less damage
@@ -575,7 +576,7 @@ function ko(f){
       }
     }
   }
-  comboBreak(f); f._sb = null; f._cf = false; f._lv = false; f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.dk = null; f.sx = null; f.sxLast = -1; f.fwq = false; f.fw = null; f.alt = null; f.altCd = 0; f.altLock = false; f.rte = null; f.tfx = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.vmCd = 0; f.vmLock = false; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.veil = 0; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.pbt = null; f.pbImm = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null; f.wg = 0; f.wgRdy = false; f.wgKey = 0; f.gale = null; f.glCd = 0; f.glLock = false; f.ons = null; shackleFree(f);
+  comboBreak(f); f._sb = null; f._cf = false; f._lv = false; f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.atv = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.dk = null; f.sx = null; f.sxLast = -1; f.fwq = false; f.fw = null; f.alt = null; f.altCd = 0; f.altLock = false; f.rte = null; f.tfx = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.vmCd = 0; f.vmLock = false; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.veil = 0; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.pbt = null; f.pbImm = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null; f.wg = 0; f.wgRdy = false; f.wgKey = 0; f.gale = null; f.glCd = 0; f.glLock = false; f.ons = null; shackleFree(f);
   if(f.dead){ f.x = -5000; f.y = -5000; f.hp = 0; f.inv = 999; f.stun = 0; }   // eliminated: parked off-screen, skipped by everything
 }
 
@@ -632,7 +633,7 @@ function geStep(f, dt){   // THE GRAND ENTRANCE: wind-up (cancelled if he is hit
     }
   }else if(S.t >= d.recover) f.ge = null;
 }
-function nsStep(f, dt){   // NO STRINGS DETACHED: wind-up -> the string flies out (piercing) -> short hold -> retracts -> reconnects to his hand
+function pnsStep(f, dt){   // NO STRINGS DETACHED: wind-up -> the string flies out (piercing) -> short hold -> retracts -> reconnects to his hand
   const S = f.ns, d = S.d; S.t += dt;
   if(f.stun > 0 || f.capturedBy != null || f.frz > 0 || !f.A || f.A.skill !== 'nostrings'){ f.ns = null; return; }   // hit while casting: the string just snaps back to him
   if(S.ph === 'wind'){ if(S.t >= d.wind){ S.ph = 'out'; G.rings.push({x:S.px, y:S.py, life:.2}); } return; }
@@ -1028,6 +1029,12 @@ const SKILLS = {
     startSkillA(f, skillA(d, {time:d.windup + d.duration + .2, step:-1, windup:d.windup}));
     f.sc = {t:0, dir:f.face, d, target:null, hit:false};
   },
+  // RED QUAD (Bear skill II): he hops on his red quad bike and drives straight the way he is facing (see atvStep).
+  atv(f, o, d){
+    startSkillA(f, skillA(d, {time:d.dur + .2, step:-1}));
+    f.atv = {t:0, dir:f.face, d, hit:[], roll:0};
+    bloomFx(f.x, f.y - 10, '#e9d9a8', 16, 180);
+  },
   // SLAUGHTERHOUSE: needs the enemy CLOSE (d.grab px, see CAN below). If they are too far it does not cast at all (no cooldown spent).
   // Order: the hook chain flies out and wraps the enemy (d.deploy s), drags them in front of him (d.pull s), then he chops and bites them for d.duration s.
   // d.hits = damage beats {p = when (0..1 of the whole animation, same timing as the poses in art.js), dmg = damage multiplier}. At the end he heals d.heal x max HP.
@@ -1182,7 +1189,7 @@ const SKILLS = {
     f.ice = {ph:'cast', t:0, d, acc:{}};
   },
   // NO STRINGS DETACHED (Pellorin I): the string is cut from his hand (it stays on the puppet), the puppet shoots it along the aim, it PIERCES every enemy on the line (one hit each, no knockback),
-  // then it retracts and reconnects to his hand. Drag to aim (from the puppet); a tap = at the enemy if he is in range, else straight ahead. See nsStep.
+  // then it retracts and reconnects to his hand. Drag to aim (from the puppet); a tap = at the enemy if he is in range, else straight ahead. See pnsStep.
   nostrings(f, o, d, ax, ay, m){
     const P = f.pup, sc = P ? P.sc : 1, px = P ? P.x : f.x + f.face * 46, py = (P ? P.y - (P.an ? P.an.lift : 0) : f.y) - 12 * sc;
     let dx = ax, dy = ay;
@@ -2275,7 +2282,7 @@ function castSkill(f, o, q, quiet){   // returns true = cast, 'busy' = he cannot
   if(f.ice && f.ice.ph === 'cast') return 'busy';                    // neither can the Ice Age cast
   if(f.mp && f.mp.ph === 'cast') return 'busy';               // nor Masterpiece
   if(G.sov && G.sov.src === f && G.sov.ph === 'cast') return 'busy';  // nor System Override
-  if(f.rootT > 0 && (['rush', 'wingroll', 'shadowstep', 'shadowhook', 'sacredcharge', 'lightningstep'].includes(d.kind) || (d.kind === 'replicate' && f.shadows.length))){ if(f === G.f[0]) G.pops.push({x:f.x, y:f.y - f.h - 14, txt:'TRAPPED', life:.7}); return false; }   // Crystal Coffin: no dashes / teleports out of the ice
+  if(f.rootT > 0 && (['atv', 'rush', 'wingroll', 'shadowstep', 'shadowhook', 'sacredcharge', 'lightningstep'].includes(d.kind) || (d.kind === 'replicate' && f.shadows.length))){ if(f === G.f[0]) G.pops.push({x:f.x, y:f.y - f.h - 14, txt:'TRAPPED', life:.7}); return false; }   // Crystal Coffin: no dashes / teleports out of the ice
   let slot = 0;
   if(q.i < 2){ if(f.fc){ if(f.fc.used[q.i] || f.stun > 0 || f.frz > 0) return false; } else { slot = f.sk[q.i].cd.findIndex(c => c <= 0); if(slot < 0) return false; } } else if(f.uc > 0) return false;
   if(!skCanAct(f)) return 'busy';                              // mid-swing / mid-skill: queue it (skBuf) unless a landed basic hit opened the cancel
@@ -2393,7 +2400,7 @@ function splashFire(f){
 // ---- GLOWING ORB (Drudesse I). 'lorb' = the main orb, 'lheal' = the small healing orbs. ----
 function lifeOrbFire(f){
   const L = f.lo, d = L.d, x = f.x + L.x * 22, y = f.y - 34 + L.y * 22; L.fired = true;
-  (G.sh = G.sh || []).push({id:f.c.id, c:f.c, idx:f.idx, team:f.team, A:{...f.A, hid:++HID}, x, y, vx:L.x * d.speed, vy:L.y * d.speed, r:d.r, life:d.life, age:0, kind:'lorb', minis:d.minis, heal:d.heal, healR:d.healR});
+  (G.sh = G.sh || []).push({id:f.c.id, c:f.c, idx:f.idx, team:f.team, A:{...f.A, hid:++HID}, x, y, vx:L.x * d.speed, vy:L.y * d.speed, r:d.r, life:d.life, age:0, kind:'lorb', ux:L.x, uy:L.y, bx:x, by:y, tr:[], minis:d.minis, heal:d.heal, healR:d.healR});
   CFX.ring(x, y, 4, 34, .25, '#7dffb8', 2.5);
 }
 function orbBurst(x, y, size){
@@ -2411,8 +2418,11 @@ function lifeOrbStep(s, dt){
     return;
   }
   const n = Math.max(1, Math.ceil(Math.hypot(s.vx, s.vy) * dt / 10)), h = dt / n;
+  s.tr.push([Math.round(s.x), Math.round(s.y)]); if(s.tr.length > 14) s.tr.shift();
   for(let k = 0; k < n; k++){
-    s.x += s.vx * h; s.y += s.vy * h;
+    s.bx += s.vx * h; s.by += s.vy * h;   // straight path underneath, the orb weaves around it
+    const age = s.age - dt + h * (k + 1), w = (Math.sin(age * 17) * 24 + Math.sin(age * 31) * 6) * Math.min(1, age / .15);
+    s.x = s.bx - s.uy * w; s.y = s.by + s.ux * w;
     const o = G.f.find(q => q.team !== s.team && !q.dead && q.inv <= 0 && q.capturedBy == null && s.x + s.r > q.x - q.w / 2 && s.x - s.r < q.x + q.w / 2 && s.y + s.r > q.y - q.h && s.y - s.r < q.y);
     if(!o && s.life > 0 && !G.P.some(q => q.type === 'solid' && s.x > q.x && s.x < q.x + q.w && s.y > q.y && s.y < q.y + q.h)) continue;
     s.life = 0; orbBurst(s.x, s.y, o ? 48 : 26);
@@ -3920,6 +3930,26 @@ function chargeRam(f, o, d, dir){   // the shield meets an enemy: ONE hit with a
   }
   endSacredCharge(f); f.vx = dir * 170;
 }
+function atvEnd(f){ f.atv = null; if(f.A && f.A.skill === 'atv'){ f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .15); } bloomFx(f.x, f.y - 14, '#e9d9a8', 14, 160); }
+function atvStep(f, o, dt){
+  const Z = f.atv, d = Z.d, dir = Z.dir;
+  Z.t += dt; f.face = dir;
+  if(f.dead || f.stun > 0 || f.frz > 0 || f.capturedBy != null || Z.t >= d.dur){ atvEnd(f); return; }   // time is up, or he was knocked off
+  if(f.jq && !(f.rootT > 0)){   // BAIL OUT: JUMP leaves the quad at once (even after it has rolled off a ledge), and he keeps one more jump to get back
+    atvEnd(f); f.jq = false; f.vy = -840; f.vx = dir * 120; f.gr = false; f.jumps = 1; f.bsLock = false; f.apex = f.btY = f.y; return;
+  }
+  f.vx = dir * d.speed * Math.min(1, .35 + Z.t * 4) * (f.slowT > 0 ? 1 - f.slowAmt : 1);
+  const nx = f.x + f.vx * dt;
+  if((wallAt(f, nx) && !wallAt(f, f.x)) || nx < 24 || nx > W - 24){ f.vx = 0; atvEnd(f); return; }   // a wall / the arena edge stops the quad
+  Z.roll += f.vx * dt / 10;
+  if(f.gr && Math.random() < dt * 50) G.parts.push({x:f.x - dir * 30, y:f.y - 3, vx:-dir * (60 + Math.random() * 120), vy:-Math.random() * 90, life:.35, col:'#e9d9a8'});
+  foesOf(f).forEach(e => {                                                          // RUN OVER: each enemy once per ride, thrown the way he drives
+    if(Z.hit.includes(e.idx) || e.inv > 0 || e.hp <= 0 || e.capturedBy != null) return;
+    if(Math.abs(e.x - (f.x + dir * 12)) > 28 + e.w / 2 || e.y - e.h > f.y || e.y < f.y - 40) return;
+    Z.hit.push(e.idx);
+    hurt(e, {c:f.c, A:skillA(d, {hid:++HID, time:.3, cd:.3}), face:dir, src:f});
+  });
+}
 function sacredChargeStep(f, o, dt){
   const S = f.sc, d = S.d, dm = f.in.r - f.in.l;
   S.t += dt;
@@ -4538,12 +4568,16 @@ function drawWisp(w){
   cx.fillStyle = '#010102'; cx.beginPath(); cx.arc(w.x, w.y, 7, 0, 7); cx.fill();
   cx.strokeStyle = 'rgba(170,170,176,.75)'; cx.lineWidth = 1.3; cx.stroke();
 }
-// ---- THORN BLOOM (Drudesse held key). G.th holds plain numbers (sent to online guests); the host steps them, everybody draws them. ----
+// ---- BLOOM TRAPS (Drudesse held key). G.th = plain data (synced to online guests). st 0 = waiting flower, st 1 = lasting effect (poison cloud / vines). k: 0 siren, 1 nightshade, 2 strangler.
+const BLOOM_KEYS = ['siren', 'venom', 'strangler'], BLOOM_COL = ['#ff8fc0', '#b06bff', '#8fd14f'];
 function thornPlant(f, d){
-  (G.th = G.th || []).push({owner:f.idx, team:f.team, x:f.x, y:f.y, t:0, pop:1, R:d.lureR, dur:d.dur});
+  const L = G.th = G.th || [], mine = L.filter(e => e.owner === f.idx && !e.st);
+  if(mine.length >= d.max) L.splice(L.indexOf(mine[0]), 1);
+  const k = (f.thN || 0) % 3; f.thN = k + 1;
+  L.push({owner:f.idx, team:f.team, x:f.x + f.face * 26, y:f.y, t:0, st:0, k});
   f.thCd = d.cd; f.thLock = true; f.aqB = 0; f.comboT = 0;
   if(f.atk > 0 && !f.A.skill) f.atk = 0;   // the press that planted it fires no wasp
-  G.rings.push({x:f.x, y:f.y - 10, life:.3});
+  bloomFx(f.x + f.face * 26, f.y - 6, BLOOM_COL[k], 14, 140);
 }
 function thornStep(f, dt){
   const d = f.K.hold;
@@ -4551,40 +4585,109 @@ function thornStep(f, dt){
   if(!f.in.held) f.thLock = false;                                // one flower per press
   if(f.thCd > 0) f.thCd -= dt;
   if(f.thCd > 0 || !f.gr || f.dead || f.stun > 0 || f.frz > 0 || f.capturedBy != null || (f.atk > 0 && f.A.skill)) return;
-  if(f.pl ? (f.in.held && !f.thLock && f.heldT >= d.after) : foesOf(f).some(e => Math.abs(e.x - f.x) < d.lureR && Math.abs(e.y - f.y) < 60)) thornPlant(f, d);
+  if(f.pl ? (f.in.held && !f.thLock && f.heldT >= d.after) : foesOf(f).some(e => Math.abs(e.x - f.x) < d.siren.lureR && Math.abs(e.y - f.y) < 60)) thornPlant(f, d);
+}
+function bloomFx(x, y, col, n, v){
+  for(let i = 0; i < n; i++){ const a = Math.random() * 6.283, s = v * (.3 + Math.random()); G.parts.push({x, y, vx:Math.cos(a) * s, vy:Math.sin(a) * s - 60, life:.3 + Math.random() * .35, col:i % 3 ? col : '#eafff2'}); }
+}
+function bloomHit(o){   // ANY landed hit near a waiting flower sets it off (called from hurt)
+  for(const e of G.th){ const s = G.f[e.owner], d = s && s.K.hold; if(d && !e.st && Math.hypot(o.x - e.x, (o.y - o.h / 2) - (e.y - 18)) <= d.hitR + o.w / 2) e.hit = true; }
+}
+function bloomTouched(e, d){
+  if(G.f.some(q => q.team !== e.team && !q.dead && q.hp > 0 && q.capturedBy == null && Math.abs(q.x - e.x) <= d.contactR + q.w / 2 && Math.abs(q.y - e.y) < 40)) return true;   // stepped on
+  if(G.f.some(q => { if(q.team === e.team || q.dead || !(q.atk > 0) || !q.A || !(q.atk < q.A.hitFrom && q.atk > q.A.hitTo)) return false;   // enemy swing
+    const hx = q.face > 0 ? q.x + q.w / 2 : q.x - q.w / 2 - q.A.reach; return hx < e.x + 16 && hx + q.A.reach > e.x - 16 && q.y - q.h < e.y && q.y > e.y - 36; })) return true;
+  return (G.sh || []).some(s => s.team != null && s.team !== e.team && Math.hypot(s.x - e.x, s.y - (e.y - 18)) <= 20 + (s.r || 5));   // enemy projectile
+}
+function bloomPop(e, d, src){
+  const y = e.y - 18, foes = foesOf(src).filter(q => q.hp > 0 && q.inv <= 0 && q.capturedBy == null), c = d[BLOOM_KEYS[e.k]];
+  const R = e.k === 0 ? c.exR : c.R, inR = q => Math.hypot(q.x - e.x, (q.y - q.h / 2) - y) <= R + q.w / 2;
+  bloomFx(e.x, y, BLOOM_COL[e.k], 40, 320);
+  G.waves.push({x:e.x, y, r:R, life:.35, max:.35, col:'#ffffff', fill:BLOOM_COL[e.k]});
+  G.pops.push({x:e.x, y:y - 30, txt:c.name, life:1});
+  G.shake = Math.max(G.shake, .25);
+  if(e.k !== 1) foes.filter(inR).forEach(q => {
+    hurt(q, {c:src.c, A:skillA({kind:'thornbloom', ...c}, {hid:++HID, time:.3, cd:.3, noBloom:true}), face:Math.sign(q.x - e.x) || 1, src});
+    if(e.k === 2 && q.hp > 0){ q.rootT = Math.max(q.rootT || 0, c.hold); q.vx = 0; (e.v = e.v || []).push(G.f.indexOf(q)); }
+  });
+  e.st = 1; e.t = 0; e.R = R; e.dur = e.k === 1 ? c.dur : e.k === 2 ? c.hold : 0; e.tk = 0;
 }
 function stepThorns(dt){
-  G.f.forEach(q => { if(q.lureT > 0) q.lureT -= dt; });
+  G.f.forEach(q => { if(q.lureT > 0) q.lureT -= dt; if(q.venT > 0) q.venT -= dt; });
   const L = G.th; if(!L) return;
   for(let i = L.length - 1; i >= 0; i--){
     const e = L[i], src = G.f[e.owner], d = src && src.K.hold; if(!d){ L.splice(i, 1); continue; }
     e.t += dt;
-    let touched = false;
-    for(const q of G.f){
-      if(q.dead || q.hp <= 0) continue;
-      if(q.team === e.team){ if(Math.hypot(q.x - e.x, q.y - e.y) <= d.healR) q.hp = Math.min(q.max, q.hp + d.heal * dt); continue; }
-      const dx = e.x - q.x;
-      if(q.capturedBy != null || Math.abs(q.y - e.y) > 60) continue;
-      if(Math.abs(dx) <= d.contactR + q.w / 2) touched = true;
-      else if(Math.abs(dx) <= d.lureR){ q.lureT = .1; q.lureDir = Math.sign(dx); q.lureSpd = d.pull; }
+    if(e.st){
+      if(e.k === 1){
+        const c = d.venom, tick = (e.tk -= dt) <= 0; if(tick) e.tk = c.tick;
+        foesOf(src).forEach(q => {
+          if(q.hp <= 0 || q.capturedBy != null || Math.hypot(q.x - e.x, (q.y - q.h / 2) - (e.y - 18)) > c.R + q.w / 2) return;
+          q.venT = .15; q.venMul = 1 - c.slow;
+          if(tick && q.inv <= 0) hurt(q, {c:src.c, A:{time:.2, cd:0, reach:0, hitFrom:0, hitTo:0, dmg:1, fixed:q.max * c.dps * c.tick, kbx:0, kby:0, stunx:0, soft:true, noShake:true, noHitstop:true, noSlash:true, noBloom:true, step:0, hid:++HID}, face:1, src});
+        });
+      }
+      if(e.t >= e.dur) L.splice(i, 1);
+      continue;
     }
-    if(!touched && e.t < d.dur) continue;
-    L.splice(i, 1); orbBurst(e.x, e.y - 16, d.exR);
-    const A = skillA(d, {hid:++HID, time:.3, cd:.3});
-    foesOf(src).forEach(q => { if(q.inv <= 0 && q.capturedBy == null && Math.hypot(q.x - e.x, (q.y - q.h / 2) - (e.y - 16)) <= d.exR + q.w / 2) hurt(q, {c:src.c, A, face:Math.sign(q.x - e.x) || 1, src}); });
+    for(const q of G.f) if(q.team === e.team && !q.dead && q.hp > 0 && Math.hypot(q.x - e.x, q.y - e.y) <= d.healR) q.hp = Math.min(q.max, q.hp + d.heal * dt);
+    if(e.t < d.arm){ e.hit = false; continue; }
+    if(e.k === 0) foesOf(src).forEach(q => { const dx = e.x - q.x; if(q.hp > 0 && q.capturedBy == null && Math.abs(q.y - e.y) < 60 && Math.abs(dx) <= d.siren.lureR){ q.lureT = .1; q.lureDir = Math.sign(dx); q.lureSpd = d.siren.pull; } });
+    if(e.hit || bloomTouched(e, d)) bloomPop(e, d, src);
   }
 }
+function bloomVine(x, y, h, side, sway, g){   // one thorny vine curling up from the floor
+  const tx = x + side * 7 + sway, ty = y - h * g;
+  cx.strokeStyle = '#1f6b41'; cx.lineWidth = 3.5; cx.beginPath(); cx.moveTo(x + side * 16, y); cx.bezierCurveTo(x + side * 30, y - h * g * .5, x - side * 24, y - h * g * .55, tx, ty); cx.stroke();
+  cx.fillStyle = '#8fd14f'; cx.beginPath(); cx.ellipse(tx, ty, 5, 2.5, side * .7, 0, 7); cx.fill();
+}
 function drawThorn(e){
-  const t = G.t, u = e.t / e.dur, g = Math.min(1, e.t / .25), beat = 1 + Math.sin(e.t * (6 + u * u * 22)) * .06 * (.4 + u);
-  cx.save(); cx.translate(e.x, e.y);
-  cx.strokeStyle = 'rgba(90,240,160,.28)'; cx.lineWidth = 1.5; cx.setLineDash([6, 8]); cx.lineDashOffset = t * 24; cx.beginPath(); cx.ellipse(0, -2, e.R, 9, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
-  for(let i = 0; i < 9; i++){ const k = (t * .45 + i / 9) % 1, x = Math.sin(i * 2.4 + t) * (8 + k * 46); cx.fillStyle = 'rgba(160,255,190,' + .5 * (1 - k) + ')'; cx.beginPath(); cx.arc(x, -18 - k * 42, 2 + k * 3, 0, 7); cx.fill(); }   // drifting scent
-  cx.scale(g * beat, g * beat);
-  cx.strokeStyle = '#1f6b41'; cx.lineWidth = 3; cx.lineCap = 'round';
-  [-1, 1].forEach(s => { cx.beginPath(); cx.moveTo(0, -4); cx.quadraticCurveTo(s * 16, -16, s * 25, -2); cx.stroke(); cx.fillStyle = '#d8c58a'; cx.beginPath(); cx.moveTo(s * 13, -11); cx.lineTo(s * 16, -18); cx.lineTo(s * 17, -10); cx.fill(); });   // thorny vines
-  [['#1f6b41', 6, 24], ['#e86f9c', 7, 20], ['#ffb3cf', 5, 13]].forEach(p => { for(let i = 0; i < p[1]; i++){ const a = -Math.PI + Math.PI * i / (p[1] - 1); cx.fillStyle = p[0]; cx.save(); cx.translate(0, -12); cx.rotate(a); cx.beginPath(); cx.ellipse(p[2] / 2, 0, p[2] / 2, p[2] / 5, 0, 0, 7); cx.fill(); cx.restore(); } });
-  cx.fillStyle = u > .75 && Math.sin(e.t * 30) > 0 ? '#ffffff' : '#ffe08a'; cx.beginPath(); cx.arc(0, -14, 5, 0, 7); cx.fill();
+  const t = G.t + e.k * 2;
+  cx.save(); cx.translate(e.x, e.y); cx.lineCap = 'round';
+  if(e.st){
+    const fade = Math.max(0, Math.min(1, (e.dur - e.t) / .5));
+    if(e.k === 1){   // poison cloud: rolling puffs + rising bubbles
+      for(let i = 0; i < 16; i++){ const a = i * 2.4 + t * (i % 2 ? .5 : -.4), r = e.R * (.2 + (i % 5) * .15) * Math.min(1, e.t * 3);
+        cx.fillStyle = 'rgba(' + (i % 3 ? '150,70,220,' : '90,200,90,') + .16 * fade + ')'; cx.beginPath(); cx.arc(Math.cos(a) * r, -14 + Math.sin(a) * r * .3, 17 + Math.sin(t * 3 + i) * 5, 0, 7); cx.fill(); }
+      for(let i = 0; i < 10; i++){ const k = (t * .6 + i / 10) % 1; cx.strokeStyle = 'rgba(200,150,255,' + (1 - k) * fade + ')'; cx.lineWidth = 1.2; cx.beginPath(); cx.arc(Math.sin(i * 5) * e.R * .8, -k * 55, 2 + k * 3, 0, 7); cx.stroke(); }
+    }
+    cx.restore(); return;
+  }
+  const p = Math.min(1, e.t / .6), q = p - 1, g = 1 + 2.7 * q * q * q + 1.7 * q * q, sway = Math.sin(t * 2.2) * 3;   // sprout with a springy overshoot
+  if(e.k === 0) for(let i = 0; i < 3; i++){ const k = (t * .6 + i / 3) % 1; cx.strokeStyle = 'rgba(255,143,192,' + .4 * k * p + ')'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(0, -2, 90 * (1 - k) + 8, 11 * (1 - k) + 2, 0, 0, 7); cx.stroke(); }   // rings drawing inward = the lure
+  cx.scale(g, g);
+  cx.fillStyle = '#2e9b66'; [-1, 1].forEach(s => { cx.beginPath(); cx.ellipse(s * 12, -4, 12, 4, s * (-.35 + Math.sin(t * 3) * .08), 0, 7); cx.fill(); });
+  cx.strokeStyle = '#1f6b41'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, 0); cx.quadraticCurveTo(-sway * 2, -14, sway, -26); cx.stroke();
+  const petal = (a, len, w, col) => { cx.save(); cx.rotate(a); cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, 0); cx.quadraticCurveTo(len * .5, -w, len, 0); cx.quadraticCurveTo(len * .5, w, 0, 0); cx.fill(); cx.restore(); };
+  const dot = (x, y, r, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); };
+  cx.translate(sway, -28);
+  if(e.k === 0){        // SIREN LILY: six curling pink petals, long glowing stamens, drifting pollen
+    const open = (.25 + .75 * p) * (1 + Math.sin(t * 3) * .06);
+    for(let i = 0; i < 6; i++) petal(-1.5708 + (i - 2.5) * .55 * open, 23, 9, i % 2 ? '#ff8fc0' : '#e8559a');
+    cx.strokeStyle = '#ffe08a'; cx.lineWidth = 1.2; for(let i = -1; i <= 1; i++){ const x = i * 9 + Math.sin(t * 4 + i) * 2; cx.beginPath(); cx.moveTo(0, -2); cx.quadraticCurveTo(i * 3, -14, x, -22); cx.stroke(); dot(x, -22, 2.4, '#fff3bd'); }
+    for(let i = 0; i < 5; i++){ const k = (t * .5 + i / 5) % 1; dot(Math.sin(i * 2 + k * 6) * 18, -10 - k * 34, 2 * (1 - k), '#ffd6e8'); }
+  }else if(e.k === 1){  // NIGHTSHADE: a cluster of nodding purple bells that drip
+    [[-13, 2, .35], [13, 0, -.35], [0, -7, 0]].forEach((b, i) => { cx.save(); cx.translate(b[0], b[1]); cx.rotate(b[2] + Math.sin(t * 2.5 + i) * .15);
+      cx.fillStyle = i === 2 ? '#9a4fe0' : '#6d2fae'; cx.beginPath(); cx.moveTo(0, -9); cx.bezierCurveTo(10, -8, 7, 3, 11, 8); cx.quadraticCurveTo(5, 5, 0, 9); cx.quadraticCurveTo(-5, 5, -11, 8); cx.bezierCurveTo(-7, 3, -10, -8, 0, -9); cx.fill();
+      dot(0, 7, 2.5, '#b8ff6a'); const k = (t * .8 + i * .33) % 1; dot(0, 9 + k * k * 18, 1.8 * (1 - k * .5), '#b8ff6a'); cx.restore(); });
+  }else{                // STRANGLER BLOOM: a thorned red jaw that breathes, with whipping tendrils
+    [-1, 1].forEach(s => bloomVine(0, 16, 30, s, Math.sin(t * 5 + s) * 6, 1));
+    const gape = .3 + Math.sin(t * 2.6) * .15;
+    for(let i = 0; i < 5; i++) petal(-1.5708 + (i - 2) * (.35 + gape), 19, 10, i % 2 ? '#b3364a' : '#7d1f35');
+    for(let i = -2; i <= 2; i++) petal(-1.5708 + i * .3, 10, 2.5, '#f3e6c0');
+    dot(0, 0, 6, '#3f7a2e');
+  }
   cx.restore();
+}
+function drawBloomFront(e){   // vines wrap IN FRONT of the held enemies
+  if(!e.st || e.k !== 2 || !e.v) return;
+  e.v.forEach(i => { const o = G.f[i]; if(!o || o.dead || !(o.rootT > 0)) return;
+    const g = Math.min(1, e.t / .18), sq = Math.sin(G.t * 9) * 2;
+    cx.save(); cx.lineCap = 'round';
+    [-1, 1].forEach(s => bloomVine(o.x, o.y, o.h * .85, s, sq * s, g));
+    [.3, .58].forEach((k, j) => { cx.strokeStyle = '#2e7d3a'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(o.x, o.y - o.h * k, (o.w * .5 + 5 - sq * .5) * g, 5, j ? -.2 : .2, 0, Math.PI); cx.stroke(); dot2(o.x + (j ? 8 : -8), o.y - o.h * k + 4); });
+    cx.restore(); });
+  function dot2(x, y){ cx.fillStyle = '#ff8fc0'; cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); }
 }
 // ---- NATURE'S GIFT (Drudesse passive). G.no = [{team, x, y, t}] plain numbers (sent to online guests). ----
 function natureSpot(){   // a random point just above a platform, away from the other orbs
@@ -4630,7 +4733,7 @@ function stepRoots(dt){
   for(let i = L.length - 1; i >= 0; i--){
     const e = L[i]; e.t += dt;
     if(!e.done && e.t >= e.delay){
-      e.done = true; orbBurst(e.x, e.y - 8, e.r);
+      e.done = true; orbBurst(e.x, e.y - 8, e.r); G.shake = Math.max(G.shake, .4); bloomFx(e.x, e.y - 8, '#ff8fc0', 30, 300);
       G.f.forEach(q => { if(q.team === e.team || q.dead || q.capturedBy != null || q.inv > .2 || Math.abs(q.x - e.x) > e.r + q.w / 2 || q.y < e.y - 90 || q.y > e.y + 20) return;
         q.frz = Math.max(q.frz || 0, .001); freezeFx(q, e.dur); q.vine = true; q.vx = 0; q.vy = Math.max(0, q.vy); });
     }
@@ -4641,17 +4744,31 @@ function vine(x, y, tx, ty, bend, w){   // one thick root with a lighter core
   cx.lineCap = 'round';
   [['#2a1d12', w + 2], ['#5a4024', w], ['#3fae6a', w * .25]].forEach(c => { cx.strokeStyle = c[0]; cx.lineWidth = c[1]; cx.beginPath(); cx.moveTo(x, y); cx.bezierCurveTo(x + bend, y - (y - ty) * .35, tx - bend, ty + (y - ty) * .35, tx, ty); cx.stroke(); });
 }
-function drawRootZone(e){
-  cx.save(); cx.translate(e.x, e.y);
-  const k = e.done ? clampN((e.t - e.delay) / .15, 0, 1) * clampN((e.delay + e.dur + .35 - e.t) / .35, 0, 1) : 0;
-  cx.strokeStyle = 'rgba(90,240,160,' + (e.done ? .3 * k : .5 + .4 * Math.sin(G.t * 20)) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(0, -2, e.r, 9, 0, 0, 7); cx.stroke();
-  if(k) for(let i = 0; i < 7; i++){ const x = (i / 6 - .5) * e.r * 1.8; vine(x, 0, x + Math.sin(i * 2.3 + G.t * 3) * 10, -(26 + (i % 3) * 14) * k, i % 2 ? 14 : -14, 4); }
+function drawRootZone(e){   // warning: a seed circle with closing petals. Eruption: a ring of thorn roots bursts up
+  cx.save(); cx.translate(e.x, e.y); cx.lineCap = 'round';
+  if(!e.done){
+    const p = clampN(e.t / e.delay, 0, 1);
+    cx.scale(1, .2);
+    for(let i = 0; i < 8; i++){ const a = i * .7854 + p * 2, r = e.r * (1.35 - p * .35); petalAt(Math.cos(a) * r, Math.sin(a) * r, a + Math.PI, e.r * .55, e.r * .2, 'rgba(255,143,192,' + (.4 + .5 * p) + ')'); }
+    cx.strokeStyle = '#7dffb8'; cx.lineWidth = 6; cx.beginPath(); cx.arc(0, 0, e.r, 0, 7); cx.stroke();
+    cx.lineWidth = 4; for(let i = 0; i < 7; i++){ const a = i * .9; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(a + .2) * e.r * p * .5, Math.sin(a + .2) * e.r * p * .5); cx.lineTo(Math.cos(a) * e.r * p, Math.sin(a) * e.r * p); cx.stroke(); }   // cracking ground
+  }else{
+    const u = e.t - e.delay, p = clampN(u / .18, 0, 1), q = p - 1, k = Math.max(0, (1 + 2.7 * q * q * q + 1.7 * q * q)) * clampN((e.dur + .35 - u) / .35, 0, 1);
+    cx.fillStyle = 'rgba(46,155,102,.35)'; cx.beginPath(); cx.ellipse(0, -2, e.r, 10, 0, 0, 7); cx.fill();
+    for(let i = 0; i < 9; i++){ const s = i / 8 - .5, x = s * e.r * 2, h = (62 - Math.abs(s) * 50 + (i % 2) * 14) * k, tx = x - s * 24 + Math.sin(i * 2 + G.t * 3) * 6;
+      vine(x, 0, tx, -h, i % 2 ? 18 : -18, 5); if(k > .3 && i % 2) blossom(tx, -h, 7 * Math.min(1, k), G.t + i, '#ff8fc0'); }
+  }
   cx.restore();
 }
-function drawVines(f){   // the wrap around a held enemy
-  cx.save(); cx.translate(f.x, f.y);
-  [-1, 1].forEach(s => { vine(s * 18, 2, -s * 11, -f.h * .55, s * 12, 4); vine(s * 12, 2, s * 5, -f.h * .8, -s * 24, 3); });
-  for(let i = 0; i < 3; i++) vine(-13, -10 - i * f.h * .24, 13, -18 - i * f.h * .24, 8, 3);
+function drawVines(f){   // thorn cage: two braided vines spiral up the held enemy and a rose blooms overhead
+  const h = f.h + 6, w = f.w * .5 + 9, sq = 1 + Math.sin(G.t * 8) * .05, open = clampN((h && f.frz) * 4, 0, 1);
+  cx.save(); cx.translate(f.x, f.y); cx.lineCap = 'round';
+  [0, Math.PI].forEach(ph => [['#241a10', 6], ['#4d7a2e', 3.5]].forEach(c => { cx.strokeStyle = c[0]; cx.lineWidth = c[1];
+    for(let i = 0; i < 22; i++){ const a = i * .55 + ph + G.t * .8, b = a + .55; if(Math.cos(a) < -.3) continue;   // the far side is hidden behind the body
+      cx.beginPath(); cx.moveTo(Math.sin(a) * w * sq, -i / 22 * h); cx.lineTo(Math.sin(b) * w * sq, -(i + 1) / 22 * h); cx.stroke(); } }));
+  for(let i = 0; i < 6; i++){ const s = i % 2 ? 1 : -1, y = -h * (.12 + i * .14); petalAt(s * w * .9, y, s > 0 ? -.3 : 3.44, 10, 2.5, '#f3e6c0'); }   // thorns
+  [-1, 1].forEach(s => vine(s * w * 1.5, 2, s * w * .6, -h * .35, -s * 10, 4));   // anchors into the floor
+  blossom(0, -h - 7, 13 * open, G.t * 1.5, '#e8559a'); blossom(0, -h - 7, 7 * open, -G.t * 2, '#ffb3cf');
   cx.restore();
 }
 // ---- VERDANT SANCTUARY: heals the team inside, roots slap enemies out. ----
@@ -4659,7 +4776,8 @@ function stepSanctuary(dt){
   const L = G.vs; if(!L) return;
   for(let i = L.length - 1; i >= 0; i--){
     const e = L[i], src = G.f[e.owner], d = src && src.K.ultimate; e.t += dt;
-    if(!d || e.t >= e.dur){ L.splice(i, 1); continue; }
+    if(!d || e.t >= e.dur || src.dead || src.hp <= 0){ L.splice(i, 1); continue; }
+    e.x = src.x; e.y = src.y;   // the sanctuary walks with her (it ends if she is KO'd)
     e.slaps.forEach(s => s.t += dt); e.slaps = e.slaps.filter(s => s.t < .35);
     const R = e.R * Math.min(1, e.t / .4);
     G.f.forEach((q, n) => {
@@ -4669,22 +4787,31 @@ function stepSanctuary(dt){
       if(q.team === e.team){ q.hp = Math.min(q.max, q.hp + d.heal * dt); return; }
       if(q.capturedBy != null) return;
       const out = Math.sign(q.x - e.x) || 1;
-      q.x = clampN(q.x + out * 200 * dt, q.w / 2, W - q.w / 2);   // armored enemies are still shoved out
+      q.x = clampN(q.x + out * Math.min(d.push * dt, Math.max(0, R + q.w / 2 + 2 - Math.abs(q.x - e.x))), q.w / 2, W - q.w / 2);   // PUSH: carried out to the edge, faster than anyone can walk in (armored too)
+      q.vx = out * d.push * .5;
       if(e.cd[n] > 0) return;
       e.cd[n] = d.again; e.slaps.push({x:q.x - e.x, y:q.y - e.y, out, t:0});
-      q.inv = 0; hurt(q, {c:src.c, A:skillA(d, {hid:++HID, time:.3, cd:.3}), face:out, src});
+      const vy = q.vy; q.inv = 0; hurt(q, {c:src.c, A:skillA(d, {hid:++HID, time:.3, cd:.3}), face:out, src}); q.vy = Math.max(q.vy, Math.min(0, vy)); q.vx = out * d.push;   // no pop-up: they slide back, they do not bounce
     });
   }
 }
-function drawSanctuary(e){
-  const g = Math.min(1, e.t / .4) * Math.min(1, (e.dur - e.t) / .4), R = e.R * g, t = G.t;
-  if(R <= 1) return;
-  cx.save(); cx.translate(e.x, e.y);
-  cx.fillStyle = 'rgba(70,240,150,' + (.2 + .05 * Math.sin(t * 3)) + ')'; cx.beginPath(); cx.ellipse(0, -2, R, 15, 0, 0, 7); cx.fill();
-  cx.strokeStyle = '#7dffb8'; cx.lineWidth = 2; cx.stroke();
-  for(let i = 0; i < 26; i++){ const k = (t * .5 + i * .137) % 1, x = Math.sin(i * 12.9) * R * .95; cx.fillStyle = 'rgba(140,255,185,' + (1 - k) * g + ')'; cx.beginPath(); cx.arc(x + Math.sin(t * 2 + i) * 4, -k * 90, 1.6 + (i % 3) * .6, 0, 7); cx.fill(); }
-  [-1, 1].forEach(s => { vine(s * R, 0, s * R + Math.sin(t * 2 + s) * 6, -46 * g, s * 14, 5); vine(s * (R - 14), 0, s * (R - 8), -28 * g, -s * 10, 4); });
-  e.slaps.forEach(q => { const k = Math.sin(Math.min(1, q.t / .3) * Math.PI); vine(q.x - q.out * 30, -q.y * 0, q.x - q.out * 30 + q.out * 46 * k, q.y - 30 * k - 4, -q.out * 22, 7); });
+function petalAt(x, y, a, len, w, col){ cx.save(); cx.translate(x, y); cx.rotate(a); cx.fillStyle = col; cx.beginPath(); cx.moveTo(0, 0); cx.quadraticCurveTo(len * .45, -w, len, 0); cx.quadraticCurveTo(len * .45, w, 0, 0); cx.fill(); cx.restore(); }
+function blossom(x, y, r, spin, col){ for(let i = 0; i < 5; i++) petalAt(x, y, spin + i * 1.2566, r, r * .55, col); cx.fillStyle = '#ffe08a'; cx.beginPath(); cx.arc(x, y, r * .28, 0, 7); cx.fill(); }
+function drawSanctuary(e){   // a giant living lotus that blooms under her feet and travels with her
+  const src = G.f[e.owner], g = Math.min(1, e.t / .5) * Math.max(0, Math.min(1, (e.dur - e.t) / .5)), R = e.R * g, t = G.t;
+  if(R <= 1 || !src) return;
+  cx.save(); cx.translate(src.x, src.y); cx.lineCap = 'round';
+  const beam = cx.createLinearGradient(0, 0, 0, -150); beam.addColorStop(0, 'rgba(110,255,180,' + .28 * g + ')'); beam.addColorStop(1, 'rgba(110,255,180,0)');
+  cx.fillStyle = beam; cx.beginPath(); cx.moveTo(-R, 0); cx.lineTo(-R * .55, -150); cx.lineTo(R * .55, -150); cx.lineTo(R, 0); cx.fill();
+  cx.save(); cx.scale(1, .17);   // flat on the ground: petals and rune rings
+  [[1, 12, .25, 'rgba(46,155,102,.6)'], [.72, 10, -.4, 'rgba(255,143,192,.6)'], [.45, 8, .6, 'rgba(255,224,138,.75)']].forEach(p => { for(let i = 0; i < p[1]; i++) petalAt(0, 0, t * p[2] + i / p[1] * 6.283, R * p[0], R * p[0] * .3, p[3]); });
+  cx.strokeStyle = '#bfffd9'; cx.lineWidth = 5; cx.beginPath(); cx.arc(0, 0, R, 0, 7); cx.stroke();
+  cx.setLineDash([14, 18]); cx.lineDashOffset = -t * 60; cx.strokeStyle = '#ffe08a'; cx.beginPath(); cx.arc(0, 0, R * .86, 0, 7); cx.stroke(); cx.setLineDash([]);
+  const k = (t * .8) % 1; cx.strokeStyle = 'rgba(255,255,255,' + (1 - k) + ')'; cx.beginPath(); cx.arc(0, 0, R * k, 0, 7); cx.stroke();   // healing pulse
+  cx.restore();
+  for(let i = 0; i < 18; i++){ const u = (t * .45 + i * .137) % 1, x = Math.sin(i * 12.9) * R * .9 + Math.sin(t * 2 + i) * 8; petalAt(x, -u * 110, t * 2 + i, 7 * (1 - u * .5) * g, 3, i % 3 ? 'rgba(140,255,185,' + (1 - u) + ')' : 'rgba(255,170,210,' + (1 - u) + ')'); }
+  [-1, 1].forEach(s => { const sw = Math.sin(t * 2 + s) * 6; vine(s * R, 0, s * R * .92 + sw, -54 * g, s * 18, 5); blossom(s * R * .92 + sw, -56 * g, 11 * g, t * s, '#ff8fc0'); });
+  e.slaps.forEach(q => { const k = Math.sin(Math.min(1, q.t / .3) * Math.PI), bx = e.x + q.x - src.x - q.out * 30, tx = bx + q.out * 46 * k, ty = q.y + e.y - src.y - 30 * k - 4; vine(bx, 0, tx, ty, -q.out * 22, 7); blossom(tx, ty, 10 * k, t * 6, '#ffb3cf'); });
   cx.restore();
 }
 function stepHeroEntities(dt){ stepRoots(dt); stepSanctuary(dt); stepNature(dt); stepThorns(dt); stepScythes(dt); stepWisps(dt); stepCreeperPassive(dt); stepCarts(dt); stepCreepers(dt); stepPortals(dt); stepCreative(dt); stepFinalCmd(dt); }
@@ -7105,7 +7232,7 @@ function stepF(f, o, dt){
   if(f.pt > 0){ f.pt -= dt; if(f.pt <= 0) f.bar = 0; }                                                  // passive timer: boost + barrier end together
   const sp = f.c.spd * 52 * (f.fc ? f.fc.d.speed : 1) * (f.pt > 0 ? 1 + f.K.passive.speed : 1) * (f.slowT > 0 ? 1 - f.slowAmt : 1) * paintSlow(f) * (f.roller ? f.roller.d.speed : 1) * (f.rit && f.rit.cast ? f.rit.d.speed : 1) * (f.bst ? f.K.hold.steer : 1);   // slowAmt = from the enemy's Putrid Stench
   if(f.ge) geStep(f, dt);                                                                                  // Pellorin: The Grand Entrance
-  if(f.ns) nsStep(f, dt);                                                                                  // Pellorin: No Strings Detached
+  if(f.ns) pnsStep(f, dt);                                                                                  // Pellorin: No Strings Detached
   if(f.K.passive && f.K.passive.kind === 'momentum') momentumStep(f, dt);                               // Momentum gauge / buff timer
   if(f.fa) faStep(f, dt);                                                                                  // Foundry: Forge Armor
   if(f.eru) eruStep(f, o, dt);                                                                             // Foundry: Molten Eruption
@@ -7158,6 +7285,7 @@ function stepF(f, o, dt){
   else if(f.bl && typeof f.bl === 'object'){ blStep(f, o, dt); f.skq = null; }                // Pellorin's monster: Savage Leap (own movement, no other input)
   else if(f.tn){ tnStep(f, o, dt); f.skq = null; }                // Pellorin's monster: The Tantrum (it stands and smashes the enemy)
   else if(f.shk){ shkStep(f, o, dt); }                            // Bear: Super Jump & Shicka Toss (own movement, then he stands still aiming: no other input)                              // Paintquake: stomp, hop, smash (own movement, no other input)
+  else if(f.atv){ atvStep(f, o, dt); }                            // Bear: riding the red quad (drives by itself)
   else if(f.sc){ sacredChargeStep(f, o, dt); }                    // Sacred Charge: no jump, no attacks, no other skills (the joystick only steers)
   else if(f.descent){ fallenDescentStep(f, o, dt); skBuf(f); } // Nethros: Fallen Descent (invulnerable dive & crash)
   else if(f.stun <= 0 && !(f.frz > 0) && !(f.rec > 0)){   // rec = recovering after the Final Curtain: no moving, no attacks
@@ -7166,6 +7294,7 @@ function stepF(f, o, dt){
     let moveMul = 1;                                           // RANGED MOVE-WHILE-SHOOTING (Dota 2 / MLBB style): see RANGED_MOVE in controller.js
     if(rooted && RANGED_MOVE.on && !f.A.skill && !f.charging && !f.A.chargeP && (f.A.shot || f.A.chargeShot) && rangedInfo(f).aim){ rooted = false; moveMul = f.fired ? RANGED_MOVE.afterShot : RANGED_MOVE.windUp; }   // shot already left = (almost) free walking; during the wind-up a slower walk
     if(f.lureT > 0) moveMul *= f.lureSpd;                      // THORN BLOOM: walks toward the flower
+    if(f.venT > 0) moveMul *= f.venMul;                        // NIGHTSHADE cloud slow
     const slowCharge = f.charging && f.A.chargeMove;               // Void Orb: he can shuffle slowly while charging (chargeMove = share of his speed)
     const fa = f.c.fly && !f.gr ? f.c.fly : null;                  // airborne flyer (VAELION): his own air speed / acceleration
     if(rooted && !slowCharge){ if(dir && !f.aegis && !f.snipe && !f.gale) f.face = dir; f.vx = approach(f.vx, 0, (f.lunged ? 1800 : 3000) * dt); }
@@ -7173,7 +7302,7 @@ function stepF(f, o, dt){
     else f.vx = approach(f.vx, 0, (f.gr ? (f.atk > 0 && f.A.lunge ? 1800 : 2600) : fa ? fa.airDec : 500) * dt);   // lunge slides (momentum) instead of stopping dead
     if(f.rootT > 0) f.vx = 0;
     if(f.c.fly && f.jq){ if(!f.aegis && !f.snipe && !f.gale && !f.bst && !f.alt && !f.rte && !(f.rootT > 0)) flyJump(f); }   // flyers (VAELION): JUMP = a FLAP (ground takeoff or air wingbeat), only fly.flaps of them until he lands on a platform. ATK is his feather attack.
-    else if(f.jq && f.jumps > 0 && !f.aegis && !f.snipe && !f.gale && !f.bst && !f.alt && !f.rte && !(f.rootT > 0)){ f.vy = (f.jumps === 2 ? -840 : -780) * paintJump(f); f.jumps--; f.gr = false; f.bsLock = false; if(f.c.fly) flyOf(f).n++; }   // (flyers: the takeoff counts as a flap for the wings)
+    else if(f.jq && f.jumps > 0 && !(f.lureT > 0) && !f.aegis && !f.snipe && !f.gale && !f.bst && !f.alt && !f.rte && !(f.rootT > 0)){ f.vy = (f.jumps === 2 ? -840 : -780) * paintJump(f); f.jumps--; f.gr = false; f.bsLock = false; if(f.c.fly) flyOf(f).n++; }   // (flyers: the takeoff counts as a flap for the wings)
     if(f.dq && f.gr && !f.aegis && !f.snipe && !f.gale && !f.alt && !f.rte && !(f.rootT > 0) && !onSolid(f)){ f.drop = .22; f.y += 3; f.gr = false; }   // (a 'solid' top cannot be dropped through)
     if(!f.base) f.base = f.A;                                  // basic attack numbers (combo steps are layered on top)
     { const qd = !f.skq && f._sb ? f._sb : null; if(qd) f.skq = qd;                  // a queued skill is tried first, before any new basic swing
@@ -7674,6 +7803,8 @@ function _box(c, x, y, w, h, r, fill, lw){ _rrPath(c,x,y,w,h,r); c.fillStyle=fil
 function bearAirStep(f, wasG){
   const P = f.K.passive; if(!P || P.kind !== 'bouncy') return;
   if(f.tb){ f.apex = f.y; return; }                                                // Trampoline Bounce: no passive shockwave while the skill runs
+  if(f.atv){ f.apex = f.btY = f.y; return; }                                      // on the quad: no bounce
+  if(!(G.gs && G.gs.src === f) && !f.shk && !f.bn && bearTarp(f, P)) return;
   if(f.bn){ f.apex = f.y; return; }                                                // Hop & Bounce: no passive shockwave while it runs
   if(f.shk){ f.apex = f.y; return; }                                                // Super Jump & Shicka Toss: the landing is part of the skill (no shockwave, no bounce)
   if(G.gs && G.gs.src === f){ f.apex = f.y; return; }                               // Giant Shicka ultimate running: ignore Bear's own landing for Bouncy Bear
@@ -7683,24 +7814,37 @@ function bearAirStep(f, wasG){
   if(f.bst){                                                                        // BELLY STOMP lands: the bigger shockwave + bounce, then locked until he jumps again
     const d = f.K.hold; bearWave(f, d, dist); bearBounce(f, d, dist);
     f.tbNoBounce = false; f.bst = null; f.bsLock = true; f.bsLandT = G.t; f.atkCd = Math.max(f.atkCd, .12);
-  }else if(dist >= P.minFall && f.capturedBy == null && !f.fakeFall && !f.ls){      // BOUNCY BEAR
-    bearWave(f, P, dist); if(f.tbNoBounce) f.tbNoBounce = false; else bearBounce(f, P, dist);   // (the landing after a Trampoline Bounce: shockwave yes, second bounce no)
   }else f.tbNoBounce = false;
+}
+function bearTarp(f, P){
+  const prev = f.btY ?? f.y; f.btY = f.y;
+  if(f.gr || f.vy <= 0 || f.dead || f.stun > 0 || f.frz > 0 || f.capturedBy != null) return false;
+  const e = foesOf(f).find(q => q.hp > 0 && q.capturedBy == null && Math.abs(q.x - f.x) < (f.w + q.w) / 2 + 6 && prev <= q.y - q.h * .45 && f.y >= q.y - q.h - 4);
+  if(!e) return false;
+  const stomp = !!f.bst, d = stomp ? f.K.hold : P, dist = Math.max(0, f.y - (f.apex ?? f.y));
+  const v = Math.min(stomp ? P.stompMax : P.bounceMax, (stomp ? P.stompBounce : P.bounce) + P.bouncePx * dist);
+  if(e.inv <= 0) hurt(e, {c:f.c, A:{time:.3, cd:0, reach:0, hitFrom:0, hitTo:0, dmg:(stomp ? d.hitDmg : P.dmg) + P.dmgPx * dist, kbx:.1, kby:0, stunx:stomp ? P.stompStun : P.stunx, shake:stomp ? 1 : .4, hitstop:.05, noSlash:true, step:0, hid:++HID}, face:Math.sign(e.x - f.x) || f.face, src:f});
+  f.y = e.y - e.h - 2; f.btY = f.apex = f.y; f.gr = false;
+  f.vy = -Math.min(v, Math.sqrt(2 * GRAV * Math.max(120, f.y - 20)));   // never above the top of the screen
+  if(stomp){ f.bst = null; f.bsLock = true; f.bsLandT = G.t; }          // jump again before the next stomp
+  G.pops.push({x:e.x, y:e.y - e.h - 16, txt:stomp ? 'SUPER BOING!' : 'BOING!', life:.7});
+  G.shake = Math.max(G.shake, stomp ? .4 : .15);
+  return true;
 }
 function stompGroundBelow(f){ return G.P.some(p => f.x + f.w / 2 > p.x && f.x - f.w / 2 < p.x + p.w && p.y >= f.y - 2); }
 function stompStep(f, dt){
-  const d = f.K.hold, bad = f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.rush || f.hk || f.shd || f.uent || f.ls || f.pq || f.cf || f.bn || f.shk || (f.mp && f.mp.ph === 'cast') || f.descent || f.sc || f.fakeFall;
+  const d = f.K.hold, bad = f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.rush || f.hk || f.shd || f.uent || f.ls || f.pq || f.cf || f.bn || f.shk || (f.mp && f.mp.ph === 'cast') || f.descent || f.sc || f.atv || f.fakeFall;
   if(f.bst){
     if(bad || f.gr){ f.bst = null; return; }                                        // hit / caught: the dive is over
     const B = f.bst; B.t += dt; f.atk = 0; f.charging = false;
     const A = {time:.3, cd:0, reach:0, hitFrom:0, hitTo:0, dmg:d.hitDmg, kbx:d.hitKbx, kby:d.hitKby, stunx:1, hitstop:.05, noSlash:true, step:0, hid:B.hid || (B.hid = ++HID)};
     foesOf(f).forEach(e => {                                                        // damages enemies during the descent (each one once per dive)
       if(B.hit.includes(e.idx) || e.inv > 0) return;
-      if(Math.abs(e.x - f.x) < f.w / 2 + e.w / 2 + 10 && e.y - e.h < f.y + 8 && e.y > f.y - f.h){ B.hit.push(e.idx); hurt(e, {c:f.c, A, face:Math.sign(e.x - f.x) || f.face, src:f}); }
+      if(Math.abs(e.x - f.x) < f.w / 2 + e.w / 2 + 10 && e.y - e.h < f.y - 16 && e.y > f.y - f.h){ B.hit.push(e.idx); hurt(e, {c:f.c, A, face:Math.sign(e.x - f.x) || f.face, src:f}); }
     });
     return;
   }
-  if(f.aq && !f.gr && !f.bsLock && !bad && stompGroundBelow(f)){                  // press ATK in the air = instant dive
+  if(f.aq && !f.gr && !bad && stompGroundBelow(f)){                  // press ATK in the air = instant dive
     f.bst = {t:0, hit:[], acc:d.acc, vmax:d.vmax}; f.vy = Math.max(f.vy, d.startVy); f.vx *= .4;
     f.aq = false; f.aqB = 0; f.comboT = 0; f.atk = 0; f.charging = false; f.chg = 0;
     G.pops.push({x:f.x, y:f.y - f.h - 8, txt:'BELLY STOMP', life:.5});
@@ -7949,7 +8093,7 @@ function think(f, o, dt){
     if(f.bf) i.held = f.bf.t < f.bf.aiT;
     else i.held = f.gr && f.atk <= 0 && !(f.bfCd > 0) && !f.bfLock && ((ax < hd.rMax * .7 && ay < 110) || (dy < -150 && ax < 200)) && Math.random() < (G.cfg.difficulty === 'Hard' ? .12 : .06);
   }
-  if(f.K.hold && f.K.hold.kind === 'stomp' && !f.gr && !f.bst && !f.bsLock && f.vy > -60 && dy > 25 && ax < 110) f.aq = true;   // Belly Stomp (Bear): the bot dives when it is falling and the enemy is below it
+  if(f.K.hold && f.K.hold.kind === 'stomp' && !f.gr && !f.bst && f.vy > -60 && dy > 25 && ax < 110) f.aq = true;   // Belly Stomp (Bear): the bot dives when it is falling and the enemy is below it
   // Estimate a useful fighting distance from this character's actual kit.
   const defs = [...(f.K.skills || []), f.K.ultimate].filter(Boolean);
   const ranged = !f.fc && defs.some(d => d.aim && d.kind !== 'shadowhook' && (d.range || d.speed * (d.life || 0)) > 150);
@@ -8110,6 +8254,9 @@ function think(f, o, dt){
         break;
       case 'heavensverdict':
         if(CAN.heavensverdict(f, o, d) && Math.hypot(dx, dy) <= d.range * .9) score = 90;
+        break;
+      case 'atv':
+        if(f.gr && verticalOK && ax >= 40 && ax <= d.speed * d.dur * .7) score = 71;
         break;
       case 'sacredcharge':
         if(f.gr && verticalOK && ax >= 90 && ax <= d.speed * d.duration * .6) score = 73;
@@ -9140,6 +9287,8 @@ function draw(){
     cx.beginPath(); cx.ellipse(f.x, f.y + 1, 26, 7, 0, 0, 7); cx.fill(); cx.stroke(); cx.restore();
   });
   G.f.forEach(f => { if(!f.dead) drawF(f); });
+  (G.th || []).forEach(drawBloomFront);
+  G.f.forEach(f => { if(!f.dead && f.K.hold && f.K.hold.kind === 'thornbloom'){ cx.fillStyle = BLOOM_COL[(f.thN || 0) % 3]; cx.globalAlpha = f.thCd > 0 ? .3 : 1; cx.beginPath(); cx.arc(f.x, f.y - f.h - 14 + Math.sin(G.t * 4) * 2, 4, 0, 7); cx.fill(); cx.globalAlpha = 1; } });   // next seed
   (G.creepers || []).forEach(drawCreeper); (G.darrows || []).forEach(drawArrow);   // the Creeper and the arrows are drawn in front of the fighters
   if(G.net){   // "YOU" arrow + label above my fighter: the first 5 s of the fight, and again (pulsing) after every respawn
     const f = G.f[G.me], resp = f.rsT != null && G.t - f.rsT < 3;
@@ -9426,6 +9575,7 @@ function syncBtns(){
   const f = G.f[G.me];
   [0, 1, 2].forEach(i => {
     const b = skBtns[i], d = slotDef(f, i);
+    b.style.visibility = d ? '' : 'hidden';   // a hero with no skill in this slot shows no button
     let n = '', cd = false, frac = 0;
     if(d && f.fc && i < 2){ cd = !!f.fc.used[i]; frac = cd ? 1 : 0; n = cd ? 'USED' : ''; }   // the monster's skills: once per transformation, no cooldown timer
     else if(d){
@@ -9488,7 +9638,7 @@ addEventListener('keydown', e => {
 
 // ---- SKILL INFO: the (i) button above the ultimate opens a side panel (overlay, not a modal). The match is frozen while it is open and continues when you close it.
 //      Each row: name, type, cooldown, damage (shown for THIS opponent: same formula as a hit, ~ = rounded) and the text. Text = `desc` in the character's skills.js (optional), `type` overrides the type label.
-const KIND_TYPE = {trampoline:'Hop - hit launches him straight up', syntaxerror:'Aimed lob - code fragment', firewall:'Barrier - blocks projectiles', runtime:'Channel - sits and explodes', rewind:'Self - Mark + snap back', corruptedsector:'Ground target - Slow + lag zone', dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', beastleap:'Held aim - Leap + Shockwave', beasttantrum:'Grab - Smash left and right', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Homing chain hook - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Hook + backstab', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - acid jet + puddles', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', paintbomb:'Held key - Charge + paint puddles', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', goldentempest:'Arena - Ultimate', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
+const KIND_TYPE = {atv:'Ride - drives straight, knocks enemies away', trampoline:'Hop - hit launches him straight up', syntaxerror:'Aimed lob - code fragment', firewall:'Barrier - blocks projectiles', runtime:'Channel - sits and explodes', rewind:'Self - Mark + snap back', corruptedsector:'Ground target - Slow + lag zone', dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', beastleap:'Held aim - Leap + Shockwave', beasttantrum:'Grab - Smash left and right', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Homing chain hook - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Hook + backstab', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - acid jet + puddles', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', paintbomb:'Held key - Charge + paint puddles', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', goldentempest:'Arena - Ultimate', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
 const dmgNum = (f, o, m) => Math.round((10 + f.c.hp / 40) * 2.2 * (1 - armOf(o) / 50) * m);
 function infoRows(){
   const f = G.f[G.me], o = foeOf(f), K = f.K, rows = [], B = K.basic;

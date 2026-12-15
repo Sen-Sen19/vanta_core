@@ -1,4 +1,4 @@
-// BEAR#012123 skills - PHASE 5: 5-hit basic combo + PASSIVE Bouncy Bear + HELD KEY Belly Stomp + SKILL I Goo Punch + SKILL II Trampoline Bounce. Still no ultimate.
+// BEAR#012123 skills - PHASE 5: 5-hit basic combo + PASSIVE Bouncy Bear + HELD KEY Belly Stomp + SKILL I Goo Punch + SKILL II Red Quad.
 // COMBO: 1 LEFT punch -> 2 RIGHT punch -> 3 LEFT punch -> 4 RIGHT punch (a little harder) -> 5 DIVE (leaps forward and dives head first, launches the foe).
 // Same rules as every other combo character: press ATK again in time to chain (a short pause resets it to hit 1). Knockback is the shared KB in arena.js, kbx / kby only scale it.
 // REACH matches the big fist: the hit box starts at the body edge and `reach` ends about where the swollen fist ends (art.js FIST_R). Raise reach AND FIST_R together if you want longer punches.
@@ -24,35 +24,27 @@ Characters.skills('bear', {
       slow: .40, slowDur: 3.5, dps: .025, dotDur: 4,
       desc: 'Bear coats himself in green or purple goo (50 / 50). The goo stays on him until a punch connects, then it jumps onto the enemy. Green goo slows them down, purple goo burns them over time. Missing keeps the goo, and the cooldown only starts once it has been passed on.'},
 
-    // SKILL II TRAMPOLINE BOUNCE (kind 'trampoline', code in arena.js SKILLS.trampoline / tbStep). AIMED: press + drag the button to pick the LANDING SPOT (dotted arc + marker, same as Super Jump; a tap = the enemy's column if in range), release = he crouches and hops there.
-    //   1) He crouches (`crouch`), then hops along an arc to the spot (range = how far you can pick; hopT + distance / hopSpd = flight time, hopH + a bit per px = arc height).
-    //   2) The FIRST enemy he touches on the way takes a hit (dmg / kbx / kby / stunx) and he is squashed on them for `squash` s like a trampoline. 3) Then he is flung STRAIGHT UP (bounceV = launch speed; the height is bounceV^2 / 4600 px, never above the top of the screen). ONE bounce only, no sideways push.
-    //   If he reaches the spot without touching anybody he just lands and only `missCd` s of the cooldown is left. After the launch he falls back by normal physics (the passive Bouncy Bear shockwave still fires on the landing, but without its small bounce).
-    //   TUNE HERE: range, hopT / hopSpd / hopH (the hop), reachX / reachY (how forgiving the hit box is), squash, bounceV (how big the bounce is), dmg + kb numbers (the hit), cd, missCd.
-    {name: 'TRAMPOLINE BOUNCE', kind: 'trampoline', aim: true, cd: 10, missCd: 3, failTxt: 'NO GROUND',
-      range: 380, crouch: .16, hopT: .3, hopSpd: 1400, hopH: 70, reachX: 8, reachY: 6, squash: .10, bounceV: 1500, popTxt: 'BOING!',
-      dmg: 1.0, kbx: .25, kby: .35, stunx: .8, shake: 1.2, hitstop: .06,
-      desc: 'Drag to aim where Bear hops (a tap hops at the enemy). He crouches and hops to that spot. If he hits an enemy on the way, the impact squashes him like a trampoline and flings him straight up in one huge vertical bounce, then he falls back down on his own. Only one bounce, and it never goes sideways. Miss and he just lands, with most of the cooldown refunded.'}
+    // SKILL II RED QUAD (kind 'atv', code in arena.js SKILLS.atv / atvStep): drives straight the way he faces. Stops at walls / the arena edge; a stun or freeze knocks him off.
+    //   TUNE HERE: cd, dur (ride time), speed (distance = about speed x dur), dmg, kbx / kby (push), stunx.
+    {name: 'RED QUAD', kind: 'atv', aim: false, cd: 10, dur: 1.2, speed: 430, dmg: 1.0, kbx: 1.5, kby: .5, stunx: 1.0, shake: 1, hitstop: .05,
+      desc: 'Bear hops on his red quad bike and drives straight ahead, left or right depending on where he faces. Enemies in the way are run over and knocked away. Press jump to bail out early.'}
   ],
 
-  // PASSIVE BOUNCY BEAR (kind 'bouncy', code in arena.js bearAirStep / bearWave): every landing after a fall of at least `minFall` px = a 360 degree shockwave around him + a small bounce. He never hurts himself.
-  //   Fall distance = how far below the highest point of the fall he lands (jumps, drops, knockback all count). NO CEILING: every number is  base + perPx x distance,  so a higher fall always hits harder.
-  //   dmg = damage multiplier (like a basic hit), r = radius px, kbx / kby = knockback multipliers of the shared KB, bounce = upward speed after the landing (bounceMax only caps the BOUNCE, never the damage).
-  passive: {name: 'BOUNCY BEAR', kind: 'bouncy', minFall: 150,
-    dmg: 0, dmgPx: .0033, r: 40, rPx: .30, kbx: .25, kbxPx: .0025, kby: .30, kbyPx: .0020, stunx: 1.2,
-    bounce: 210, bouncePx: .20, bounceMax: 420,
-    desc: 'Bear lands harder the farther he falls. Any landing after a long fall (a double jump or more) sends out a 360 degree shockwave: the higher the fall, the bigger the shockwave, the more damage and the stronger the knockback, with no limit. He bounces a little and never hurts himself.'},
+  // PASSIVE TARP BOUNCE (kind 'bouncy', code in arena.js bearTarp): falling onto an enemy = he bounces off them like a tarpaulin. During a Belly Stomp he bounces much higher.
+  //   TUNE HERE: bounce / bounceMax (normal), stompBounce / stompMax (after a stomp), bouncePx (extra per px fallen), dmg + dmgPx (damage), stunx / stompStun.
+  passive: {name: 'TARP BOUNCE', kind: 'bouncy', bounce: 720, bounceMax: 900, stompBounce: 1150, stompMax: 1450, bouncePx: .5, dmg: .35, dmgPx: .0015, stunx: .6, stompStun: 1.3,
+    desc: 'Fall onto an enemy and Bear bounces off them like a tarpaulin, hurting them. Belly Stomp onto an enemy and he bounces much higher and hits harder. The higher the fall, the bigger the bounce.'},
 
   // HELD KEY BELLY STOMP (kind 'stomp', code in arena.js stompStep): press ATK while jumping / falling = he flips belly-down and dives at once (no cast, no charge). Basic punches are ground-only, so ATK in the air is this.
   //   The dive speeds up from startVy by acc (px/s per s) up to vmax; steer = how much of his walking speed he keeps for steering. Enemies he touches on the way down are hit once (hitDmg / hitKbx / hitKby).
-  //   Landing = shockwave with the SAME scaling as the passive (dmg + dmgPx x fall, r + rPx x fall ...), bigger numbers, then a bounce. No cooldown: after a stomp he must JUMP himself again (the bounce does not count) before the next one.
+  //   Landing = shockwave with the SAME scaling as the passive (dmg + dmgPx x fall, r + rPx x fall ...), bigger numbers, then a bounce. No cooldown and no lock: any press in the air dives again, also right after a bounce.
   //   It does not start with no platform under him (he would only fall out of the arena).
   hold: {name: 'BELLY STOMP', kind: 'stomp', type: 'Held key - air dive (press ATK in the air)',
     startVy: 700, acc: 4200, vmax: 2600, steer: .35,
     hitDmg: .5, hitKbx: .3, hitKby: .1,
     dmg: .20, dmgPx: .0042, r: 55, rPx: .34, kbx: .35, kbxPx: .0030, kby: .35, kbyPx: .0024, stunx: 1.3,
     bounce: 380, bouncePx: .35, bounceMax: 680,
-    desc: 'Press the attack button while jumping or falling: Bear turns belly-down and dives straight down, faster and faster. Enemies he hits on the way down take damage, and the landing sends out a 360 degree shockwave that grows with the fall. He bounces up afterwards. No cooldown, but he has to jump again before the next stomp.'},
+    desc: 'Press the attack button while jumping or falling: Bear turns belly-down and dives straight down, faster and faster. Enemies he hits on the way down take damage, and the landing sends out a 360 degree shockwave that grows with the fall. He bounces up afterwards. No cooldown: you can stomp again any time he is in the air.'},
 
   // ULTIMATE GIANT SHICKA (kind 'giantshicka', code in arena.js giantShickaStep / drawGiantShicka):
   //   Phase 1 EMERGE (emerge s): a giant ice block appears at arena centre. Giant Shicka bursts out, ice cracks and chunks fly.

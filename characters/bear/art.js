@@ -189,6 +189,51 @@
     }
   }
 
+  // RED QUAD BIKE, two layers: the far side behind Bear, the near body + wheels in front of his legs.
+  function quad(cx, f, bob, front){
+    const roll = f.atv.roll * f.face;
+    cx.save(); cx.translate(f.x, f.y); cx.scale(f.face, 1); cx.lineJoin = 'round'; cx.lineCap = 'round';
+    const poly = (pts, col) => { cx.fillStyle = col; cx.strokeStyle = '#2a0b0b'; cx.lineWidth = 1.6; cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q[0], q[1] + bob) : cx.moveTo(q[0], q[1] + bob)); cx.closePath(); cx.fill(); cx.stroke(); };
+    const dot = (x, y, r, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); };
+    const wheel = (x, r) => { dot(x, -r, r, '#17171a'); dot(x, -r, r * .55, '#c9cdd3'); cx.strokeStyle = '#5b6068'; cx.lineWidth = 2; for(let i = 0; i < 3; i++){ const a = roll + i * 2.094; cx.beginPath(); cx.moveTo(x, -r); cx.lineTo(x + Math.cos(a) * r * .5, -r + Math.sin(a) * r * .5); cx.stroke(); } dot(x, -r, 2, '#2a2d31'); };
+    if(!front){
+      cx.globalAlpha *= .9; wheel(-18, 9); wheel(28, 9);
+      cx.strokeStyle = '#23252a'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(15, -24 + bob); cx.lineTo(11, -37 + bob); cx.stroke(); dot(11, -37 + bob, 3, '#23252a');   // handlebar
+    }else{
+      poly([[-31, -17], [-28, -27], [-12, -28], [-7, -22], [9, -22], [16, -29], [30, -25], [35, -17], [25, -13], [-20, -13]], '#d8232a');
+      poly([[-15, -28], [6, -28], [4, -23], [-10, -23]], '#23252a');            // seat
+      poly([[-10, -18], [13, -18], [11, -7], [-8, -7]], '#3a3d44');             // engine
+      poly([[31, -23], [36, -21], [36, -17], [31, -18]], '#ffe27a');            // headlight
+      wheel(-23, 11); wheel(24, 11);
+      poly([[-36, -18], [-30, -27], [-15, -27], [-10, -18], [-16, -21], [-30, -21]], '#f0353b');   // fenders
+      poly([[11, -18], [17, -28], [31, -26], [37, -17], [30, -21], [18, -22]], '#f0353b');
+    }
+    cx.restore();
+  }
+
+  // WHITE HAND TRAILS (looks only, never synced). front() notes where the hands really are on screen (also while he is flipping / belly-down), draw() paints the streaks.
+  //   TUNE: TRAIL_T (length, s), TRAIL_W (thickness), TRAIL_A (opacity 0-1).
+  const TRAILS = new WeakMap(), TRAIL_T = .5, TRAIL_W = 8, TRAIL_A = .28;
+  let handNow = null;   // [screen point, screen point] from the last front()
+  function handTrail(cx, f, t, base){
+    if(!handNow) return;
+    let T = TRAILS.get(f); if(!T) TRAILS.set(f, T = [[], []]);
+    const inv = base.inverse();
+    handNow.forEach((h, n) => {
+      const L = T[n], w = inv.transformPoint(h), last = L[L.length - 1];
+      if(last && (t < last.t || Math.hypot(w.x - last.x, w.y - last.y) > 180)) L.length = 0;   // new match / respawn / teleport
+      if(!L.length || t > L[L.length - 1].t) L.push({x:w.x, y:w.y, t});
+      while(L.length && t - L[0].t > TRAIL_T) L.shift();
+      if(L.length < 2) return;
+      const up = [], down = [];   // one tapered ribbon (a single fill, so the see-through parts never stack into beads)
+      L.forEach((q, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], m = Math.hypot(b.x - a.x, b.y - a.y) || 1, r = TRAIL_W / 2 * Math.max(0, 1 - (t - q.t) / TRAIL_T), nx = -(b.y - a.y) / m * r, ny = (b.x - a.x) / m * r;
+        up.push([q.x + nx, q.y + ny]); down.push([q.x - nx, q.y - ny]); });
+      cx.save(); cx.globalAlpha *= TRAIL_A; cx.fillStyle = '#ffffff'; cx.beginPath();
+      up.concat(down.reverse()).forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.fill(); cx.restore();
+    });
+    handNow = null;
+  }
+
   // ---------- SUPER JUMP & SHICKA TOSS poses (S = f.shk, e = aim elevation: 0 level, + up). Joint angles: 0 = hangs down, + = forward, so a level arm = 1.57 and straight up = 3.14. ----------
   function shkPose(tg, S, K){
     const e = S.e || 0, set = o => KEYS.forEach(k => { if(o[k] !== undefined) tg[k] = o[k]; });
@@ -244,6 +289,7 @@
   const KEYS = ['lean','head','aN','eN','aF','eF','tN','kN','tF','kF'];
   const BELLY = {lean:0, head:-.05, aN:2.95, eN:.12, aF:2.8, eF:.15, tN:.04, kN:.08, tF:-.04, kF:.08};   // upright, arms straight up, legs straight down: drawn turned a quarter turn forward = belly-down dive, arms out front, legs behind
   const TUCK = {lean:.6, head:.3, aN:1.0, eN:2.1, aF:.8, eF:2.1, tN:1.4, kN:2.2, tF:1.15, kF:2.1};   // curled ball: knees up, arms hugging them
+  const SIT = {lean:.15, head:0, aN:1.15, eN:.45, aF:1.05, eF:.45, tN:1.45, kN:1.5, tF:1.35, kF:1.4};   // sitting, hands on the handlebar
   const blend = (a, b, w) => { KEYS.forEach(k => a[k] = lerp(a[k], b[k], w)); };
 
   Characters.art('bear', {
@@ -259,9 +305,18 @@
       const p = (t - s.flipT) / FLIP_D;
       const flip = p >= 0 && p < 1 && !f.gr && !(f.stun > 0) && !(f.atk > 0) && !f.capturedBy;
       const belly = (f.bst || (f.bsLandT != null && t - f.bsLandT < .22 && !f.gr)) && !(f.stun > 0) && !f.capturedBy;   // BELLY STOMP: dive + the first moment of the bounce
+      const base = cx.getTransform();                                          // the arena's own transform (before any flip)
+      handNow = null;
       delete A.draw;
       try{
-        if(belly){
+        if(f.atv){
+          const g = Object.create(f); g.gr = false; g.seat = true; g.vx = 0; g.vy = 0; g.atk = 0;
+          const bob = Math.sin(t * 38) * 1.2;
+          quad(cx, f, bob, false);
+          cx.save(); cx.translate(-4 * f.face, -11 + bob); Body.draw(cx, g, t); cx.restore();
+          quad(cx, f, bob, true);
+        }
+        else if(belly){
           const g = Object.create(f); g.gr = true; g.belly = true; g.vx = 0; g.atk = 0;                                 // same trick as the flip: a copy of the fighter drawn in the belly pose
           const ang = Math.PI / 2 * f.face, py = (f.rig ? f.rig.py : -9) - 9, lift = -26 - py;                             // a quarter turn forward (head first, belly down), pivot = middle of the body
           const ctx = new Proxy(cx, {
@@ -288,10 +343,12 @@
           cx.restore();
         }
       } finally { A.draw = self; }
+      handTrail(cx, f, t, base);
     },
 
     // idle / walk / run / landing. body.js only calls this on the ground and not while hurt, so the shared air + hurt poses stay untouched.
     pose(tg, f, t, run, K){
+      if(f.seat){ KEYS.forEach(j => tg[j] = SIT[j]); return; }   // on the quad
       if(f.belly){ KEYS.forEach(j => tg[j] = BELLY[j]); return; }   // Belly Stomp
       if(f.tuck){ KEYS.forEach(j => tg[j] = TUCK[j]); return; }   // front flip: curled up
       track(f, t);
@@ -391,6 +448,7 @@
         }
         shickaBig(cx, h.x + ca * 7, h.y - sa * 7, -e, white, 1);
       }
+      { const m = cx.getTransform(); handNow = [S.aF.hand, S.aN.hand].map(h => m.transformPoint({x:h.x, y:h.y})); }   // for the hand trails
       bigFists(cx, S, f, white);
       if(f.gr && tau >= 0 && tau < .3 && s.amp){                                      // landing dust ticks
         const a = (1 - tau / .3) * .85;

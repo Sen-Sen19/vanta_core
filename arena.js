@@ -328,7 +328,7 @@ function mkF(c, idx, team = idx ? 1 : 0){   // idx = index in G.f (unique), team
   const K = Characters.skillsOf(c.id);   // K.skills = [skill I, skill II], K.ultimate, K.passive (see characters/titan/skills.js)
   return {c, idx, K, A:K.basic,
     sk:K.skills.map(d => ({cd:Array(d.charges || 1).fill(0)})),   // skill cooldowns: one timer per charge (each charge recharges on its own)
-    uc:0, pn:0, pt:0, bar:0, dk:null, sx:null, sxLast:-1, fwq:false, fw:null, alt:null, altCd:0, altLock:false, rte:null, tfx:null, mag:0, rl:0, rush:null, wr:null, skq:null, hk:null, slaughter:null, shd:null, shadows:[], veil:0, onsl:null, fr:0, hLast:0, dv:0, dvKey:null, atkTok:0, tA:null, tAtk:0, sing:null, uent:null, afterimg:null, slam:null, kdT:0, kdDur:0, slowVoidT:0, capturedBy:null, mk:0, bl:0, blDps:0, bt:0, snipe:null, ons:null, ov:null, ovCd:0, ovLock:false, sil:0, shk:null, shGone:false, snCd:0, snLock:false, wg:0, wgRdy:false, wgKey:0, gale:null, glCd:0, glLock:false, lob:null, mo:0, moT:0, mbT:0, ns:null, ge:null, fc:null, fl:null, rec:0, fs:0, fsRdy:false, fsKey:0, fsGain:0, frz:0, rootT:0, lowG:0, ice:null, skeletons:[], descent:null, dkUntil:0, damnedDone:false,                   // uc = ultimate cooldown, pn = passive hit count, pt = passive time left, bar = barrier HP, rush = charge in progress
+    uc:0, pn:0, pt:0, bar:0, dk:null, sx:null, sxLast:-1, fwq:false, fw:null, alt:null, altCd:0, altLock:false, rte:null, tfx:null, mag:0, rl:0, rush:null, wr:null, skq:null, hk:null, slaughter:null, shd:null, shadows:[], veil:0, onsl:null, fr:0, hLast:0, dv:0, dvKey:null, atkTok:0, tA:null, tAtk:0, sing:null, uent:null, afterimg:null, slam:null, kdT:0, kdDur:0, slowVoidT:0, capturedBy:null, mk:0, bl:0, blDps:0, bt:0, snipe:null, ons:null, ov:null, ovCd:0, ovLock:false, sil:0, shk:null, shGone:false, snCd:0, snLock:false, wg:0, wgRdy:false, wgKey:0, gale:null, glCd:0, glLock:false, lob:null, mo:0, moT:0, mbT:0, ns:null, ge:null, fc:null, fl:null, rec:0, fs:0, fsRdy:false, fsKey:0, fsGain:0, frz:0, rootT:0, lowG:0, ice:null, skeletons:[], descent:null, dkUntil:0, damnedDone:false, gsr:null,                   // uc = ultimate cooldown, pn = passive hit count, pt = passive time left, bar = barrier HP, rush = charge in progress
     team, dead:false, tgt:null, cs:0, cmb:{n:0, t:0}, comboT:0, aqB:0, _sb:null, _cf:false, _sw:0, _lv:false, w:30, h:52, x:0, y:0, vx:0, vy:0, face: team ? -1 : 1, hp:c.hp, max:c.hp, stocks:3,
     jumps:2, gr:false, atk:0, atkCd:0, hitDone:true, stun:0, inv:0, drop:0, flash:0,
     jq:false, dq:false, aq:false, in:{l:0, r:0}, aiT:0, pl:idx === 0};   // pl = a human steers it (you, or the remote player online)
@@ -472,6 +472,7 @@ function hurt(o, f){
   if(o.mbT > 0 && o.K.passive && o.K.passive.kind === 'momentum'){ dmg *= 1 - o.K.passive.def; shown = Math.round(dmg); }   // Performance buff: takes less damage
   if(s0 && s0 !== o && s0.fa){ dmg *= 1 + s0.fa.atk; shown = Math.round(dmg); }                                   // Foundry: FORGE ARMOR = his hits hit harder
   if(o.fa || o.eru){ dmg *= 1 - Math.max(o.fa ? o.fa.dr : 0, o.eru ? o.eru.dr : 0); shown = Math.round(dmg); }   // Foundry: FORGE ARMOR / MOLTEN ERUPTION = damage reduction
+  if(o.gsr){ dmg *= 1 - (o.gsr.d.dr || 0); shown = Math.round(dmg); }   // Bear: riding Giant Shicka = takes less damage
   if(s0 && s0 !== o && s0.team !== o.team && f.A.fixed == null){ const cm = comboMult(s0, f.A); if(cm && cm.m !== 1){ dmg *= cm.m; shown = Math.round(dmg); if(cm.b > 0){ G.pops.push({x:o.x, y:o.y - o.h - 40, txt:'FINISH', life:.6}); for(let i = 0; i < 6; i++) G.parts.push({x:o.x, y:o.y - o.h / 2, vx:(Math.random() - .5) * 320, vy:-Math.random() * 260, life:.35, col:'#ffffff'}); } } }   // COMBO SCALING + FINISHER (see CHAIN): damage only
   if(s0 && s0 !== o && s0.team !== o.team && f.A.fixed == null && s0.K.passive && s0.K.passive.backstab){ const bm = backstabMult(s0, o, f.A, s0.K.passive.backstab); if(bm !== 1){ dmg *= bm; shown = Math.round(dmg); } }   // Noctis: BACKSTAB / AMBUSH
   if(o.bar > 0){ const ab = Math.min(o.bar, dmg); o.bar -= ab; dmg -= ab; shown = dmg > 0 ? Math.round(dmg) : 'BLOCK'; }   // barrier soaks damage first
@@ -480,7 +481,7 @@ function hurt(o, f){
   if(dmg > 0 && s0 && s0 !== o && o.K.passive && o.K.passive.kind === 'retribution') retributionGain(o, s0, f.A);   // Paladin took damage: +1 Divine Charge (once per attack)
   G.pops.push({x:o.x + (Math.random() - .5) * 16, y:o.y - o.h - 6, txt:shown, life:.8});   // floating damage number
   G.rings.push({x:o.x, y:o.y - o.h / 2, life:.25}); G.shake = f.A.noShake ? 0 : .12 * (f.A.shake || 1); G.hs = f.A.noHitstop ? 0 : (f.A.hitstop || 0);                                    // hit ring + screen shake
-  if(f.A.soft || (o.flurry && o.flurry.armor) || o.fa || o.eru || o.ons || (o.gt && o.gt.arm)){ o.inv = .15; o.flash = .12; }    // Titan's punch barrage / Foundry's Forge Armor + Molten Eruption (armor): he takes the damage but is NOT knocked back, stunned or interrupted
+  if(f.A.soft || (o.flurry && o.flurry.armor) || o.fa || o.eru || o.ons || (o.gt && o.gt.arm) || o.gsr){ o.inv = .15; o.flash = .12; }    // Titan's punch barrage / Foundry's Forge Armor + Molten Eruption (armor): he takes the damage but is NOT knocked back, stunned or interrupted
   else{
   o.vx = f.face * KB.x * (f.A.kbx ?? 1); o.vy = KB.y * (f.A.kby ?? 1);   // fixed knockback: same power every hit
   o.stun = KB.stun * (f.A.stunx || 1); o.inv = .15; o.flash = .12; o.gr = false; o.atk = 0; o.comboT = 0; o.charging = false; o.chg = 0; o.rush = null; o.skq = null; o._sb = null; o.hk = null; if(o.shd) endShadowHook(o);
@@ -553,7 +554,7 @@ function ko(f){
   if(G.sov && G.sov.src === f) endSysOv();   // Errata is KO'd: the override ends right away
   if(f.rit) ritualEnd(f); f.fear = 0; f.dread = null;
   f.pq = null; f.cf = null; f.bn = null; f.tb = null; f.tbNoBounce = false; f.shk = null; f.shGone = false; f.mp = null; f.paint = null; f.trail = []; f.pb = null; f.pbCd = 0; f.pbLock = false; f.pbt = null; f.pbImm = 0; if(f.roller) rollerEnd(f); f.lag = null; f.buf = 0; f.rw = null; if(f.pk) packetEnd(f, 0); if(f.ov) nsEnd(f, 0); f.sil = 0; f.ovCd = 0; f.dk = null; f.sx = null; f.fwq = false; f.fw = null; f.alt = null; f.altCd = 0; f.altLock = false; f.zh = null; f.rte = null; f.tfx = null;   // Errata: lag stacks, rewind mark and packet stream are wiped   // Miette: stacks gone, her paint trail is wiped
-  if(G.gs && G.gs.src === f) G.gs = null;
+  if(f.gsr) gsrEnd(f, true);   // Bear: Giant Shicka ride ends (hitbox back to normal)
   if(f.fc) fcRestore(f);   // Final Curtain: give him his own body and HP back before the reset
   // If either fighter is KO'd during a capture, release the other fighter and cancel the execution cleanly.
   G.f.forEach(q => {
@@ -576,7 +577,7 @@ function ko(f){
       }
     }
   }
-  comboBreak(f); f._sb = null; f._cf = false; f._lv = false; f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.atv = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.dk = null; f.sx = null; f.sxLast = -1; f.fwq = false; f.fw = null; f.alt = null; f.altCd = 0; f.altLock = false; f.rte = null; f.tfx = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.vmCd = 0; f.vmLock = false; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.veil = 0; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.pbt = null; f.pbImm = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null; f.wg = 0; f.wgRdy = false; f.wgKey = 0; f.gale = null; f.glCd = 0; f.glLock = false; f.ons = null; shackleFree(f);
+  comboBreak(f); f._sb = null; f._cf = false; f._lv = false; f.mag = 0; f.rl = 0; f.hp = f.max; f.x = groundAt(W/2, -9999) != null ? W/2 : spawnX(f); f.y = -40; f.rsT = G.t; f.nav = null; f.atv = null; f.vx = f.vy = 0; f.jumps = 2; f.inv = 1.6; f.stun = 0; f.atk = 0; f.gr = false; f.rush = null; f.wr = null; f.dk = null; f.sx = null; f.sxLast = -1; f.fwq = false; f.fw = null; f.alt = null; f.altCd = 0; f.altLock = false; f.rte = null; f.tfx = null; f.bar = 0; f.pt = 0; f.pn = 0; f.hk = null; f.goo = null; f.gooE = null; f.slaughter = null; f.capturedBy = null; f.mk = 0; f.bl = 0; f.stench = null; f.slowT = 0; f.vomit = null; f.vmCd = 0; f.vmLock = false; f.heldT = 0; f.ritCd = 0; f.ritLock = false; f.fe = 0; f.feKey = null; f.shd = null; f.heat = 0; f.mol = false; f.fa = null; f.eru = null; f.gt = null; f.fn = null; f.fnCd = 0; f.lavaT = 0; f.shadows = []; f.veil = 0; f.onsl = null; f.fr = 0; f.hLast = 0; f.dv = 0; f.dvKey = null; f.sing = null; f.uent = null; f.afterimg = null; f.slam = null; f.kdT = 0; f.slowVoidT = 0; f.holy = null; f.impacted = false; f.slowHolyT = 0; f.sc = null; f.aegis = null; f.arE = 0; f.snipe = null; f.snCd = 0; f.snLock = false; f.lob = null; f.fs = 0; f.fsRdy = false; f.frz = 0; f.rootT = 0; f.pbt = null; f.pbImm = 0; f.lowG = 0; f.ice = null; f.mo = 0; f.moT = 0; f.mbT = 0; f.ns = null; f.ge = null; f.fl = null; f.tn = null; f.rec = 0; f.stc = 0; f.stLast = 0; f.ls = null; f.sky = null; f.storm = null; f.re = null; f.br = null; f.skeletons = []; f.descent = null; f.dkUntil = 0; f.damnedDone = false; f.flurry = null; f.bf = null; f.bfCd = 0; f.bfLock = false; f.fly = null; f.wg = 0; f.wgRdy = false; f.wgKey = 0; f.gale = null; f.glCd = 0; f.glLock = false; f.ons = null; f.gsr = null; shackleFree(f);
   if(f.dead){ f.x = -5000; f.y = -5000; f.hp = 0; f.inv = 999; f.stun = 0; }   // eliminated: parked off-screen, skipped by everything
 }
 
@@ -1290,25 +1291,9 @@ const SKILLS = {
     makeSovFx(Z);
     G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'SYSTEM OVERRIDE', life:1.1});
   },
-  // GIANT SHICKA (Bear ultimate): no aim. 3 phases:
-  //   Phase 1 'emerge' (d.emerge s): a crystal ice block grows out of the floor, shakes and cracks (golden light leaks out), then bursts. Giant Shicka is made of ICE.
-  //   Phase 2 'rise'   (d.rise   s): Giant Shicka floats upward above the arena.
-  //   Phase 3 'stomp'  (d.stomp  s): free-falls belly-down, slams the ground. On landing a massive shockwave spreads along the floor.
-  //   The shockwave only hits grounded enemies (dodge by being airborne). d.swR = max shockwave radius, d.swSpd = spread px/s.
-  //   G.gs holds the whole state; Bear is rooted for the full cast duration.
-  giantshicka(f, o, d){
-    const my = G.P.find(p => p.main) || G.P[0];
-    const cx = W / 2, gy = my.y;
-    const T = (d.emerge || 1.4) + (d.rise || 1.0) + (d.stomp || 1.1);
-    startSkillA(f, skillA(d, {time:T, cd:T, root:true, noSlash:true}));
-    G.gs = {src:f, d, t:0, ph:'emerge', cx, gy, iceK:0, grow:0, age:0, mist:[], cracks:[], swR:0, swDone:false, hid:++HID,
-      shY: gy - 40,   // Shicka's current Y (feet)
-      shX: cx,
-      iceChunks: []
-    };
-    G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'GIANT SHICKA!', life:1.3});
-    G.shake = Math.max(G.shake, .18);
-  },
+  // GIANT SHICKA (Bear ultimate) = RIDE MODE, no aim. A see-through giant Shicka grows under him (d.summon s), Bear sits on his head and for d.dur s the player steers the GIANT:
+  //   walk = joystick, ATK = spin with the arms spread wide (hits everything in reach once per spin), JUMP = one hop in the direction he faces. See gsrStep / gsrEnd below, drawing = art.js drawGiantRide.
+  giantshicka(f, o, d){ gsrStart(f, d); },
 
   // ABYSSAL CARESS (Umbra ultimate): see caressStep. A rift opens under the enemy, a colossal shadow ENTITY rises out of it from behind them, holds them up in one hand and slowly STROKES them with the other.
   caress(f, o, d){
@@ -2254,7 +2239,7 @@ const CAN = {
   caffeine(f){ return !f.cf; },
   trampoline(f, o, d, ax, ay, m){ return !f.tb && f.gr && !!groundAim(f, o, d, ax, ay, m); },   // Bear II: he must stand on the floor and there must be ground at the chosen spot
   bounce(f, o, d){ return !f.bn && !!o && o.inv <= .2 && Math.hypot(o.x - f.x, o.y - f.y) <= d.range; },   // Bear II: an enemy inside the range
-  giantshicka(f, o, d, ax, ay, m){ return !G.gs; },
+  giantshicka(f, o, d, ax, ay, m){ return !f.gsr && f.gr; },   // Bear: on the floor, and not already riding
   masterpiece(f){ return !f.mp && f.gr && groundAt(f.x, f.y) != null; },                 // she needs floor under her to paint on
   sysoverride(f){ return !G.sov; },                                                     // one System Override at a time
   stormofruin(f){ return !f.storm; },                                                   // one storm at a time
@@ -2273,6 +2258,7 @@ const CAN = {
 };
 function castSkill(f, o, q, quiet){   // returns true = cast, 'busy' = he cannot act yet (the caller may queue it), false = refused (cooldown / not allowed)
   const d = slotDef(f, q.i); if(!d || !SKILLS[d.kind]) return false;
+  if(f.gsr) return false;                                     // Bear: riding Giant Shicka = no other skills (ATK spins, JUMP hops)
   if(f.sil > 0 && q.i < 2){ if(f === G.f[0] && !quiet) G.pops.push({x:f.x, y:f.y - f.h - 14, txt:'ACCESS DENIED', life:.6}); return false; }   // Errata II: skills I and II are locked
   if(f.snipe || f.gale || f.ons) return 'busy';                               // aiming the sniper rifle / gathering the Gale Piercer: no skills until he lets go
   if(f.gt) return 'busy';                                     // Golden Tempest: no other skill and no second ultimate until it is over
@@ -7255,6 +7241,7 @@ function stepF(f, o, dt){
   if(f.slam) slamStep(f, dt);
   if(f.shk && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) shkEnd(f, true);   // Bear: hit / frozen / caught before the throw = Shicka stays with him
   if(f.shGone){ const sl = f.K.skills.findIndex(q => q && q.kind === 'superjump'); if(sl >= 0 && f.sk[sl].cd.every(c => c <= 0)) shkBack(f); }   // Shicka returns to his backpack when the cooldown finishes
+  if(f.gsr && (f.frz > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) gsrEnd(f, true);   // Giant Shicka: only a freeze / grab ends it (hits do not: armored)
   if(f.tb && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) tbEnd(f, false);   // Trampoline Bounce: a hit / freeze / grab ends it
   if(f.bn && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) bnEnd(f);   // Hop & Bounce: a hit / freeze / grab ends it
   if(f.cf && (f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.fakeFall)) cfEnd(f);   // Caffeine Rush: a hit / freeze / grab ends it
@@ -7285,6 +7272,7 @@ function stepF(f, o, dt){
   else if(f.bl && typeof f.bl === 'object'){ blStep(f, o, dt); f.skq = null; }                // Pellorin's monster: Savage Leap (own movement, no other input)
   else if(f.tn){ tnStep(f, o, dt); f.skq = null; }                // Pellorin's monster: The Tantrum (it stands and smashes the enemy)
   else if(f.shk){ shkStep(f, o, dt); }                            // Bear: Super Jump & Shicka Toss (own movement, then he stands still aiming: no other input)                              // Paintquake: stomp, hop, smash (own movement, no other input)
+  else if(f.gsr){ gsrStep(f, o, dt); }                            // Bear: riding Giant Shicka (walk, ATK = spin, JUMP = hop)
   else if(f.atv){ atvStep(f, o, dt); }                            // Bear: riding the red quad (drives by itself)
   else if(f.sc){ sacredChargeStep(f, o, dt); }                    // Sacred Charge: no jump, no attacks, no other skills (the joystick only steers)
   else if(f.descent){ fallenDescentStep(f, o, dt); skBuf(f); } // Nethros: Fallen Descent (invulnerable dive & crash)
@@ -7487,315 +7475,75 @@ function shkBack(f){   // the cooldown is over: Shicka flies back onto his backp
   G.rings.push({x:f.x - f.face * 12, y:f.y - 28, life:.25});
   for(let n = 0; n < 8; n++) G.parts.push({x:f.x - f.face * 12 + (Math.random() - .5) * 12, y:f.y - 28 + (Math.random() - .5) * 12, vx:(Math.random() - .5) * 160, vy:-30 - Math.random() * 110, life:.4, col:n % 2 ? '#ffd21f' : '#fff4b0'});
 }
-// ---- BEAR#012123: GIANT SHICKA (ultimate, kind 'giantshicka') ----
-// G.gs = {src, d, t, ph, cx, gy, shX, shY, iceK, cracks, iceChunks, swR, swDone, hid}
-// ph: 'emerge' -> ice block cracks open, Shicka appears (d.emerge s)
-//     'rise'   -> Shicka floats up above the arena (d.rise s)
-//     'stomp'  -> Shicka free-falls belly-down, hits ground, fires shockwave (d.stomp s)
-//     'wave'   -> shockwave spreads outward along the floor (until swR >= d.swR)
-// DODGE: the shockwave only hits grounded enemies. Jump before it reaches you to avoid.
-function giantShickaStep(dt){
-  if(!G.gs) return;
-  const Z = G.gs, d = Z.d, f = Z.src;
-  const emerge = d.emerge || 1.4, rise = d.rise || 1.0, stomp = d.stomp || 1.1;
-  const R = Math.random;
-  Z.t += dt; Z.age = (Z.age || 0) + dt;
-  Z.mist = Z.mist || []; Z.flash = Math.max(0, (Z.flash || 0) - dt);
-  // visual helpers: frost mist puffs + flying ice shards (no gameplay effect)
-  const mist = (x, y, vx, vy, r, life, a) => { if(Z.mist.length < 140) Z.mist.push({x, y, vx, vy, r, life, max:life, a:a == null ? .5 : a}); };
-  const shards = (x, y, n, spd, up, spread) => { for(let i = 0; i < n; i++) Z.iceChunks.push({x:x + (R() - .5) * (spread || 40), y:y + (R() - .5) * 20, vx:(R() - .5) * spd, vy:-up * (.25 + R() * .75), rot:R() * 6.28, vr:(R() - .5) * 12, w:6 + R() * 18, life:.7 + R() * .7}); };
-
-  // ice chunks + frost mist physics
-  Z.iceChunks.forEach(c => { c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 900 * dt; c.rot += c.vr * dt; });
-  Z.iceChunks = Z.iceChunks.filter(c => c.life > 0);
-  Z.mist.forEach(m => { m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt; m.r += 22 * dt; });
-  Z.mist = Z.mist.filter(m => m.life > 0);
-
-  if(Z.ph === 'emerge'){
-    const k = Math.min(1, Z.t / emerge);
-    Z.iceK = k; Z.grow = Math.min(1, Z.t / (emerge * .3));          // the block grows out of the floor, then shakes and cracks
-    Z.shY = Z.gy - 40 - k * 90;                                      // Shicka rises out of the ice
-    const want = Math.floor(Math.max(0, k - .15) / .85 * 12);        // cracks appear one after another and spread (t0 = birth time)
-    while(Z.cracks.length < want) Z.cracks.push({ax:Z.cx + (R() - .5) * 26, ay:Z.gy - 40 - R() * 70, ang:R() * 6.283, len:26 + R() * 56, r2:R(), t0:Z.t});
-    if(R() < dt * 40) mist(Z.cx + (R() - .5) * 140, Z.gy - 4, (R() - .5) * 50, -14 - R() * 26, 7 + R() * 9, .8 + R() * .5, .38);
-    if(k > .5 && R() < dt * 14) shards(Z.cx + (R() - .5) * 90, Z.gy - 60 - R() * 70, 1, 160, 120, 10);   // flakes chip off the straining block
-    if(Z.t >= emerge){
-      Z.ph = 'rise'; Z.t = 0; Z.flash = .3; G.shake = Math.max(G.shake, .25);   // the block BURSTS
-      shards(Z.cx, Z.gy - 80, 38, 1000, 760, 80);
-      for(let i = 0; i < 16; i++) mist(Z.cx + (R() - .5) * 100, Z.gy - 30 - R() * 100, (R() - .5) * 260, -R() * 120, 10 + R() * 10, .7 + R() * .4, .55);
-      G.rings.push({x:Z.cx, y:Z.gy - 70, life:.35}); G.waves.push({x:Z.cx, y:Z.gy - 70, r:130, life:.3, max:.3, col:'#bdf2ff', fill:'#7fd6ff'});
-      G.pops.push({x:Z.cx, y:Z.gy - 160, txt:'RISING!', life:.7});
-    }
-    return;
-  }
-  if(Z.ph === 'rise'){
-    const k = Math.min(1, Z.t / rise), e = k * k * (3 - 2 * k) * .5 + k * .5;          // gentle lift-off, then faster
-    Z.shY = (Z.gy - 130) - e * (H * .55);                           // floats up and out of the top
-    if(R() < dt * 50) mist(Z.shX + (R() - .5) * 60, Z.shY + 30 + R() * 30, (R() - .5) * 70, 50 + R() * 80, 6 + R() * 8, .55, .45);   // frost trail
-    if(R() < dt * 12) shards(Z.shX + (R() - .5) * 70, Z.shY + 30, 1, 60, -40, 10);                                                // flakes fall off him
-    if(Z.t >= rise){ Z.ph = 'stomp'; Z.t = 0; Z.shY = -H * .3; G.shake = Math.max(G.shake, .1); G.pops.push({x:Z.cx, y:H * .15, txt:'GIANT BELLY STOMP!', life:.9}); }
-    return;
-  }
-  if(Z.ph === 'stomp'){
-    Z.shY += (1800 + Z.t * 2200) * dt;                              // accelerates downward
-    if(R() < dt * 70) mist(Z.shX + (R() - .5) * 60, Z.shY - 20 - R() * 80, (R() - .5) * 40, -20, 6 + R() * 7, .45, .4);   // frost trail left in the air
-    if(Z.shY >= Z.gy - 50){
-      Z.shY = Z.gy - 50; Z.ph = 'wave'; Z.t = 0; Z.flash = .38;
-      G.shake = Math.max(G.shake, .9); G.hs = Math.max(G.hs || 0, .18);
-      G.rings.push({x:Z.cx, y:Z.gy - 4, life:.4}); G.rings.push({x:Z.cx, y:Z.gy - 4, life:.6});
-      for(let i = 0; i < 28; i++) G.parts.push({x:Z.cx + (Math.random() - .5) * 60, y:Z.gy, vx:(Math.random() - .5) * 900, vy:-Math.random() * 600, life:.6, col:i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? '#9ae0ff' : i % 4 === 2 ? '#4aa3e8' : '#ffd21f'});
-      shards(Z.cx, Z.gy - 40, 44, 1300, 900, 70);                    // Shicka SHATTERS on impact
-      for(let i = 0; i < 18; i++) mist(Z.cx + (R() - .5) * 80, Z.gy - 6, (R() - .5) * 700, -R() * 160, 9 + R() * 10, .6 + R() * .4, .55);
-      Z.gCr = Array.from({length:12}, (_, i) => ({ang:i / 12 * 6.283 + R() * .3, len:150 + R() * 340}));        // frost cracks in the floor
-      G.waves.push({x:Z.cx, y:Z.gy - 10, r:d.swR || 480, life:.7, max:.7, col:'#bdf2ff', fill:'#4aa3e8'});
-      G.pops.push({x:Z.cx, y:Z.gy - 60, txt:'SHOCKWAVE!', life:1.0});
-    }
-    return;
-  }
-  if(Z.ph === 'wave'){
-    const spd = d.swSpd || 520;
-    Z.swR += spd * dt;
-    if(Z.swR < (d.swR || 480)) for(const s of [-1, 1]) if(R() < dt * 60) mist(Z.cx + s * Z.swR, Z.gy - 6, s * 30, -40 - R() * 70, 6 + R() * 8, .5, .5);   // frost kicked up at the wave front
-    if(!Z.swDone && Z.swR > 0){
-      // Hits grounded enemies inside the growing ring band (not already hit this wave, not airborne)
-      foesOf(f).forEach(e => {
-        if(e.dead || e.inv > 0 || e.capturedBy != null) return;
-        const ex = Math.abs(e.x - Z.cx);
-        if(!e.gr) return;                                              // DODGE: airborne = safe
-        if(ex <= Z.swR && !e.gsHit){
-          e.gsHit = true;
-          const A = skillA(d, {hid:Z.hid, noSlash:true, dmg:d.dmg || 2.4, kbx:d.kbx || 1.2, kby:d.kby || 1.6, stunx:d.stunx || 1.4, shake:1.6, hitstop:.12});
-          hurt(e, {c:f.c, A, face:Math.sign(e.x - Z.cx) || f.face, src:f});
-        }
-      });
-    }
-    if(Z.swR >= (d.swR || 480) && !Z.swDone){
-      Z.swDone = true;
-      G.f.forEach(e => { e.gsHit = false; });                         // reset hit flag
-    }
-    if(Z.swDone && Z.t > (d.linger || .6)) G.gs = null;              // done, clean up
-    return;
-  }
+// ---- BEAR#012123: GIANT SHICKA (ultimate, kind 'giantshicka') = RIDE MODE ----
+// f.gsr = {t, d, ph:'summon'|'ride', k (0..1 grow-in), spin:null | {t, hit:[], hid, A}, sp (spin progress 0..1, -1 = not spinning), spinCd, buf, hop (in a hop), hopCd, n (spins so far), w0, h0}
+// Plain fighter data: the online snapshot carries it to the guests, who only draw it (art.js drawGiantRide).
+// While it runs the fighter's hitbox is the GIANT (d.w x d.h, feet = the floor), so enemies can hit him; he is armored (no knockback / stun, d.dr less damage). Only a freeze / grab ends it early.
+//   SUMMON (d.summon s): rooted, untouchable, Shicka grows out of the floor and Bear is lifted onto his head.
+//   RIDE   (d.dur s): joystick = walk (d.speed x), ATK pressed / held = SPIN (d.spinTime s, then d.spinCd), JUMP = one hop (d.hopVy up, d.hopVx forward, in the way he FACES, no steering in the air).
+//   SPIN: from 10% to 95% of the spin every enemy inside d.reach (px each side of the giant, and between his feet and shoulders) is hit ONCE per spin and thrown away from him. Spam ATK = spin again at once.
+function gsrStart(f, d){
+  f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .2); f.charging = false; f.chg = 0; f.aqB = 0; f.bst = null; f.vx = 0;
+  f.gsr = {t:0, d, ph:'summon', k:0, spin:null, sp:-1, spinCd:0, buf:0, hop:false, hopCd:0, n:0, w0:f.w, h0:f.h};
+  f.w = d.w; f.h = d.h;                                                          // the giant's hitbox (restored in gsrEnd)
+  bloomFx(f.x, f.y - 10, '#ffe27a', 22, 260);
+  G.pops.push({x:f.x, y:f.y - f.h - 34, txt:'GIANT SHICKA!', life:1.3}); G.shake = Math.max(G.shake, .18);
 }
-
-// ---- GIANT SHICKA drawing (all visual: ICE). Hit boxes / timing live in giantShickaStep above and never read any of this. ----
-const _gsH = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };   // fixed pseudo-random 0..1 per index (no per-frame state)
-// Giant Shicka's body in his ORIGINAL colours (yellow, blue belly, orange beak), same shape / units as always (the caller scales it ~4.8x).
-// o = {arm: shoulder angle (< 0 = raised), glow: not used for the colours any more, kept so callers stay the same}. The ICE is only the block, the shards and the shockwave.
-function _iceShicka(c, t, o){
-  const Y = '#ffd21f', YD = '#e3a800', BL = '#4a8fd8', BK = '#0a0a0a', BK2 = '#ff9a0a';
-  // legs
-  _box(c, -2.9, 5.0, 2.4, 3.2, 1.0, YD, 1.1); _box(c, .5, 5.0, 2.4, 3.2, 1.0, YD, 1.1);
-  // arms turn around the shoulder (arm 0 = the original straight-out pose)
-  for(const s of [-1, 1]){ c.save(); c.translate(s * 3.0, .9); c.rotate(s * o.arm); _box(c, s > 0 ? 0 : -3.0, -1.1, 3.0, 2.2, 1.0, Y, 1.2); c.restore(); }
-  // body + blue belly patch
-  _box(c, -3.2, -.8, 6.4, 6.4, 1.8, Y, 1.3);
-  _box(c, -1.8, .4, 3.6, 3.8, 1.1, BL, 0);
-  // ears + head
-  _box(c, -3.8, -10.5, 2.9, 3.1, 1.0, Y, 1.2); _box(c, 1.1, -10.5, 2.9, 3.1, 1.0, Y, 1.2);
-  _box(c, -4.3, -8.2, 8.6, 7.8, 2.2, Y, 1.4);
-  // eyes + shine
-  c.fillStyle = BK; _rrPath(c, -1.9, -6.0, 1.6, 2.6, .6); c.fill(); _rrPath(c, 1.1, -6.0, 1.6, 2.6, .6); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.arc(-1.4, -5.5, .35, 0, 6.283); c.fill(); c.beginPath(); c.arc(1.6, -5.5, .35, 0, 6.283); c.fill();
-  // muzzle + nose
-  _box(c, -1.0, -3.2, 2.8, 2.0, .8, BK2, 1.0);
-  c.fillStyle = BK; _rrPath(c, -.2, -3.0, 1.3, 1.0, .4); c.fill();
+function gsrEnd(f, cancel){
+  const Z = f.gsr; if(!Z) return;
+  f.gsr = null; f.w = Z.w0; f.h = Z.h0; f.atk = 0; f.A = f.base || f.K.basic; f.atkCd = Math.max(f.atkCd, .3); f.comboT = 0; f.vx *= .3; f.apex = f.btY = f.y; f.bsLock = false;
+  for(let i = 0; i < 46; i++) G.parts.push({x:f.x + (Math.random() - .5) * 70, y:f.y - Math.random() * Z.d.h, vx:(Math.random() - .5) * 180, vy:-40 - Math.random() * 200, life:.55 + Math.random() * .4, col:i % 3 ? '#ffe27a' : '#ffffff'});   // Shicka fades into sparkles
+  G.rings.push({x:f.x, y:f.y - Z.d.h / 2, life:.3}); G.shake = Math.max(G.shake, .1);
+  if(!cancel && f.gr){ f.vy = -300; f.gr = false; }                              // Bear hops off the spot where the head was
 }
-function drawGiantShicka(){
-  if(!G.gs) return;
-  const Z = G.gs, d = Z.d, gy = Z.gy, mx = Z.cx, age = Z.age || 0, swMax = d.swR || 480, spd = d.swSpd || 520;
-  const sstep = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-  const poly = (pts, fs, st, lw) => { cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath(); if(fs){ cx.fillStyle = fs; cx.fill(); } if(st){ cx.lineJoin = 'round'; cx.lineWidth = lw || 1; cx.strokeStyle = st; cx.stroke(); } };
-  cx.save();
-
-  // ---- warning shadow while he is up there (rise / stomp) ----
-  if(Z.ph === 'rise' || Z.ph === 'stomp'){
-    const prog = (Z.ph === 'stomp') ? Math.min(1, Z.t / .5) : .3 + .7 * (Z.t / .4 || 0), sw = 120 + 80 * prog, sh = 14 + 10 * prog;
-    const grd = cx.createRadialGradient(mx, gy, 0, mx, gy, sw / 2);
-    grd.addColorStop(0, 'rgba(10,40,80,' + (.45 * prog) + ')'); grd.addColorStop(1, 'rgba(10,40,80,0)');
-    cx.save(); cx.scale(1, sh / sw); cx.translate(0, gy * (1 - sw / sh));
-    cx.fillStyle = grd; cx.beginPath(); cx.arc(mx, gy, sw / 2, 0, Math.PI * 2); cx.fill();
-    cx.restore();
+function gsrStep(f, o, dt){
+  const Z = f.gsr, d = Z.d;
+  Z.t += dt;
+  if(f.stun > 0) f.stun = 0;                                                      // armored: nothing stuns the giant
+  const slow = f.slowT > 0 ? 1 - f.slowAmt : 1;
+  if(Z.ph === 'summon'){                                                          // grows out of the floor, untouchable
+    Z.k = Math.min(1, Z.t / d.summon); f.vx = approach(f.vx, 0, 3000 * dt); f.inv = Math.max(f.inv, .1);
+    if(Math.random() < dt * 60) G.parts.push({x:f.x + (Math.random() - .5) * d.w * 1.6, y:f.y - 2, vx:(Math.random() - .5) * 160, vy:-30 - Math.random() * 150, life:.5, col:Math.random() < .5 ? '#ffe27a' : '#fff7c2'});
+    if(Z.t >= d.summon){ Z.ph = 'ride'; Z.t = 0; Z.k = 1; G.shake = Math.max(G.shake, .2); G.rings.push({x:f.x, y:f.y - 4, life:.3}); bloomFx(f.x, f.y - d.h / 2, '#fff7c2', 18, 300); }
+    return;
   }
-
-  // ---- frost patch on the floor: grows under the block, stays after the impact ----
-  {
-    let rx = 0, al = 0;
-    if(Z.ph === 'emerge'){ const g = 1 - Math.pow(1 - Z.grow, 3); rx = 40 + 90 * g; al = .45 * g; }
-    else if(Z.ph === 'wave'){ rx = Math.min(Z.swR, swMax) + 40; al = .3 * Math.max(0, 1 - Z.t / 1.6); }
-    if(al > .01){ cx.fillStyle = 'rgba(215,244,255,' + al.toFixed(3) + ')'; cx.beginPath(); cx.ellipse(mx, gy + 1, rx, Math.max(4, rx * .07), 0, 0, 6.283); cx.fill(); }
+  if(Z.t >= d.dur){ gsrEnd(f, false); return; }
+  Z.spinCd -= dt; Z.hopCd -= dt; Z.buf -= dt;
+  const dir = f.rootT > 0 ? 0 : f.in.r - f.in.l;
+  if(Z.hop && f.gr){                                                              // landed from a hop: dust + a little shake
+    Z.hop = false; Z.hopCd = d.hopCd; G.shake = Math.max(G.shake, .14); G.rings.push({x:f.x, y:f.y - 4, life:.25});
+    for(let i = 0; i < 14; i++) G.parts.push({x:f.x + (Math.random() - .5) * d.w, y:f.y - 2, vx:(Math.random() - .5) * 420, vy:-Math.random() * 120, life:.4, col:'#e9d9a8'});
   }
-
-  // ---- emerge: golden light pulsing inside the block (before Shicka, so he is lit from behind) ----
-  if(Z.ph === 'emerge'){
-    const k = Z.iceK, gl = .5 + .5 * Math.sin(age * (8 + 14 * k));
-    const rg = cx.createRadialGradient(mx, gy - 70, 6, mx, gy - 70, 125);
-    rg.addColorStop(0, 'rgba(255,225,90,' + ((.25 + .5 * k) * (.6 + .4 * gl)).toFixed(3) + ')'); rg.addColorStop(.5, 'rgba(170,235,255,.2)'); rg.addColorStop(1, 'rgba(170,235,255,0)');
-    cx.fillStyle = rg; cx.fillRect(mx - 130, gy - 200, 260, 230);
+  if(f.jq && f.gr && !Z.hop && Z.hopCd <= 0 && !(f.rootT > 0)){                  // HOP: straight up and forward, the way he FACES (the joystick does not matter)
+    f.vy = -d.hopVy; f.vx = f.face * d.hopVx * slow; f.gr = false; Z.hop = true;
+    for(let i = 0; i < 10; i++) G.parts.push({x:f.x + (Math.random() - .5) * d.w, y:f.y - 2, vx:(Math.random() - .5) * 300, vy:-Math.random() * 100, life:.35, col:'#e9d9a8'});
   }
-  // ---- cold aura while he flies / falls ----
-  if(Z.ph === 'rise' || Z.ph === 'stomp'){
-    const ag = cx.createRadialGradient(Z.shX, Z.shY, 10, Z.shX, Z.shY, 120);
-    ag.addColorStop(0, 'rgba(255,214,60,.38)'); ag.addColorStop(1, 'rgba(255,190,30,0)');
-    cx.fillStyle = ag; cx.beginPath(); cx.arc(Z.shX, Z.shY, 120, 0, 6.283); cx.fill();
+  if(Z.hop && !f.gr){ f.vx = f.face * d.hopVx * slow; }                           // committed hop: no steering in the air
+  else{
+    const sp = f.c.spd * 52 * d.speed * slow * (Z.spin ? .7 : 1);
+    if(dir && !Z.hop) f.face = dir;
+    f.vx = f.rootT > 0 ? 0 : approach(f.vx, dir * sp, 3000 * dt);
   }
-  // ---- dive streaks ----
-  if(Z.ph === 'stomp'){
-    const sp = Math.min(1, Z.t * 2.5);
-    cx.save(); cx.lineCap = 'round';
-    for(let i = -3; i <= 3; i++){
-      const x = Z.shX + i * 13 + (_gsH(i) - .5) * 8, len = (90 + _gsH(i + 9) * 150) * sp, g = cx.createLinearGradient(x, Z.shY - 40 - len, x, Z.shY - 20);
-      g.addColorStop(0, 'rgba(190,240,255,0)'); g.addColorStop(1, 'rgba(225,248,255,.6)');
-      cx.strokeStyle = g; cx.lineWidth = 3 - Math.abs(i) * .3; cx.beginPath(); cx.moveTo(x, Z.shY - 40 - len); cx.lineTo(x, Z.shY - 20); cx.stroke();
-    }
-    cx.restore();
+  if(f.dq && f.gr && !onSolid(f) && !(f.rootT > 0)){ f.drop = .22; f.y += 3; f.gr = false; }   // drop through a thin platform
+  // SPIN: ATK pressed (or held) keeps a small buffer, so spamming the button spins again the moment the last spin ends
+  if(f.aq || f.in.held) Z.buf = .16;
+  if(!Z.spin && Z.spinCd <= 0 && Z.buf > 0){
+    Z.buf = 0; Z.n++; Z.spin = {t:0, hit:[], hid:++HID}; Z.sp = 0; Z.spin._A = skillA(d, {hid:Z.spin.hid, time:d.spinTime, cd:d.spinTime, dmg:d.dmg});
+    G.rings.push({x:f.x, y:f.y - 4, life:.22}); G.shake = Math.max(G.shake, .06);
   }
-
-  // ---- THE ICE SHICKA (pose + squash / stretch depend on the phase) ----
-  {
-    let a = 1, sc = 4.8, sx = 1, sy = 1, arm = .3, rot = 0, glow = 1, yo = 0;
-    if(Z.ph === 'emerge'){ const k = Z.iceK; a = .32 + .68 * sstep(.05, .8, k); sc = 4.8 * (.7 + .3 * k); arm = .35 - .9 * sstep(.6, 1, k); glow = .5 + .5 * k; sy = 1 + .04 * k * Math.sin(age * 40); }
-    else if(Z.ph === 'rise'){ arm = -.45 + Math.sin(age * 15) * .55; yo = Math.sin(age * 7) * 3; sy = 1 + .03 * Math.sin(age * 15); }
-    else if(Z.ph === 'stomp'){ arm = -1.25; sy = 1.12 + Math.min(.3, Z.t * .7); sx = 1 / Math.sqrt(sy); rot = .18 * Math.sign((Z.src ? Z.src.x : mx) - mx || 1); glow = 1.3; }
-    else { const q = Z.t; a = Math.max(0, 1 - q / .45); sy = .78 + .22 * sstep(0, .25, q); sx = 1.14 - .14 * sstep(0, .25, q); arm = .6; glow = 1.6 * a; }   // lands, squashes, then shatters (the shards fly from giantShickaStep)
-    if(a > .01){
-      cx.save(); cx.globalAlpha = a; cx.translate(Z.shX, Z.shY + yo); if(rot) cx.rotate(rot); cx.scale(sc * sx, sc * sy);
-      _iceShicka(cx, age, {arm, glow});
-      cx.restore();
-    }
-  }
-
-  // ---- emerge: the crystal block (drawn OVER Shicka so he looks frozen inside it) ----
-  if(Z.ph === 'emerge'){
-    const k = Z.iceK, eg = 1 - Math.pow(1 - Z.grow, 3), BH = 150 * eg, jit = k > .6 ? Math.sin(age * 63) * (k - .6) * 6 : 0;
-    cx.save(); cx.translate(mx + jit, gy);
-    const P = [[-54, 0], [-58, -.72 * BH], [-34, -.96 * BH], [8, -BH], [40, -.9 * BH], [56, -.66 * BH], [52, 0]];
-    // little crystals around the foot of the block
-    for(const s of [-1, 1]) for(let j = 0; j < 3; j++){
-      const x = s * (60 + j * 15), h = (18 + _gsH(j * 2 + (s > 0 ? 1 : 0)) * 20) * eg * (1 - j * .25);
-      poly([[x - 7, 0], [x + 1, -h], [x + 7, 0]], 'rgba(200,240,255,.85)', '#5bbae8', 1.4);
-    }
-    const bg = cx.createLinearGradient(0, -BH, 0, 0); bg.addColorStop(0, 'rgba(228,249,255,.74)'); bg.addColorStop(1, 'rgba(110,196,240,.64)');
-    poly(P, bg, '#5bbae8', 2.6);
-    cx.save();
-    cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath(); cx.clip();
-    poly([[-54, 0], [-58, -.72 * BH], [-34, -.96 * BH], [-14, -.3 * BH]], 'rgba(255,255,255,.24)');       // facets
-    poly([[-34, -.96 * BH], [8, -BH], [14, -.35 * BH], [-14, -.3 * BH]], 'rgba(255,255,255,.10)');
-    poly([[8, -BH], [40, -.9 * BH], [56, -.66 * BH], [52, 0], [14, -.35 * BH]], 'rgba(30,90,170,.18)');
-    cx.lineCap = 'round';
-    Z.cracks.forEach(c => {                                                   // light leaks out through the cracks
-      const g = Math.min(1, (Z.t - c.t0) / .25), ax = c.ax - mx, ay = c.ay - gy, ex = ax + Math.cos(c.ang) * c.len * g, ey = ay + Math.sin(c.ang) * c.len * g;
-      cx.strokeStyle = 'rgba(255,220,90,' + (.55 * k).toFixed(2) + ')'; cx.lineWidth = 4.5; cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(ex, ey); cx.stroke();
-      cx.strokeStyle = '#ffffff'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(ex, ey); cx.stroke();
-      const mx2 = (ax + ex) / 2, my2 = (ay + ey) / 2, ba = c.ang + (c.r2 > .5 ? .6 : -.6), bl = (14 + c.r2 * 20) * g;
-      cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,255,255,.7)'; cx.beginPath(); cx.moveTo(mx2, my2); cx.lineTo(mx2 + Math.cos(ba) * bl, my2 + Math.sin(ba) * bl); cx.stroke();
+  if(Z.spin){
+    const S = Z.spin; S.t += dt; Z.sp = Math.min(1, S.t / d.spinTime);
+    if(f.gr && Math.random() < dt * 70) G.parts.push({x:f.x + (Math.random() - .5) * d.reach * 1.7, y:f.y - 2, vx:(Math.random() - .5) * 260, vy:-Math.random() * 90, life:.3, col:'#fff7c2'});   // wind kicks dust off the floor
+    if(Z.sp >= .1 && Z.sp <= .95) foesOf(f).forEach(e => {
+      if(S.hit.includes(e.idx) || e.inv > 0 || e.hp <= 0 || e.capturedBy != null) return;
+      if(Math.abs(e.x - f.x) > d.reach + e.w / 2) return;                         // arm span
+      if(e.y < f.y - f.h * .85 || e.y - e.h > f.y + 4) return;                     // between his feet and his shoulders (jump over the arms)
+      S.hit.push(e.idx);
+      hurt(e, {c:f.c, A:S._A, face:Math.sign(e.x - f.x) || f.face, src:f});          // thrown AWAY from the giant (shared knockback, only scaled by kbx / kby)
+      for(let i = 0; i < 8; i++) G.parts.push({x:e.x, y:e.y - e.h / 2, vx:(Math.random() - .5) * 420, vy:-Math.random() * 300, life:.35, col:i % 2 ? '#ffe27a' : '#ffffff'});
     });
-    const hg = cx.createLinearGradient(-54, -BH, -10, -BH * .4); hg.addColorStop(0, 'rgba(255,255,255,.42)'); hg.addColorStop(1, 'rgba(255,255,255,0)');   // moving shine
-    const sh = ((age * .8) % 1) * 140 - 30;
-    cx.fillStyle = hg; cx.fillRect(-54, -BH, 22, BH);
-    cx.fillStyle = 'rgba(255,255,255,.22)'; cx.beginPath(); cx.moveTo(sh - 8, 0); cx.lineTo(sh + 6, 0); cx.lineTo(sh + 6 + 30, -BH); cx.lineTo(sh - 8 + 30, -BH); cx.closePath(); cx.fill();
-    cx.restore();
-    cx.restore();
+    if(S.t >= d.spinTime){ Z.spin = null; Z.sp = -1; Z.spinCd = d.spinCd; }
   }
-
-  // ---- ice crystals orbiting him while he rises ----
-  if(Z.ph === 'rise'){
-    const fade = sstep(0, .25, Z.t);
-    for(let i = 0; i < 6; i++){
-      const ang = age * 1.8 + i * 1.047, rx = 78 + 8 * Math.sin(age * 3 + i), px = Z.shX + Math.cos(ang) * rx, py = Z.shY + Math.sin(ang) * rx * .42 - 4, s = 7 + (i % 3) * 3;
-      cx.save(); cx.globalAlpha = .9 * fade; cx.translate(px, py); cx.rotate(ang * 1.5);
-      poly([[0, -s * 1.5], [s * .7, 0], [0, s * 1.5], [-s * .7, 0]], 'rgba(205,244,255,.92)', '#4aa3e8', 1.3);
-      poly([[0, -s * 1.5], [s * .7, 0], [0, 0]], 'rgba(255,255,255,.5)');
-      cx.restore();
-    }
-  }
-
-  // ---- ice chunks / shards ----
-  Z.iceChunks.forEach(c => {
-    if(c.life <= 0) return;
-    cx.save(); cx.translate(c.x, c.y); cx.rotate(c.rot); cx.globalAlpha = Math.min(1, c.life * 2.5);
-    const hw = c.w / 2, hh = c.w * .5, sg = cx.createLinearGradient(-hw, -hh, hw, hh); sg.addColorStop(0, '#f2fcff'); sg.addColorStop(1, '#8fd2f0');
-    poly([[-hw, -hh * .5], [hw * .5, -hh], [hw, hh * .3], [hw * .3, hh], [-hw * .7, hh * .6]], sg, '#4a8fd8', 1.4);
-    cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(-hw * .2, -hh * .2, c.w * .13, 0, 6.283); cx.fill();
-    cx.restore();
-  });
-
-  // ---- frost cracks in the floor after the impact ----
-  if(Z.ph === 'wave' && Z.gCr){
-    const al = Math.max(0, 1 - Z.t / 1.6), grow = Math.min(1, Z.t / .18);
-    cx.save(); cx.lineCap = 'round';
-    Z.gCr.forEach(c => {
-      const ex = mx + Math.cos(c.ang) * c.len * grow, ey = gy + Math.sin(c.ang) * c.len * .15 * grow;
-      cx.globalAlpha = .55 * al; cx.strokeStyle = '#1f4f86'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(mx, gy); cx.lineTo(ex, ey); cx.stroke();
-      cx.globalAlpha = .9 * al; cx.strokeStyle = '#d8f4ff'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(mx, gy); cx.lineTo(ex, ey); cx.stroke();
-    });
-    cx.restore();
-  }
-
-  // ---- SHOCKWAVE: a ripple of ice spikes bursting out of the floor + a frozen ring ----
-  if(Z.ph === 'wave' && Z.swR > 0){
-    const R0 = Z.swR, pu = .5 + .5 * Math.sin(Z.age * 20);
-    cx.save();
-    // ice spikes: pop up when the front passes, hold, then melt away behind it
-    for(let s = -1; s <= 1; s += 2) for(let i = 1; i * 22 <= R0; i++){
-      const off = i * 22, age2 = (R0 - off) / spd, rnd = _gsH(i * 3 + (s > 0 ? 1 : 0));
-      const h = (26 + rnd * 40) * Math.min(1, age2 / .09) * Math.max(0, 1 - Math.max(0, age2 - .35) / .45) * (1 - .45 * Math.min(1, off / swMax));
-      if(h < 1.5) continue;
-      const x = mx + s * off, w = 9 + rnd * 8, tip = x + (rnd - .5) * 6;
-      poly([[x - w / 2, gy], [tip, gy - h], [x, gy]], '#eafaff', '#3a8fd0', 1);
-      poly([[x, gy], [tip, gy - h], [x + w / 2, gy]], '#86c9ee', '#3a8fd0', 1);
-    }
-    // trailing cold haze
-    for(let s = -1; s <= 1; s += 2){
-      const ex = mx + s * R0, hg = cx.createLinearGradient(mx, gy, ex, gy);
-      hg.addColorStop(0, 'rgba(170,225,255,0)'); hg.addColorStop(.6, 'rgba(170,225,255,.2)'); hg.addColorStop(1, 'rgba(235,252,255,.12)');
-      cx.fillStyle = hg; cx.fillRect(Math.min(mx, ex), gy - 10, R0, 18);
-    }
-    // jagged frozen ripple (3 rings)
-    const rings = [{off:0, col:'rgba(235,252,255,.95)', lw:4 + 3 * pu, blur:16, sc:'#9ae6ff'}, {off:12, col:'rgba(120,200,245,.6)', lw:5, blur:8, sc:'#4aa3e8'}, {off:26, col:'rgba(70,140,215,.35)', lw:6, blur:4, sc:'#2f68ae'}];
-    rings.forEach((rg, ri) => {
-      const r2 = Math.max(0, R0 - rg.off); if(r2 <= 0) return;
-      cx.strokeStyle = rg.col; cx.lineWidth = rg.lw; cx.shadowColor = rg.sc; cx.shadowBlur = rg.blur;
-      const steps = Math.ceil(r2 * 2 / 4);
-      for(let s = -1; s <= 1; s += 2){
-        cx.beginPath();
-        for(let i = 0; i <= steps; i++){
-          const px = mx + s * (i / steps) * r2, jag = (ri === 0 ? Math.sin(i * .9 + Z.age * 22) * 2.5 : Math.sin(i * .6 + Z.age * 15) * 1.5) * (i / steps);
-          if(i === 0) cx.moveTo(px, gy + jag); else cx.lineTo(px, gy + jag);
-        }
-        cx.stroke();
-      }
-    });
-    cx.shadowBlur = 0;
-    // glowing leading edge with a 4-point frost star
-    for(const s of [-1, 1]){
-      const ex = mx + s * R0, rg2 = cx.createRadialGradient(ex, gy, 0, ex, gy, 22 + 8 * pu);
-      rg2.addColorStop(0, 'rgba(255,255,255,' + (.9 + .1 * pu).toFixed(2) + ')'); rg2.addColorStop(.4, 'rgba(150,225,255,.7)'); rg2.addColorStop(1, 'rgba(80,170,240,0)');
-      cx.fillStyle = rg2; cx.beginPath(); cx.arc(ex, gy, 22 + 8 * pu, 0, 6.283); cx.fill();
-      const L = 15 + 6 * pu; cx.strokeStyle = '#ffffff'; cx.lineWidth = 2; cx.lineCap = 'round';
-      cx.beginPath(); cx.moveTo(ex - L, gy); cx.lineTo(ex + L, gy); cx.moveTo(ex, gy - L * 1.4); cx.lineTo(ex, gy + L * .4); cx.stroke();
-    }
-    cx.globalAlpha = .35 + .2 * pu; cx.strokeStyle = 'rgba(190,240,255,.85)'; cx.lineWidth = 3 + 2 * pu; cx.shadowColor = '#9ae6ff'; cx.shadowBlur = 10;
-    cx.beginPath(); cx.ellipse(mx, gy, R0, Math.min(R0 * .09, 20), 0, Math.PI, Math.PI * 2); cx.stroke(); cx.shadowBlur = 0;
-    cx.restore();
-  }
-
-  // ---- frost mist puffs ----
-  Z.mist.forEach(m => {
-    const al = m.a * (m.life / m.max); if(al < .01) return;
-    const mg = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r);   // soft cloud, not a flat disc
-    mg.addColorStop(0, 'rgba(238,251,255,' + (al * .8).toFixed(3) + ')'); mg.addColorStop(1, 'rgba(190,232,255,0)');
-    cx.fillStyle = mg; cx.beginPath(); cx.arc(m.x, m.y, m.r, 0, 6.283); cx.fill();
-  });
-
-  // ---- white flash when the block bursts / Shicka lands ----
-  if(Z.flash > 0){
-    const fa = Math.min(.8, Z.flash * 2.6), fy = Z.ph === 'wave' ? gy - 40 : gy - 80, fg = cx.createRadialGradient(mx, fy, 0, mx, fy, 280);
-    fg.addColorStop(0, 'rgba(255,255,255,' + fa.toFixed(2) + ')'); fg.addColorStop(1, 'rgba(170,230,255,0)');
-    cx.fillStyle = fg; cx.beginPath(); cx.arc(mx, fy, 280, 0, 6.283); cx.fill();
-  }
-
-  cx.restore();
 }
 // tiny box + rrPath helpers used only by drawGiantShicka (avoids polluting canvas state from character art)
 function _rrPath(c, x, y, w, h, r){ r = Math.min(r, w/2, h/2); c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.arcTo(x+w,y,x+w,y+r,r); c.lineTo(x+w,y+h-r); c.arcTo(x+w,y+h,x+w-r,y+h,r); c.lineTo(x+r,y+h); c.arcTo(x,y+h,x,y+h-r,r); c.lineTo(x,y+r); c.arcTo(x,y,x+r,y,r); c.closePath(); }
@@ -7803,11 +7551,10 @@ function _box(c, x, y, w, h, r, fill, lw){ _rrPath(c,x,y,w,h,r); c.fillStyle=fil
 function bearAirStep(f, wasG){
   const P = f.K.passive; if(!P || P.kind !== 'bouncy') return;
   if(f.tb){ f.apex = f.y; return; }                                                // Trampoline Bounce: no passive shockwave while the skill runs
-  if(f.atv){ f.apex = f.btY = f.y; return; }                                      // on the quad: no bounce
-  if(!(G.gs && G.gs.src === f) && !f.shk && !f.bn && bearTarp(f, P)) return;
+  if(f.atv || f.gsr){ f.apex = f.btY = f.y; return; }                              // on the quad / riding Giant Shicka: no bounce, no passive shockwave
+  if(!f.shk && !f.bn && bearTarp(f, P)) return;
   if(f.bn){ f.apex = f.y; return; }                                                // Hop & Bounce: no passive shockwave while it runs
   if(f.shk){ f.apex = f.y; return; }                                                // Super Jump & Shicka Toss: the landing is part of the skill (no shockwave, no bounce)
-  if(G.gs && G.gs.src === f){ f.apex = f.y; return; }                               // Giant Shicka ultimate running: ignore Bear's own landing for Bouncy Bear
   if(!f.gr){ f.apex = Math.min(f.apex ?? f.y, f.y); return; }                      // in the air: remember the highest point
   const dist = f.y - (f.apex ?? f.y); f.apex = f.y;
   if(wasG) return;                                                                  // was already standing: not a landing
@@ -7833,7 +7580,7 @@ function bearTarp(f, P){
 }
 function stompGroundBelow(f){ return G.P.some(p => f.x + f.w / 2 > p.x && f.x - f.w / 2 < p.x + p.w && p.y >= f.y - 2); }
 function stompStep(f, dt){
-  const d = f.K.hold, bad = f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.rush || f.hk || f.shd || f.uent || f.ls || f.pq || f.cf || f.bn || f.shk || (f.mp && f.mp.ph === 'cast') || f.descent || f.sc || f.atv || f.fakeFall;
+  const d = f.K.hold, bad = f.stun > 0 || f.frz > 0 || f.rec > 0 || f.capturedBy != null || f.onsl || f.slaughter || f.rush || f.hk || f.shd || f.uent || f.ls || f.pq || f.cf || f.bn || f.shk || (f.mp && f.mp.ph === 'cast') || f.descent || f.sc || f.atv || f.gsr || f.fakeFall;
   if(f.bst){
     if(bad || f.gr){ f.bst = null; return; }                                        // hit / caught: the dive is over
     const B = f.bst; B.t += dt; f.atk = 0; f.charging = false;
@@ -8472,7 +8219,6 @@ function update(dt){
   live.forEach(f => { if(f.cur){ const sv = f.scr ? scrApply(f) : null; stepF(f, f.cur, dt); if(sv) scrRestore(f, sv); } });   // scr = System Override: scrambled controls
   stepCrumble(dt); stepHeroEntities(dt);
   stepPuddles(dt); pbpStep(dt); stepVerdicts(dt); stepHands(dt); stepSkeletons(dt); stepIceZones(dt); stepShackles(dt); stepErrata2(dt); stepErrZones(dt); stepSysOv(dt); stepLava(dt);
-  giantShickaStep(dt);
   stepFx(dt);
   updateShots(dt); clusterStep(dt);
   G.shake = Math.max(0, G.shake - dt);
@@ -9091,7 +8837,8 @@ function drawF(f){
     cx.arc(x, y - f.h/2, 42 * f.A.reach / 58, a0, a0 + 2); cx.stroke();
   }
   cx.fillStyle = f.idx === G.me ? '#4fc3f7' : f.team === G.f[G.me].team ? '#5be37d' : '#ff7a45';   // you = blue, your allies = green, enemies = orange
-  cx.beginPath(); cx.moveTo(x - 6, y - f.h - 14); cx.lineTo(x + 6, y - f.h - 14); cx.lineTo(x, y - f.h - 6); cx.fill();
+  const mky = f.gsr ? 46 : 0;   // Bear on Giant Shicka's head: the marker goes above HIM, not on top of the giant
+  cx.beginPath(); cx.moveTo(x - 6, y - f.h - 14 - mky); cx.lineTo(x + 6, y - f.h - 14 - mky); cx.lineTo(x, y - f.h - 6 - mky); cx.fill();
   if(f.K.passive && f.K.passive.kind === 'hunger'){   // ABYSSAL HUNGER: Shadow Fragments as violet pips over his head; READY = all lit + a pulsing aura and ring
     const mx = f.K.passive.max, rdy = f.fr >= mx, pu = .5 + .5 * Math.sin(G.t * 9);
     if(rdy){ cx.strokeStyle = 'rgba(143,107,255,' + (.45 + .4 * pu) + ')'; cx.lineWidth = 2.5; cx.beginPath(); cx.ellipse(x, y - f.h / 2, 22 + pu * 3, f.h / 2 + 8 + pu * 3, 0, 0, 7); cx.stroke(); }
@@ -9480,7 +9227,7 @@ function draw(){
       cx.beginPath(); cx.arc(ox, oy, 6, 0, 7); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 2; cx.stroke();      // where the shot leaves
       cx.restore();
     } }
-  drawVomitJet(); drawVerdicts(); drawHfx(); drawHands(); drawDescentOmen(); drawSkeletons(); drawIceZones(); drawErrZones(); drawSovFx(); drawErrataFx(); drawPaintStacks(); drawPaintFx(); drawIceAgeFront(); drawSkyZones(); drawStormClouds(); FulFx.drawFighters(); drawBolts(); drawLavaFront(); drawGiantShicka();
+  drawVomitJet(); drawVerdicts(); drawHfx(); drawHands(); drawDescentOmen(); drawSkeletons(); drawIceZones(); drawErrZones(); drawSovFx(); drawErrataFx(); drawPaintStacks(); drawPaintFx(); drawIceAgeFront(); drawSkyZones(); drawStormClouds(); FulFx.drawFighters(); drawBolts(); drawLavaFront();
   G.waves.forEach(q => { const k = 1 - q.life / q.max; cx.globalAlpha = (1 - k) * .85; cx.strokeStyle = q.col || '#ffb347'; cx.lineWidth = 2 + 9 * (1 - k);
     cx.beginPath(); cx.arc(q.x, q.y, q.r * k, 0, 7); cx.stroke(); cx.globalAlpha = (1 - k) * .16; cx.fillStyle = q.fill || '#ff8a2a'; cx.fill(); });   // Total Extinction shockwave
   cx.globalAlpha = 1;
@@ -9638,7 +9385,7 @@ addEventListener('keydown', e => {
 
 // ---- SKILL INFO: the (i) button above the ultimate opens a side panel (overlay, not a modal). The match is frozen while it is open and continues when you close it.
 //      Each row: name, type, cooldown, damage (shown for THIS opponent: same formula as a hit, ~ = rounded) and the text. Text = `desc` in the character's skills.js (optional), `type` overrides the type label.
-const KIND_TYPE = {atv:'Ride - drives straight, knocks enemies away', trampoline:'Hop - hit launches him straight up', syntaxerror:'Aimed lob - code fragment', firewall:'Barrier - blocks projectiles', runtime:'Channel - sits and explodes', rewind:'Self - Mark + snap back', corruptedsector:'Ground target - Slow + lag zone', dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', beastleap:'Held aim - Leap + Shockwave', beasttantrum:'Grab - Smash left and right', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Homing chain hook - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Hook + backstab', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - acid jet + puddles', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', paintbomb:'Held key - Charge + paint puddles', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', goldentempest:'Arena - Ultimate', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Arena - Ultimate', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
+const KIND_TYPE = {atv:'Ride - drives straight, knocks enemies away', trampoline:'Hop - hit launches him straight up', syntaxerror:'Aimed lob - code fragment', firewall:'Barrier - blocks projectiles', runtime:'Channel - sits and explodes', rewind:'Self - Mark + snap back', corruptedsector:'Ground target - Slow + lag zone', dimimpale:'Ground target - Mirror + Teleport', shatteredgravity:'Ground target - Pull zone', grandentrance:'Ground target - Stomp', beastleap:'Held aim - Leap + Shockwave', beasttantrum:'Grab - Smash left and right', nostrings:'Aimed - piercing line', wintergrasp:'Ground target - Launch + Frost', crystalcoffin:'Ground target - Immobilize', iceage:'Arena - Ultimate', shockwave:'Projectile', hook:'Homing chain hook - pulls the enemy', rush:'Dash - boxer cross', quake:'Area - Ultimate', flurry:'Rapid punches - Ultimate', singularity:'Ground target - Pull + Launch', shadowstep:'Teleport - Targeted', caress:'Targeted - Grab Ultimate', shadowhook:'Gap closer - Hook + backstab', replicate:'Teleport - shadows', onslaught:'Targeted - Ultimate', stench:'Toggle - aura', vomit:'Held key - acid jet + puddles', sniper:'Held key - aimed shot', lobshot:'Arc projectile - area blast', slaughterhouse:'Grab - Ultimate', marks:'Passive', lightningstep:'Transform - Invulnerable dash', skyfall:'Ground target - Lightning strikes', stormofruin:'Arena - Ultimate', sysoverride:'Arena - Ultimate', roller:'Held key - paint trail', paintbomb:'Held key - Charge + paint puddles', colorsweep:'Area - 360 sweep', paintquake:'Ground target - Hop + slam', masterpiece:'Area - Ultimate', ritual:'Held key - Fear aura', gravebound:'Ground wave - crawling hands', recoilescape:'Aerial repositioning - rear burst', bulletrain:'Ground target - Area denial', damned:'Summon - 3 Skeleton Warriors', fallendescent:'Sky Dive - Dark Shockwave', bouncy:'Passive - Landing shockwave', goo:'Buff - random goo, passed on by a punch', stomp:'Held key - Air dive (ATK in the air)', bigflap:'Held key - charged super jump + knockback', wingblast:'Aimed - contained shockwave', wingroll:'Aimed dash - Roll + wing strikes', goldentempest:'Arena - Ultimate', superjump:'Ground target - Super jump + aimed throw', giantshicka:'Ride - control a giant Shicka (ATK spins, JUMP hops)', lavawave:'Ground wave - Lava pools', furnace:'Held key - needs a FULL heat bar', forgearmor:'Self buff - Armor + Heat', eruption:'Arena - Ultimate'};
 const dmgNum = (f, o, m) => Math.round((10 + f.c.hp / 40) * 2.2 * (1 - armOf(o) / 50) * m);
 function infoRows(){
   const f = G.f[G.me], o = foeOf(f), K = f.K, rows = [], B = K.basic;

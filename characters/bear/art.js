@@ -12,6 +12,9 @@
 // SHICKA IS PURELY DECORATIVE: it is drawn in the torso's own space (translate to the pelvis, rotate by the torso lean) on its own (no backpack),
 // so it moves and rotates with the upper body in every animation. No hitbox, no physics, no state, no animation of its own.
 //
+// ULTIMATE GIANT SHICKA (ride mode, state = f.gsr from arena.js gsrStep): draw() paints a big SEE-THROUGH Shicka (drawGiantRide) and Bear lies on his stomach on his head (the normal ragdoll in the RIDE_PRONE pose, turned a quarter turn forward, see PRONE, a copy of the fighter
+//   with g.rideB set). Spin = Shicka turns round and round with his arms spread wide; hop / walk / summon are drawn from f.gsr, f.vy and f.vx. Looks only: nothing here changes physics or hitboxes.
+//   TUNE: GR.alpha (how see-through), GR.ry (how much the spinning arms swing in depth), GR.lift (how high Bear sits above the floor), GR.rev (turns per spin).
 // Layer order (back to front): behind(): Shicka  ->  body.js: far arm, far leg, torso()  ->  near leg, near arm  ->  front(): head (+ near arm again if it is raised over the head)
 // Drawing space for behind / front: origin = feet, x = forward (auto-flipped), y = down.
 (() => {
@@ -276,6 +279,164 @@
     }
   }
 
+  // ---------- GIANT SHICKA RIDE (ultimate) ----------
+  // Shicka is drawn FRONT-ON (so the arms can spread wide, "naka dipa") on a small offscreen canvas first and then pasted at GR.alpha, so his overlapping parts never show through each other.
+  // yaw = how far he is turned (0 = facing us, +-PI/2 = side view). Every part is placed from yaw, so the spin is a real turn: the arms swing round the body, the face goes to the back and comes round again.
+  const GR = {alpha:.28, armLen:42, ry:.3, lift:120, rev:2, top:124};
+  const GCAN = new WeakMap();
+  // JUICE (looks only). TUNE: dust / rings / sparks on or off, how hard he lands, how much he sways when he walks.
+  const JUICE = {on:true, squash:.28, sway:.035, step:9, dust:1, sparks:1, wind:1};
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function gDust(P, x, y, n, sp, r, up){ if(!JUICE.dust) return; for(let i = 0; i < n * JUICE.dust; i++) P.push({k:'dust', x:x + rnd(-8, 8), y:y - rnd(0, 4), vx:rnd(-1, 1) * sp, vy:-rnd(5, 40) * (up || 1), r:rnd(.6, 1) * r, life:rnd(.35, .6), t:0}); }
+  function gRing(P, x, y, r, life){ P.push({k:'ring', x, y, r, life, t:0}); }
+  function gSpark(P, x, y, n){ if(!JUICE.sparks) return; for(let i = 0; i < n * JUICE.sparks; i++) P.push({k:'spark', x:x + rnd(-14, 14), y:y + rnd(-10, 10), vx:rnd(-30, 30), vy:-rnd(30, 90), r:rnd(2.5, 5), life:rnd(.5, .9), t:0}); }
+  function gStep(P, dt){                                                  // move + age every particle, drop the dead ones
+    for(let i = P.length - 1; i >= 0; i--){ const q = P[i]; q.t += dt; if(q.t >= q.life){ P.splice(i, 1); continue; } q.x += (q.vx || 0) * dt; q.y += (q.vy || 0) * dt; if(q.k === 'dust') q.vx *= Math.pow(.05, dt); }
+  }
+  function gDraw(cx, P, t){
+    cx.save();
+    for(const q of P){
+      const u = q.t / q.life;
+      if(q.k === 'dust'){ cx.globalAlpha = .5 * (1 - u); cx.fillStyle = '#fff3c4'; cx.beginPath(); cx.arc(q.x, q.y, q.r * (1 + 1.5 * u), 0, 7); cx.fill(); }
+      else if(q.k === 'ring'){ const rr = q.r * (1 - (1 - u) * (1 - u)); cx.globalAlpha = .75 * (1 - u); cx.strokeStyle = '#ffe27a'; cx.lineWidth = 1 + 5 * (1 - u); cx.beginPath(); cx.ellipse(q.x, q.y - 1, rr, rr * .2, 0, 0, 7); cx.stroke(); }
+      else if(q.k === 'spark'){ const r = q.r * (1 - u * .6) * (.7 + .3 * Math.sin(t * 30 + q.x)); cx.globalAlpha = 1 - u; cx.fillStyle = '#fff7b0'; cx.beginPath(); cx.moveTo(q.x, q.y - r * 1.8); cx.lineTo(q.x + r * .45, q.y - r * .45); cx.lineTo(q.x + r * 1.8, q.y); cx.lineTo(q.x + r * .45, q.y + r * .45); cx.lineTo(q.x, q.y + r * 1.8); cx.lineTo(q.x - r * .45, q.y + r * .45); cx.lineTo(q.x - r * 1.8, q.y); cx.lineTo(q.x - r * .45, q.y - r * .45); cx.closePath(); cx.fill(); }
+    }
+    cx.restore();
+  }
+  const ease3 = e => e * e * (3 - 2 * e);
+  function giantBody(c, yaw, armK, d, white, wk){
+    const Y = white ? '#fff' : YEL, YD = white ? '#fff' : YEL_D, cs = Math.cos(yaw), sn = Math.sin(yaw), ac = Math.abs(cs), as = Math.abs(sn);
+    const wd = w => w * (ac + .8 * as), SY = -64, L = GR.armLen * (.45 + .55 * armK), ang = armK * (Math.PI / 2 - .06);   // arms are short and hang at his sides, and STRETCH out wide (naka dipa) when he spins
+    c.lineJoin = 'round';
+    const WK = wk || {ph:0, amt:0}, wa = WK.amt;                                  // walk cycle: ph = step phase, amt = 0 (standing) .. 1 (walking)
+    const arm = g => {                                        // g = +1 / -1: the two arms sit on the left-right axis of his body
+      const ax = cs * g, ad = -sn * g, sd = 26 * ad, hd = sd + L * Math.sin(ang) * ad, aw = Math.sin(WK.ph + (g > 0 ? Math.PI : 0)) * 12 * wa * (1 - armK) * sn;   // arms swing forward / back against the legs
+      return {s:{x:26 * ax, y:SY + GR.ry * sd}, h:{x:26 * ax + L * Math.sin(ang) * ax + aw, y:SY + L * Math.cos(ang) + GR.ry * hd - Math.abs(aw) * .25}, depth:hd};
+    };
+    const drawArm = a => {                                      // short stubby sleeve: normal dark outline, yellow, one thin blue band (cuff) near the end
+      cap(c, a.s, a.h, 20, Y, 3.2);
+      if(!white){
+        const dx = a.h.x - a.s.x, dy = a.h.y - a.s.y, len = Math.hypot(dx, dy) || 1;
+        c.save(); c.translate(a.h.x, a.h.y); c.rotate(Math.atan2(dy, dx)); c.fillStyle = BLUE; c.fillRect(-2, -9.5, 6, 19); c.restore();
+      }
+    };
+    const arms = [arm(1), arm(-1)].sort((p, q) => p.depth - q.depth);
+    if(arms[0].depth < 0) drawArm(arms[0]);                     // the far arm first (behind the body)
+    const FOOT = white ? '#fff' : '#ff9a0a';
+    for(const g of [-1, 1]){                                                     // legs step one after the other: the lifted foot swings forward, the planted one pushes back
+      const p2 = WK.ph + (g > 0 ? 0 : Math.PI), lf = Math.max(0, Math.sin(p2)) * 12 * wa, fw = Math.cos(p2) * 10 * wa * sn - sn * 4 * Math.max(0, Math.sin(p2)) * wa;
+      box(c, g * 12 * cs - wd(8) / 2 + fw, -20 - lf, wd(8), 14, 3, FOOT, 2.6); box(c, g * 12 * cs - wd(20) / 2 + sn * 3 + fw, -8 - lf, wd(20), 8, 4, FOOT, 3);
+    }   // thin orange legs + flat feet
+    box(c, -wd(40) / 2, -66, wd(40), 56, 13, cs < -.05 ? YD : Y, 3.4);                                           // narrow body
+    if(!white && cs > .05){ const bx = sn * 8, bw2 = wd(26) * ac; box(c, bx - bw2 / 2, -62, bw2, 48, 8, BLUE_L, 0); box(c, bx - bw2 / 2, -62, bw2, 48, 8, 'rgba(0,0,0,0)', 2); c.fillStyle = BLUE; rrPath(c, bx - bw2 / 2, -62, Math.max(2, bw2 * .18), 48, 3); c.fill(); }   // light blue vest on the front
+    if(!white && cs < -.05){ c.fillStyle = YEL_D; for(const g of [-1, 1]) rrPath(c, g * 8 * cs - 5, -56, 10, 20, 4), c.fill(); }   // back feathers
+    {                                                           // yellow hair tuft with blue tips (3 little feathers)
+      c.save(); c.lineCap = 'round';
+      for(const [ox, lx, ly] of [[-9, -17, -28], [0, 2, -36], [9, 17, -27]]){
+        const x0 = ox * cs, x1 = x0 + lx * cs * .55 + sn * 6 + Math.sin(WK.ph * 2 + ox) * 4 * wa, y1 = -126 + ly, qx = x0 + lx * .15 * cs, qy = -126 + ly * .55;
+        const P = u => ({x:(1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * qx + u * u * x1, y:(1 - u) * (1 - u) * -122 + 2 * (1 - u) * u * qy + u * u * y1});
+        const path = (u0, u1) => { c.beginPath(); for(let i = 0; i <= 8; i++){ const q = P(u0 + (u1 - u0) * i / 8); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); } };
+        path(0, 1); c.strokeStyle = OUT; c.lineWidth = 11; c.stroke();
+        path(0, 1); c.strokeStyle = Y; c.lineWidth = 6.5; c.stroke();
+        if(!white){ path(.68, 1); c.strokeStyle = BLUE; c.lineWidth = 6.5; c.stroke(); }
+      }
+      c.restore();
+    }
+    box(c, -wd(74) / 2, -128, wd(74), 66, 14, Y, 3.4);                                                           // big cube head
+    if(cs > -.05){                                                                                              // face: only while it is turned towards us
+      const fx = sn * 29;
+      if(!white){
+        for(const g of [-1, 1]){                                                                                // round black button eyes
+          const ex = fx + g * 19 * cs, er = 11.5, sx = Math.max(.4, cs);
+          c.save(); c.translate(ex, -100); c.scale(sx, 1); c.fillStyle = BLK; c.beginPath(); c.arc(0, 0, er, 0, 7); c.fill();
+          c.fillStyle = '#5a5a5a'; for(const [px, py] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]]){ c.beginPath(); c.arc(px, py, 1.8, 0, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.arc(-4.5, -5.5, 2, 0, 7); c.fill(); c.restore();
+        }
+      }
+      const bw = 24 * Math.max(.4, cs) + 14 * as;
+      box(c, sn * 33 - bw / 2 + sn * 3 * as, -86, bw, 15, 6, white ? '#fff' : BEAK, 2.8);                       // small beak
+    }
+    if(arms[1].depth >= 0) drawArm(arms[1]);                    // the near arm last (in front of the body)
+    return arms;
+  }
+  function giantRide(cx, f, t){
+    const Z = f.gsr, d = Z.d, s = state(f), white = f.flash > 0;
+    const dt = clamp(t - (s.gT ?? t), 0, .1); s.gT = t;
+    const k = Z.ph === 'summon' ? ease3(clamp(Z.k, 0, 1)) : 1, sp = Z.sp ?? -1, spinning = sp >= 0, moving = f.gr && Math.abs(f.vx) > 25;
+    // walk cycle: phase only runs while he walks on the floor; amt eases in / out
+    const wkT = moving && !spinning ? 1 : 0; s.gWk = (s.gWk ?? 0) + (wkT - (s.gWk ?? 0)) * Math.min(1, dt * 10); s.gPh = (s.gPh ?? 0) + dt * JUICE.step * wkT;
+    // facing / spin angle (yaw) and how wide the arms are
+    const tgt = f.face * (moving ? .95 : .6);
+    s.gy = s.gy === undefined ? tgt : s.gy + (tgt - s.gy) * Math.min(1, dt * 10);
+    if(spinning) s.gl = t;
+    const e = spinning ? sp - Math.sin(sp * 6.2832) * .6 / 6.2832 : 0, yaw = s.gy + f.face * 6.2832 * GR.rev * e;
+    const aT = spinning || t - (s.gl ?? -9) < .5 ? 1 : .2;                          // arms stay spread between spammed spins, then drop
+    s.ga = s.ga === undefined ? aT : s.ga + (aT - s.ga) * Math.min(1, dt * 14);
+    // ---------- JUICE: events -> particles (looks only) ----------
+    const P = s.gp || (s.gp = []); let q = 0;
+    if(JUICE.on){
+      if(t - (s.gLast ?? -9) > .3){ s.gLand = -9; s.gAir = false; s.gPvy = 0; s.gStp = 0; s.gSpk = 0; s.gWw = 0; P.length = 0;          // a fresh ride: summon burst
+        gRing(P, f.x, f.y, 130, .6); gRing(P, f.x, f.y, 80, .45); gDust(P, f.x, f.y, 16, 150, 9); gDust(P, f.x, f.y, 8, 70, 12, 2); gSpark(P, f.x, f.y - 60, 12); }
+      s.gLast = t;
+      if(!f.gr){ if(!s.gAir){ s.gAir = true; gDust(P, f.x, f.y, 7, 110, 7); gRing(P, f.x, f.y, 38, .3); } s.gPvy = Math.max(s.gPvy, f.vy); }       // jumped
+      else if(s.gAir){ s.gAir = false; const am = clamp(s.gPvy / 800, .35, 1); s.gLand = t; s.gAmp = am; s.gPvy = 0;                        // landed: heavy thud
+        gRing(P, f.x, f.y, 70 + 70 * am, .45); gDust(P, f.x - 20, f.y, 7, 160 * am, 8); gDust(P, f.x + 20, f.y, 7, 160 * am, 8); gSpark(P, f.x, f.y - 8, 4); }
+      const tau = t - s.gLand; if(tau >= 0 && tau < .6) q = (s.gAmp || 0) * Math.exp(-8 * tau) * Math.cos(17 * tau);                          // squash value (> 0 = squashed)
+      if(k > .9 && moving && !spinning){ const st = Math.floor(s.gPh / Math.PI); if(st !== s.gStp){ s.gStp = st; gDust(P, f.x + f.face * -8, f.y, 3, 60, 6); s.gStomp = t; } }  // heavy footsteps
+      if(spinning && sp > .05 && sp < .95 && f.gr && t - s.gWw > .045){ s.gWw = t; const sd = Math.random() < .5 ? -1 : 1; gDust(P, f.x + sd * rnd(30, 55), f.y, 2, 90, 6); }  // spin kicks up dust
+      if(k > .6 && t - s.gSpk > .12){ s.gSpk = t; gSpark(P, f.x + rnd(-30, 30), f.y - rnd(20, 150), 1); }                                       // little sparkles float off him
+      gStep(P, dt);
+    }
+    // ground shadow
+    cx.save(); cx.translate(f.x, f.y); cx.fillStyle = 'rgba(0,0,0,' + (.28 * k).toFixed(2) + ')'; cx.beginPath(); cx.ellipse(0, 1, 46 * k + 10, 8 * k + 2, 0, 0, 7); cx.fill(); cx.restore();
+    // the giant, drawn at full strength on a small canvas and pasted see-through
+    const m = cx.getTransform(), sc = Math.max(1, Math.hypot(m.a, m.b)), CW = Math.ceil((d.reach + 70) * 2), CH = 200;
+    let g = GCAN.get(f); if(!g){ g = document.createElement('canvas'); GCAN.set(f, g); }
+    const pw = Math.ceil(CW * sc), ph = Math.ceil(CH * sc); if(g.width !== pw || g.height !== ph){ g.width = pw; g.height = ph; }
+    const c = g.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pw, ph); c.setTransform(sc, 0, 0, sc, CW * sc / 2, (CH - 8) * sc);
+    giantBody(c, yaw, s.ga, d, white, {ph:s.gPh, amt:s.gWk});
+    const stretch = clamp(-f.vy / 3200, -.07, .1), bob = moving && !Z.hop ? Math.abs(Math.sin(s.gPh)) * 6 * s.gWk : 0;
+    let a = GR.alpha * Math.min(1, k * 1.8); if(Z.ph === 'ride' && d.dur - Z.t < 1.4) a *= .7 + .3 * Math.sin(t * 34);   // about to fade: flickers
+    const stomp = Math.max(0, 1 - (t - (s.gStomp ?? -9)) / .12), sq = q * JUICE.squash + stomp * .03, sway = moving && !spinning ? Math.sin(s.gPh) * JUICE.sway * 1.4 * s.gWk : 0, breathe = 1 + Math.sin(t * 2.4) * .01 * (1 - s.gWk);
+    cx.save(); cx.translate(f.x, f.y - bob + stomp * 2); cx.rotate(sway); cx.scale((.55 + .45 * k) * (1 - stretch * .6) * (1 + sq * .8), k * (1 + stretch) * (.9 + .1 * k) * (1 - sq) * breathe);
+    cx.globalAlpha = clamp(a, 0, 1); cx.shadowColor = 'rgba(255,226,120,.95)'; cx.shadowBlur = 16 + (spinning ? 10 : 0);
+    cx.drawImage(g, -CW / 2, -(CH - 8), CW, CH); cx.restore();
+    // spin streaks: a bright ribbon behind each fist
+    if(spinning && sp > .04 && sp < .98){
+      const R = 26 + d.reach - 34, N = 14; cx.save(); cx.translate(f.x, f.y - bob); cx.lineCap = 'round'; cx.lineJoin = 'round';
+      for(const gg of [-1, 1]) for(let i = 1; i <= N; i++){
+        const p0 = yaw - f.face * (i - 1) / N * 1.5, p1 = yaw - f.face * i / N * 1.5, al = (1 - i / N) * .5 * Math.sin(sp * 3.1416);
+        cx.strokeStyle = 'rgba(255,248,200,' + al.toFixed(3) + ')'; cx.lineWidth = 17 * (1 - i / N) + 3;
+        cx.beginPath(); cx.moveTo(gg * Math.cos(p0) * R, -64 + GR.ry * -gg * Math.sin(p0) * R + 1.6 * R * 0); cx.lineTo(gg * Math.cos(p1) * R, -64 + GR.ry * -gg * Math.sin(p1) * R); cx.stroke();
+      }
+      cx.restore();
+    }
+    // wind rings while spinning + dust / rings / sparks
+    if(JUICE.on && JUICE.wind && spinning && sp > .03 && sp < .97){
+      const w = Math.sin(sp * 3.1416); cx.save(); cx.translate(f.x, f.y - bob); cx.lineCap = 'round'; cx.strokeStyle = '#fffbe0';
+      for(const [yy, rr, ds] of [[-28, 1, 1], [-70, .85, -1], [-112, .65, 1]]){ cx.globalAlpha = .38 * w; cx.lineWidth = 3; cx.setLineDash([26, 40]); cx.lineDashOffset = -t * 520 * ds * f.face; cx.beginPath(); cx.ellipse(0, yy, (d.reach - 20) * rr, 12 * rr, 0, 0, 7); cx.stroke(); }
+      cx.setLineDash([]); cx.restore();
+    }
+    if(JUICE.on) gDraw(cx, P, t);
+    // Bear on his head: the normal ragdoll, sitting, drawn through a copy of the fighter (same trick as the quad / flip)
+    const lift = (GR.lift) * k, hv = f.vy < -60 || (!f.gr && Z.hop);
+    const b = Object.create(f); b.gr = true; b.vx = 0; b.vy = 0; b.atk = 0; b.stun = 0; b.frz = 0; b.rideB = {spin:spinning, hop:hv};
+    const ctx = new Proxy(cx, {
+      get: (c2, kk) => { const v = c2[kk]; if(kk === 'ellipse') return (...q) => { if(!(q[0] === 0 && q[1] === 1 && q[2] === 14 && q[3] === 3)) c2.ellipse(...q); }; return typeof v === 'function' ? v.bind(c2) : v; },
+      set: (c2, kk, v) => { c2[kk] = v; return true; }
+    });
+    cx.save(); cx.translate(-7 * f.face + (spinning ? Math.sin(sp * 6.2832 * 2) * 3 : 0), -lift * (1 - sq) - bob + (hv ? -4 : 0)); cx.translate(f.x, f.y); cx.rotate(spinning ? Math.sin(sp * 6.2832 * GR.rev) * .09 : 0); cx.translate(-f.x, -f.y);
+    const pa = (Math.PI / 2 - PRONE.tilt - (hv ? .12 : 0) + Math.sin(t * 2.6) * .02) * f.face;                  // lying on his stomach: a quarter turn forward around the middle of his body
+    cx.translate(f.x, f.y - 26 + PRONE.dy); cx.rotate(pa); cx.translate(-f.x, -(f.y - 26));
+    PRONE_ON = true; if(BREF) BREF.torso.len = TORSO_L + PRONE.torso;                      // lying down: a longer body = the head + arms sit at the front and the hips (legs) at the back
+    try{ Body.draw(ctx, b, t); }finally{ PRONE_ON = false; if(BREF) BREF.torso.len = TORSO_L; } cx.restore();
+    // time left (only while riding)
+    if(Z.ph === 'ride'){
+      const left = clamp(1 - Z.t / d.dur, 0, 1), bw = 54, by = f.y - GR.top - 76;
+      cx.save(); cx.globalAlpha = .85; cx.fillStyle = 'rgba(0,0,0,.55)'; box(cx, f.x - bw / 2 - 2, by - 2, bw + 4, 8, 3, 'rgba(0,0,0,.55)', 0);
+      box(cx, f.x - bw / 2, by, Math.max(2, bw * left), 4, 2, left < .25 ? '#ff7a4a' : '#ffd21f', 0); cx.restore();
+    }
+  }
+
   // ---------- ANIMATION ----------
   // key: lean/head/aN/eN/aF/eF/tN/kN/tF/kF (see body.js). 0 = hangs down, + = forward.
   function walkPose(ph, rn){                                 // rn: 0 = short bouncy walk, 1 = energetic run
@@ -290,6 +451,14 @@
   const BELLY = {lean:0, head:-.05, aN:2.95, eN:.12, aF:2.8, eF:.15, tN:.04, kN:.08, tF:-.04, kF:.08};   // upright, arms straight up, legs straight down: drawn turned a quarter turn forward = belly-down dive, arms out front, legs behind
   const TUCK = {lean:.6, head:.3, aN:1.0, eN:2.1, aF:.8, eF:2.1, tN:1.4, kN:2.2, tF:1.15, kF:2.1};   // curled ball: knees up, arms hugging them
   const SIT = {lean:.15, head:0, aN:1.15, eN:.45, aF:1.05, eF:.45, tN:1.45, kN:1.5, tF:1.35, kF:1.4};   // sitting, hands on the handlebar
+  const RIDE = {lean:.05, head:0, aN:1.0, eN:.5, aF:.9, eF:.5, tN:1.4, kN:1.55, tF:1.3, kF:1.5};   // sitting on Giant Shicka's head, hands on his knees, legs dangling
+  // LYING ON HIS STOMACH on Giant Shicka's head: the whole body is turned a quarter turn forward (belly down, see giantRide) and these joint angles are in that turned space.
+  // Torso straight, head tipped back so he looks at the enemy, arms reach forward over the edge, legs stretched out behind and kicking a little. TUNE: PRONE.* below.
+  let PRONE_ON = false, BREF = null;                                                // true only while Bear is drawn lying on Giant Shicka (torso() shortens the body's back end so the legs come out BEHIND it, not out of his belly)
+  const PRONE = {hipUp:4, torso:9, tilt:.22, dy:10, head:-.85, kick:.1, legDrop:.5};   // legDrop = leg swing sideways in the lying pose: NEGATIVE = legs trail straight back and tip up away from his stomach (never use + here, that folds the legs under his belly)
+  const RIDE_PRONE = {lean:0, head:PRONE.head, aN:2.35, eN:.25, aF:2.15, eF:.3, tN:PRONE.legDrop, kN:.2, tF:PRONE.legDrop - .12, kF:.25};
+  const RIDE_SPIN = {lean:.12, head:-.12, aN:2.9, eN:.25, aF:2.6, eF:.3, tN:1.5, kN:1.2, tF:1.2, kF:1.1};   // whee: both arms up
+  const RIDE_HOP = {lean:.25, head:-.1, aN:2.3, eN:.3, aF:2.2, eF:.3, tN:1.2, kN:1.0, tF:1.0, kF:.9};      // holding on during a hop
   const blend = (a, b, w) => { KEYS.forEach(k => a[k] = lerp(a[k], b[k], w)); };
 
   Characters.art('bear', {
@@ -309,7 +478,8 @@
       handNow = null;
       delete A.draw;
       try{
-        if(f.atv){
+        if(f.gsr){ giantRide(cx, f, t); }
+        else if(f.atv){
           const g = Object.create(f); g.gr = false; g.seat = true; g.vx = 0; g.vy = 0; g.atk = 0;
           const bob = Math.sin(t * 38) * 1.2;
           quad(cx, f, bob, false);
@@ -348,6 +518,14 @@
 
     // idle / walk / run / landing. body.js only calls this on the ground and not while hurt, so the shared air + hurt poses stay untouched.
     pose(tg, f, t, run, K){
+      if(f.rideB){                                              // on Giant Shicka's head: sits, hands up while it spins / hops
+        const R = f.rideB, bb = Math.sin(t * 2.6), P = {...RIDE_PRONE, head:RIDE_PRONE.head + bb * .04};
+        const kk = Math.sin(t * (R.spin ? 16 : R.hop ? 9 : 4.5)) * PRONE.kick * (R.spin ? 2.2 : 1);          // feet kick up and down while he lies there
+        P.tN += kk; P.tF -= kk; P.kN += Math.max(0, -kk) * .5; P.kF += Math.max(0, kk) * .5; P.tN = Math.max(P.tN, .2); P.tF = Math.max(P.tF, .1);   // the feet swing up and down a little, but the legs always hang down from the hips
+        if(R.hop){ P.aN = 2.9; P.aF = 2.8; P.eN = .15; P.eF = .2; P.tN -= .15; P.tF -= .15; }                  // hop: arms stretched out front, legs trail behind
+        else if(R.spin){ P.aN = 2.2; P.aF = 2.6; P.eN = .8; P.eF = .3; }                                      // spin: one arm waves
+        KEYS.forEach(j => tg[j] = P[j]); return;
+      }
       if(f.seat){ KEYS.forEach(j => tg[j] = SIT[j]); return; }   // on the quad
       if(f.belly){ KEYS.forEach(j => tg[j] = BELLY[j]); return; }   // Belly Stomp
       if(f.tuck){ KEYS.forEach(j => tg[j] = TUCK[j]); return; }   // front flip: curled up
@@ -399,12 +577,12 @@
 
     // chubby torso: round body + tan belly + the near backpack strap
     torso(cx, S, B, P, white){
-      const L = B.torso.len, W = B.torso.w;
+      BREF = B; const L = B.torso.len, W = B.torso.w;
       cx.save(); cx.translate(S.pel.x, S.pel.y); cx.rotate(S.lean);
-      cap(cx, {x:0, y:0}, {x:0, y:-L}, W, white ? '#fff' : FUR, B.outlineW);
+      cap(cx, {x:0, y:PRONE_ON ? -(W / 2 - PRONE.hipUp) : 0}, {x:0, y:-L}, W, white ? '#fff' : FUR, B.outlineW);
       if(!white){
-        cx.fillStyle = TAN; cx.beginPath(); cx.ellipse(4.7, -L / 2 - .3, 3.5, L / 2 + 4.6, 0, 0, 7); cx.fill();   // belly
-        cap(cx, {x:1.4, y:-L - 5}, {x:5.6, y:-L + 3.6}, 2.6, BLUE, 1);                                          // strap over the shoulder
+        cx.fillStyle = TAN; cx.beginPath(); cx.ellipse(4.7, PRONE_ON ? -((W / 2 - PRONE.hipUp) + L) / 2 - .3 : -L / 2 - .3, 3.5, PRONE_ON ? (L - (W / 2 - PRONE.hipUp)) / 2 + 4.6 : L / 2 + 4.6, 0, 0, 7); cx.fill();   // belly (lying down the body is longer and starts AT the hips, so the legs leave from behind it)
+        if(!PRONE_ON) cap(cx, {x:1.4, y:-L - 5}, {x:5.6, y:-L + 3.6}, 2.6, BLUE, 1);                                          // strap over the shoulder
       }
       cx.restore();
     },
@@ -412,6 +590,7 @@
     // SHICKA: same frame as the torso (pelvis origin, rotated by the lean) = they follow the upper body in every pose
     behind(cx, f, t, S, P){
       track(f, t);
+      if(f.rideB) return;                                   // Giant Shicka is under him: no backpack bird
       const white = f.flash > 0;
       cx.translate(S.pel.x, S.pel.y); cx.rotate(S.lean);
       cx.translate(3, 9);                                   // Shicka sits on the back itself (it used to perch on top of the backpack)

@@ -46,15 +46,16 @@ Characters.skills('bear', {
     bounce: 380, bouncePx: .35, bounceMax: 680,
     desc: 'Press the attack button while jumping or falling: Bear turns belly-down and dives straight down, faster and faster. Enemies he hits on the way down take damage, and the landing sends out a 360 degree shockwave that grows with the fall. He bounces up afterwards. No cooldown: you can stomp again any time he is in the air.'},
 
-  // ULTIMATE GIANT SHICKA (kind 'giantshicka', code in arena.js giantShickaStep / drawGiantShicka):
-  //   Phase 1 EMERGE (emerge s): a giant ice block appears at arena centre. Giant Shicka bursts out, ice cracks and chunks fly.
-  //   Phase 2 RISE   (rise   s): Giant Shicka floats upward, out of frame above the arena.
-  //   Phase 3 STOMP  (stomp  s): free-falls belly-down at high speed, slams the ground. Impact fires a massive shockwave along the floor.
-  //   The shockwave (swSpd px/s, max radius swR) only hits GROUNDED enemies — a double-jump before it arrives avoids all damage.
-  //   TUNE HERE: emerge / rise / stomp / linger (phases), swR (max wave radius), swSpd (wave speed), dmg / kbx / kby / stunx (hit), cd (cooldown).
-  ultimate: {name: 'GIANT SHICKA', kind: 'giantshicka', cd: 28,
-    emerge: 1.4, rise: 1.0, stomp: 1.1, linger: .6,
-    swR: 500, swSpd: 520,
-    dmg: 2.4, kbx: 1.2, kby: 1.6, stunx: 1.4,
-    desc: 'Bear summons Giant Shicka, his enormous companion. A huge ice block erupts at centre stage — Shicka bursts free, rises high above the arena, then belly-stomps straight into the ground. A massive shockwave tears outward along the floor. DODGE: jump before the shockwave reaches you to avoid all damage — being airborne when it passes makes you completely safe.'}
+  // ULTIMATE GIANT SHICKA (kind 'giantshicka', code in arena.js giantShickaCast / gsrStep / gsrEnd, drawing in art.js drawGiantRide):
+  //   RIDE MODE. Shicka grows into a giant, see-through (low opacity) body and Bear sits on top of his head. For `dur` seconds YOU CONTROL GIANT SHICKA:
+  //     JOYSTICK = walk (slow, `speed` x Bear's walk).     ATK = SPIN: arms spread wide (naka dipa), he spins on the spot. Spam ATK (or hold it) = non-stop spinning.
+  //     JUMP     = one big HOP in the direction he is facing (hopVx forward, hopVy up). Can be done mid-spin. Press DOWN to drop through a thin platform.
+  //   The spin hits every enemy in reach once per spin (damage + knockback away from Shicka). Hits do not knock the giant back or stun him (armor), and he takes `dr` less damage.
+  //   A freeze or a grab ends the ride early. Skills I / II and the held key are off while riding.
+  //   TUNE HERE: dur (ride time), summon (grow-in time), speed, hopVy / hopVx, hopCd, spinTime / spinCd (spin speed), reach (arm span each side, px), dmg / kbx / kby / stunx (spin hit), w / h (giant hitbox), dr, cd.
+  ultimate: {name: 'GIANT SHICKA', kind: 'giantshicka', cd: 36,
+    summon: .8, dur: 10, speed: .8, hopVy: 780, hopVx: 340, hopCd: .1,
+    spinTime: .5, spinCd: .04, reach: 122, dmg: .55, kbx: 1.15, kby: .75, stunx: 1.1, shake: 1.2, hitstop: .04,
+    w: 66, h: 120, dr: .3,
+    desc: 'Bear calls Giant Shicka, a huge ghostly version of his bird. Shicka grows under him and Bear rides on his head, and you control the giant for 10 seconds. ATK makes Shicka spread his arms wide and spin: spam it to keep spinning. Everything the arms touch takes damage and is knocked away. JUMP makes Shicka hop forward in the direction he is facing. The giant cannot be knocked back or stunned and takes less damage, but a freeze or grab ends the ride.'}
 });
